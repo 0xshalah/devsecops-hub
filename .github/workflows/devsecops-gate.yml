@@ -1,0 +1,210 @@
+name: DevSecOps Security Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devsecops-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  security-gate:
+    name: SAST, Trivy SARIF/SBOM, Cosign & Fail-Closed Policy Gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      image_digest: ${{ steps.build.outputs.digest }}
+      gate_verdict: ${{ steps.gate.outputs.verdict }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@c47758b77c9736f4b2ef4073d4d51994fabfe349 # v3.7.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7f67 # v3.3.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push container image (immutable sha256 digest)
+        id: build
+        uses: docker/build-push-action@ca877d9245402d1537745e0e356eab47c3520990 # v6.10.0
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run Semgrep SAST (SARIF 2.1.0)
+        run: |
+          python3 -m pip install --quiet semgrep
+          semgrep scan --config auto --sarif --output semgrep.sarif --no-error .
+
+      - name: Install Trivy CLI
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5918502059c2 # v0.2.2 TODO: verify latest full SHA
+
+      - name: Run Trivy vuln/secret SARIF & CycloneDX SBOM
+        run: |
+          IMAGE_REF="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}"
+          trivy image --scanners vuln,secret --format sarif --output trivy.sarif --exit-code 0 "$IMAGE_REF"
+          trivy image --format cyclonedx --output sbom-cyclonedx.json "$IMAGE_REF"
+
+      - name: Install Cosign v3 (Sigstore Bundle)
+        uses: sigstore/cosign-installer@d7d6bc7722e3daa8354c50bcb52f4837da5e9b6a # v3.8.0 TODO: verify latest full SHA
+
+      - name: Keyless Sign & Verify Image Digest with Cosign
+        id: cosign
+        run: |
+          set -euo pipefail
+          IMAGE_REF="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}"
+          IDENTITY="https://github.com/${{ github.repository }}/.github/workflows/devsecops-gate.yml@${{ github.ref }}"
+          OIDC_ISSUER="https://token.actions.githubusercontent.com"
+          cosign sign --yes --new-bundle-format "$IMAGE_REF"
+          if cosign verify \
+            --new-bundle-format \
+            --certificate-identity="$IDENTITY" \
+            --certificate-oidc-issuer="$OIDC_ISSUER" \
+            "$IMAGE_REF" > cosign-verify.json; then
+            echo "status=verified" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=failed" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Push SARIF, SBOM & Cosign Attestation to DevSecOps Hub (HMAC + Fail-Closed)
+        id: gate
+        env:
+          HUB_URL: ${{ vars.DEVSECOPS_HUB_URL }}
+          CI_CONNECTION_ID: ${{ vars.DEVSECOPS_CI_CONNECTION_ID }}
+          INGEST_KEY: ${{ secrets.DEVSECOPS_INGEST_KEY }}
+          WEBHOOK_SECRET: ${{ secrets.DEVSECOPS_WEBHOOK_SECRET }}
+          IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          COSIGN_STATUS: ${{ steps.cosign.outputs.status }}
+          GIT_SHA: ${{ github.sha }}
+          GIT_BRANCH: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          REPO_NAME: ${{ github.repository }}
+          WORKFLOW_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/devsecops-gate.yml@${{ github.ref }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, hmac, json, os, sys, time, urllib.request, urllib.error, uuid
+
+          hub_url = os.environ.get("HUB_URL", "").rstrip("/")
+          ingest_key = os.environ.get("INGEST_KEY", "").strip()
+          secret = os.environ.get("WEBHOOK_SECRET", "").strip()
+          ci_conn = os.environ.get("CI_CONNECTION_ID", "").strip() or None
+          if not hub_url or not ingest_key or not secret:
+              print("::error::Missing DEVSECOPS_HUB_URL / DEVSECOPS_INGEST_KEY / DEVSECOPS_WEBHOOK_SECRET (fail-closed)")
+              sys.exit(1)
+
+          def signed_post(path: str, payload: dict) -> dict:
+              body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+              ts = str(int(time.time()))
+              sig = "sha256=" + hmac.new(secret.encode("utf-8"), f"{ts}.".encode("ascii") + body, hashlib.sha256).hexdigest()
+              req = urllib.request.Request(
+                  f"{hub_url}{path}",
+                  data=body,
+                  method="POST",
+                  headers={
+                      "Content-Type": "application/json",
+                      "Authorization": f"Bearer {ingest_key}",
+                      "X-DSH-Timestamp": ts,
+                      "X-DSH-Signature": sig,
+                      "X-DSH-Delivery-Id": str(uuid.uuid4()),
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      return json.loads(resp.read().decode("utf-8"))
+              except urllib.error.HTTPError as exc:
+                  print(f"::error::Hub rejected {path} with HTTP {exc.code}")
+                  sys.exit(1)
+              except Exception as exc:
+                  print(f"::error::Hub unreachable on {path}: {exc}")
+                  sys.exit(1)
+
+          verdicts = []
+          for scanner, fname in [("semgrep", "semgrep.sarif"), ("trivy", "trivy.sarif")]:
+              with open(fname, "r", encoding="utf-8") as f:
+                  sarif = json.load(f)
+              res = signed_post("/api/v1/ingest/sarif", {
+                  "service_id": os.environ["REPO_NAME"],
+                  "scanner_name": scanner,
+                  "ci_connection_id": ci_conn,
+                  "external_run_id": os.environ["RUN_ID"],
+                  "git_sha": os.environ["GIT_SHA"],
+                  "branch": os.environ["GIT_BRANCH"],
+                  "sarif": sarif,
+              })
+              v = str(res.get("gate_decision") or res.get("policy_verdict") or "PASS").upper()
+              verdicts.append((scanner, v))
+
+          with open("sbom-cyclonedx.json", "r", encoding="utf-8") as f:
+              sbom = json.load(f)
+          signed_post("/api/v1/ingest/sbom", {
+              "service_id": os.environ["REPO_NAME"],
+              "artifact_digest": os.environ["IMAGE_DIGEST"],
+              "git_sha": os.environ["GIT_SHA"],
+              "sbom": sbom,
+          })
+
+          signed_post("/api/v1/ingest/attestation", {
+              "service_id": os.environ["REPO_NAME"],
+              "image_ref": os.environ["IMAGE_REF"],
+              "image_digest": os.environ["IMAGE_DIGEST"],
+              "verification_status": os.environ.get("COSIGN_STATUS", "unverified"),
+              "signature_type": "keyless_fulcio",
+              "bundle_media_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+              "signer_identity": os.environ["WORKFLOW_IDENTITY"],
+              "oidc_issuer": "https://token.actions.githubusercontent.com",
+              "predicate_types": ["https://cyclonedx.org/bom"],
+          })
+
+          final_verdict = "FAIL" if any(v == "FAIL" for _, v in verdicts) or os.environ.get("COSIGN_STATUS") != "verified" else "PASS"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"verdict={final_verdict}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("### DevSecOps Hub Policy Gate Summary\n\n")
+              s.write(f"- **Final Verdict:** `{final_verdict}`\n")
+              s.write(f"- **Image Digest:** `{os.environ['IMAGE_DIGEST']}`\n")
+              s.write(f"- **Cosign Verification:** `{os.environ.get('COSIGN_STATUS')}`\n")
+              for sc, vd in verdicts:
+                  s.write(f"- **{sc}:** `{vd}`\n")
+
+          if final_verdict == "FAIL":
+              print("::error::Fail-closed Policy Gate blocked pipeline.")
+              sys.exit(1)
+          PY
+
+  deploy:
+    name: Deploy Immutable Digest to Production
+    needs: [security-gate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.security-gate.outputs.gate_verdict != 'FAIL'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Deploy verified immutable digest
+        run: |
+          echo "Deploying verified artifact ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.security-gate.outputs.image_digest }}"

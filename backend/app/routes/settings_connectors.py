@@ -1,0 +1,276 @@
+from typing import Any, Literal
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import AuthContext
+from app.core.database import get_db, get_session_factory
+from app.core.rbac import Permission, ensure_permission, require_any_permission, require_permission
+from app.core.ssrf import SSRFBlockedError
+from app.services.connectors_service import (
+    create_connector as create_connector_db,
+    delete_connector as delete_connector_db,
+    get_connector_or_404,
+    list_connectors as list_connectors_db,
+    mark_connector_synced,
+    request_connector_sync,
+    serialize_connector,
+    test_connector_health,
+)
+from app.services.audit_service import append_audit_log
+from app.services.settings_service import get_credential_cipher, utcnow
+from app.services.settings_service import (
+    HEALTH_TIMEOUT_SECONDS,
+    SYNC_COOLDOWN_SECONDS,
+    get_or_create_workspace_settings,
+    patch_workspace_settings,
+    serialize_workspace_settings,
+)
+from app.services.retention_service import run_sarif_retention_cleanup
+from app.services.threat_intel_service import sync_threat_intel_feeds
+
+router = APIRouter(prefix="/api/v1", tags=["settings", "connectors"])
+
+POLICY_SETTINGS_FIELDS = {
+    "composite_risk_weights",
+    "sla_targets_days",
+    "max_risk_acceptance_days",
+    "notification_routing",
+}
+SECURITY_SETTINGS_FIELDS = {
+    "mode",
+    "timezone",
+    "raw_sarif_retention_days",
+    "allow_private_connector_hosts",
+    "webhook_signing_secret",
+}
+
+
+class SettingsPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["personal", "team"] | None = None
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    raw_sarif_retention_days: int | None = Field(default=None, ge=7, le=3650)
+    composite_risk_weights: dict[str, float] | None = None
+    sla_targets_days: dict[str, int] | None = None
+    max_risk_acceptance_days: int | None = Field(default=None, ge=1, le=365)
+    allow_private_connector_hosts: list[str] | None = None
+    notification_routing: dict[str, bool] | None = None
+    webhook_signing_secret: str | None = Field(default=None, min_length=16, max_length=256)
+
+
+class ConnectorCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["jenkins", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy"]
+    name: str = Field(min_length=1, max_length=120)
+    base_url: str = Field(min_length=1, max_length=512)
+    api_token: str = Field(default="", max_length=512)
+
+
+class ConnectorPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    base_url: str | None = Field(default=None, min_length=1, max_length=512)
+    api_token: str | None = Field(default=None, max_length=512)
+
+
+async def _sync_threat_intel_background() -> None:
+    factory = get_session_factory()
+    async with factory() as session:
+        try:
+            await sync_threat_intel_feeds(session)
+        except Exception:
+            pass
+
+
+async def _sync_connector_metadata_background(workspace_id: str, connector_id: str) -> None:
+    """Read-only metadata/artifact backfill; strictly never triggers CI builds or scans."""
+    factory = get_session_factory()
+    async with factory() as session:
+        try:
+            await mark_connector_synced(session, workspace_id, connector_id)
+        except Exception:
+            pass
+
+
+@router.get("/settings")
+async def get_settings(
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.SETTINGS_READ)),
+) -> dict[str, Any]:
+    row = await get_or_create_workspace_settings(db, ctx.workspace_id)
+    return await serialize_workspace_settings(db, row)
+
+
+@router.patch("/settings")
+async def patch_settings(
+    req: SettingsPatchRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(
+        require_any_permission(Permission.SETTINGS_WRITE_POLICY, Permission.SETTINGS_WRITE_SECURITY)
+    ),
+) -> dict[str, Any]:
+    fields_set = set(req.model_fields_set)
+    updates = req.model_dump(exclude_unset=True, exclude_none=True)
+    keys = fields_set | set(updates.keys())
+
+    if keys & POLICY_SETTINGS_FIELDS:
+        ensure_permission(ctx, Permission.SETTINGS_WRITE_POLICY)
+    if keys & SECURITY_SETTINGS_FIELDS:
+        ensure_permission(ctx, Permission.SETTINGS_WRITE_SECURITY)
+
+    try:
+        return await patch_workspace_settings(
+            db,
+            workspace_id=ctx.workspace_id,
+            updates=updates,
+            changed_fields=keys,
+            actor_id=ctx.user.id,
+            actor_email=ctx.user.email,
+        )
+    except SSRFBlockedError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/connectors")
+async def list_connectors(
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_READ)),
+) -> dict[str, Any]:
+    return {"items": await list_connectors_db(db, ctx.workspace_id)}
+
+
+@router.post("/connectors", status_code=201)
+async def create_connector(
+    req: ConnectorCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_WRITE)),
+) -> dict[str, Any]:
+    return await create_connector_db(
+        db,
+        workspace_id=ctx.workspace_id,
+        provider=req.provider,
+        name=req.name,
+        base_url=req.base_url,
+        api_token=req.api_token,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+    )
+
+
+@router.get("/connectors/{connector_id}")
+async def get_connector_detail(
+    connector_id: str,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_READ)),
+) -> dict[str, Any]:
+    row = await get_connector_or_404(db, ctx.workspace_id, connector_id)
+    return serialize_connector(row)
+
+
+@router.patch("/connectors/{connector_id}")
+async def update_connector(
+    connector_id: str,
+    req: ConnectorPatchRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_WRITE)),
+) -> dict[str, Any]:
+    row = await get_connector_or_404(db, ctx.workspace_id, connector_id)
+    if req.name is not None:
+        row.display_name = req.name.strip()
+    if req.base_url is not None:
+        row.base_url = req.base_url.strip()
+    if req.api_token is not None:
+        row.credentials_ciphertext = get_credential_cipher().encrypt(
+            req.api_token,
+            workspace_id=ctx.workspace_id,
+            connector_id=row.id,
+        )
+    row.updated_at = utcnow()
+    append_audit_log(
+        db,
+        workspace_id=ctx.workspace_id,
+        action="connector.updated",
+        resource_type="ci_connection",
+        resource_id=row.id,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+    )
+    await db.commit()
+    await db.refresh(row)
+    return serialize_connector(row)
+
+
+@router.delete("/connectors/{connector_id}")
+async def delete_connector(
+    connector_id: str,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_WRITE)),
+) -> dict[str, str]:
+    return await delete_connector_db(
+        db,
+        workspace_id=ctx.workspace_id,
+        connector_id=connector_id,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+    )
+
+
+@router.post("/settings/retention/run")
+async def trigger_sarif_retention_cleanup(
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.SETTINGS_WRITE_SECURITY)),
+) -> dict[str, Any]:
+    return await run_sarif_retention_cleanup(
+        db,
+        workspace_id=ctx.workspace_id,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+    )
+
+
+@router.post("/threat-intel/sync", status_code=202)
+async def trigger_threat_intel_sync(
+    background_tasks: BackgroundTasks,
+    ctx: AuthContext = Depends(require_permission(Permission.INTEL_SYNC)),
+) -> dict[str, Any]:
+    background_tasks.add_task(_sync_threat_intel_background)
+    return {"status": "queued", "feeds": ["first_epss", "cisa_kev"]}
+
+
+@router.post("/connectors/{connector_id}/test")
+async def test_connector(
+    connector_id: str,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_OPERATE)),
+) -> dict[str, Any]:
+    return await test_connector_health(
+        db,
+        workspace_id=ctx.workspace_id,
+        connector_id=connector_id,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+        timeout_seconds=HEALTH_TIMEOUT_SECONDS,
+    )
+
+
+@router.post("/connectors/{connector_id}/sync", status_code=202)
+async def sync_connector(
+    connector_id: str,
+    background_tasks: BackgroundTasks,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_OPERATE)),
+) -> dict[str, Any]:
+    result = await request_connector_sync(
+        db,
+        workspace_id=ctx.workspace_id,
+        connector_id=connector_id,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+        cooldown_seconds=SYNC_COOLDOWN_SECONDS,
+    )
+    background_tasks.add_task(_sync_connector_metadata_background, ctx.workspace_id, connector_id)
+    response.headers["Retry-After"] = str(SYNC_COOLDOWN_SECONDS)
+    return result

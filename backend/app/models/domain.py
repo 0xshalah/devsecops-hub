@@ -1,0 +1,397 @@
+from datetime import date, datetime, timezone
+from uuid import uuid4
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+JSONBType = JSON().with_variant(JSONB, "postgresql")
+UUIDType = Uuid(as_uuid=False)
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _uuid_str() -> str:
+    return str(uuid4())
+
+
+def build_scan_run_idempotency_key(
+    ci_connection_id: str | None,
+    external_run_id: str,
+    git_sha: str | None,
+    scanner_name: str,
+) -> tuple[str, str, str, str]:
+    return (
+        (ci_connection_id or "").strip(),
+        external_run_id.strip(),
+        (git_sha or "").strip().lower(),
+        scanner_name.strip().lower(),
+    )
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Workspace(Base):
+    __tablename__ = "workspaces"
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    slug: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    mode: Mapped[str] = mapped_column(Text, default="personal", nullable=False)
+    created_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class WorkspaceMembership(Base):
+    __tablename__ = "workspace_memberships"
+    __table_args__ = (UniqueConstraint("workspace_id", "user_id", name="uq_workspace_user"),)
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(UUIDType, nullable=False, index=True)
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class WorkspaceSettings(Base):
+    __tablename__ = "workspace_settings"
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    default_sla_critical_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
+    default_sla_high_days: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
+    default_sla_medium_days: Mapped[int] = mapped_column(Integer, default=90, nullable=False)
+    default_sla_low_days: Mapped[int] = mapped_column(Integer, default=180, nullable=False)
+    kev_sla_override_days: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    block_on_kev: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    block_on_critical_count: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    mode: Mapped[str] = mapped_column(Text, default="personal", nullable=False)
+    timezone: Mapped[str] = mapped_column(Text, default="Asia/Jakarta", nullable=False)
+    raw_sarif_retention_days: Mapped[int] = mapped_column(Integer, default=90, nullable=False)
+    composite_risk_weights: Mapped[dict] = mapped_column(
+        JSONBType, default=lambda: {"cvss": 0.35, "epss": 0.30, "kev": 0.25, "exposure": 0.15}, nullable=False
+    )
+    sla_targets_days: Mapped[dict] = mapped_column(
+        JSONBType, default=lambda: {"kev": 7, "P0_CRITICAL": 7, "P1_HIGH": 14, "P2_MEDIUM": 30, "P3_LOW": 90}, nullable=False
+    )
+    max_risk_acceptance_days: Mapped[int] = mapped_column(Integer, default=90, nullable=False)
+    allow_private_connector_hosts: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    notification_routing: Mapped[dict] = mapped_column(
+        JSONBType, default=lambda: {"on_gate_fail": True, "on_kev": True, "on_p1_high": False}, nullable=False
+    )
+    webhook_signing_secret_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    active_key_version: Mapped[str] = mapped_column(Text, default="v1", nullable=False)
+    updated_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class CIConnection(Base):
+    __tablename__ = "ci_connections"
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    display_name: Mapped[str] = mapped_column(Text, nullable=False)
+    base_url: Mapped[str] = mapped_column(Text, nullable=False)
+    credentials_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    webhook_secret_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    config_json: Mapped[dict] = mapped_column(JSONBType, default=dict, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_health_status: Mapped[str] = mapped_column(Text, default="unknown", nullable=False)
+    last_health_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_webhook_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error_sanitized: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_sync_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class Service(Base):
+    __tablename__ = "services"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_service_workspace_name"),)
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    repo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    owner_team: Mapped[str | None] = mapped_column(Text, nullable=True)
+    default_branch: Mapped[str] = mapped_column(Text, default="main", nullable=False)
+    exposure: Mapped[str] = mapped_column(Text, default="internal_prod", nullable=False)
+    criticality: Mapped[str] = mapped_column(Text, default="medium", nullable=False)
+    ci_connection_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("ci_connections.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class ScanRun(Base):
+    __tablename__ = "scan_runs"
+    __table_args__ = (
+        Index("idx_scan_runs_ws_created_desc", "workspace_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    service_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
+    ci_connection_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("ci_connections.id", ondelete="SET NULL"), nullable=True)
+    provider: Mapped[str] = mapped_column(Text, default="sarif", nullable=False)
+    external_run_id: Mapped[str] = mapped_column(Text, nullable=False)
+    scanner_name: Mapped[str] = mapped_column(Text, default="sarif", nullable=False)
+    trigger_source: Mapped[str] = mapped_column(Text, default="ci_webhook", nullable=False)
+    branch: Mapped[str | None] = mapped_column(Text, default="main", nullable=True)
+    commit_sha: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, default="completed", nullable=False)
+    gate_decision: Mapped[str | None] = mapped_column(Text, nullable=True)
+    blocking_reasons: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    sarif_artifact_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sbom_artifact_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sarif_storage_bucket: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sarif_storage_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sarif_sha256: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sarif_size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    sarif_archive_status: Mapped[str] = mapped_column(Text, default="pending", nullable=False)
+    sarif_archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sarif_pruned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    findings_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class ThreatIntelCache(Base):
+    __tablename__ = "threat_intel_cache"
+    cve_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    epss_score: Mapped[float] = mapped_column(Numeric(6, 5), default=0.0, nullable=False)
+    epss_percentile: Mapped[float | None] = mapped_column(Numeric(6, 5), nullable=True)
+    in_kev: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    kev_date_added: Mapped[date | None] = mapped_column(Date, nullable=True)
+    kev_due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "service_id", "fingerprint", name="uq_findings_ws_service_fp"),
+        Index("idx_findings_ws_risk_desc", "workspace_id", "risk_score"),
+        Index("idx_findings_ws_status_first_seen", "workspace_id", "triage_status", "first_seen_at"),
+    )
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    service_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
+    first_scan_run_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("scan_runs.id", ondelete="SET NULL"), nullable=True)
+    latest_scan_run_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("scan_runs.id", ondelete="SET NULL"), nullable=True)
+    fingerprint: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    scanner_name: Mapped[str] = mapped_column(Text, default="sarif", nullable=False)
+    category: Mapped[str] = mapped_column(Text, default="sast", nullable=False)
+    rule_id: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    file_path: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    start_line: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    snippet: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    remediation_hint: Mapped[str | None] = mapped_column(Text, nullable=True)
+    severity: Mapped[str] = mapped_column(Text, default="low", nullable=False)
+    cve_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+    cwe_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    owasp_category: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cvss_score: Mapped[float] = mapped_column(Numeric(4, 2), default=0.0, nullable=False)
+    epss_score: Mapped[float] = mapped_column(Numeric(6, 5), default=0.0, nullable=False)
+    in_kev: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    risk_score: Mapped[float] = mapped_column(Numeric(5, 2), default=0.0, nullable=False, index=True)
+    risk_tier: Mapped[str] = mapped_column(Text, default="low", nullable=False)
+    priority_band: Mapped[str] = mapped_column(Text, default="P3_LOW", nullable=False, index=True)
+    triage_status: Mapped[str] = mapped_column(Text, default="open", nullable=False, index=True)
+    triage_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    risk_accepted_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    assigned_to: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    sla_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class RiskScoreSnapshot(Base):
+    __tablename__ = "risk_scores"
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    service_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=True)
+    score: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)
+    open_critical: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    open_high: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    open_medium: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    open_low: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    open_kev: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class PolicyGate(Base):
+    __tablename__ = "policy_gates"
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    service_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=True)
+    scan_run_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("scan_runs.id", ondelete="CASCADE"), nullable=True)
+    name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decision: Mapped[str] = mapped_column(Text, default="pass", nullable=False)
+    blocking_findings_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    reasons: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    fail_closed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    rules_json: Mapped[dict] = mapped_column(JSONBType, default=dict, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    __table_args__ = (
+        Index("idx_audit_logs_ws_created_desc", "workspace_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_id: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    actor_type: Mapped[str] = mapped_column(Text, default="human", nullable=False)
+    actor_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    resource_type: Mapped[str] = mapped_column(Text, nullable=False)
+    resource_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    metadata_json: Mapped[dict] = mapped_column("metadata", JSONBType, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class SBOMDocument(Base):
+    __tablename__ = "sbom_documents"
+    __table_args__ = (
+        Index("idx_sbom_documents_ws_svc_created", "workspace_id", "service_id", "created_at"),
+        Index("idx_sbom_documents_ws_digest", "workspace_id", "artifact_digest"),
+    )
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    service_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
+    scan_run_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("scan_runs.id", ondelete="SET NULL"), nullable=True)
+    format: Mapped[str] = mapped_column(Text, nullable=False)
+    spec_version: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    serial_number_or_namespace: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    tool_name: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    tool_version: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    artifact_digest: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    git_sha: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    component_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    storage_bucket: Mapped[str | None] = mapped_column(Text, nullable=True)
+    storage_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    document_sha256: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class SBOMComponent(Base):
+    __tablename__ = "sbom_components"
+    __table_args__ = (
+        Index("idx_sbom_components_ws_purl", "workspace_id", "purl"),
+        Index("idx_sbom_components_ws_name_ver", "workspace_id", "name", "version"),
+        Index("idx_sbom_components_ws_ecosystem", "workspace_id", "ecosystem"),
+        Index("idx_sbom_components_doc_id", "sbom_document_id"),
+    )
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    sbom_document_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("sbom_documents.id", ondelete="CASCADE"), nullable=False)
+    service_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    version: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    purl: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    cpe: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ecosystem: Mapped[str] = mapped_column(Text, default="unknown", nullable=False)
+    supplier: Mapped[str | None] = mapped_column(Text, nullable=True)
+    license_expression: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sha256_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_direct: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    dependency_refs: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+
+
+class ArtifactAttestation(Base):
+    __tablename__ = "artifact_attestations"
+    __table_args__ = (
+        Index("idx_artifact_attestations_ws_svc_created", "workspace_id", "service_id", "created_at"),
+        Index("idx_artifact_attestations_ws_digest", "workspace_id", "image_digest"),
+    )
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    service_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
+    scan_run_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("scan_runs.id", ondelete="SET NULL"), nullable=True)
+    image_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    image_digest: Mapped[str] = mapped_column(Text, nullable=False)
+    verification_status: Mapped[str] = mapped_column(Text, nullable=False)
+    signature_type: Mapped[str] = mapped_column(Text, default="sigstore_bundle", nullable=False)
+    bundle_media_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    signer_identity: Mapped[str | None] = mapped_column(Text, nullable=True)
+    oidc_issuer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rekor_log_index: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    rekor_log_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    predicate_types: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    raw_verification_summary: Mapped[dict] = mapped_column(JSONBType, default=dict, nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class MCPToken(Base):
+    __tablename__ = "mcp_tokens"
+    __table_args__ = (
+        Index("idx_mcp_tokens_ws_revoked", "workspace_id", "revoked_at"),
+        Index("idx_mcp_tokens_hash", "token_hash"),
+    )
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_by_user_id: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    token_prefix: Mapped[str] = mapped_column(Text, nullable=False)
+    token_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    scopes: Mapped[list] = mapped_column(JSONBType, default=lambda: ["mcp:read"], nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class NotificationChannel(Base):
+    __tablename__ = "notification_channels"
+    __table_args__ = (
+        Index("idx_notification_channels_ws_provider_enabled", "workspace_id", "provider", "is_enabled"),
+    )
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    encrypted_config: Mapped[str] = mapped_column(Text, nullable=False)
+    routing_rules: Mapped[dict] = mapped_column(
+        JSONBType,
+        default=lambda: {
+            "on_policy_fail": True,
+            "on_kev_detected": True,
+            "on_sla_breach": False,
+            "min_severity": "high",
+            "cooldown_minutes": 15,
+        },
+        nullable=False,
+    )
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error_sanitized: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)

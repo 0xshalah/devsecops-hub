@@ -1,0 +1,98 @@
+from pathlib import Path
+import secrets
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_ROOT_DIR = _BACKEND_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(str(_BACKEND_DIR / ".env"), str(_ROOT_DIR / ".env")),
+        extra="ignore",
+    )
+
+    app_name: str = "devsecops-hub"
+    database_url: str = "postgresql+asyncpg://devsecops:devsecops@127.0.0.1:5432/devsecops_hub"
+    database_ssl_mode: str = "require"
+    db_pooler_mode: bool = False
+    db_pool_recycle: int = 1800
+    use_in_memory_auth: bool = False
+
+    # InsForge Hybrid Auth, Managed Postgres & Private Storage
+    insforge_url: str = ""
+    insforge_anon_key: str = ""
+    insforge_service_key: str = ""
+    insforge_service_role_key: str = ""
+    insforge_jwks_url: str = ""
+    insforge_jwt_secret: str = ""
+    insforge_jwt_audience: str = ""
+    insforge_storage_bucket: str = "sarif-archives"
+    max_sarif_upload_bytes: int = 25 * 1024 * 1024
+    max_sbom_upload_bytes: int = 25 * 1024 * 1024
+
+    jwt_secret: str = Field(default_factory=lambda: secrets.token_urlsafe(32))
+    api_token_hmac_secret: str = ""
+    credentials_encryption_key: str = ""
+    allowed_origins: str = "http://localhost:3000"
+    cookie_secure: bool = True
+    allow_self_signup: bool = False
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 7
+    login_rate_limit_attempts: int = 5
+    login_rate_limit_window_seconds: int = 300
+    allow_private_connector_hosts: str = ""
+    epss_api_url: str = "https://api.first.org/data/v1/epss"
+    cisa_kev_url: str = (
+        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+    )
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.allowed_origins.split(",") if o.strip() and o.strip() != "*"]
+
+    @property
+    def private_connector_allowlist(self) -> list[str]:
+        return [h.strip() for h in self.allow_private_connector_hosts.split(",") if h.strip()]
+
+    @property
+    def resolved_jwks_url(self) -> str:
+        if self.insforge_jwks_url.strip():
+            return self.insforge_jwks_url.strip()
+        if self.insforge_url.strip():
+            return f"{self.insforge_url.rstrip('/')}/api/auth/.well-known/jwks.json"
+        return ""
+
+    @property
+    def async_database_url(self) -> str:
+        raw = self.database_url.strip()
+        if raw.startswith("postgres://"):
+            raw = "postgresql+asyncpg://" + raw[len("postgres://") :]
+        elif raw.startswith("postgresql://"):
+            raw = "postgresql+asyncpg://" + raw[len("postgresql://") :]
+        parts = urlsplit(raw)
+        if parts.scheme.startswith("postgresql+asyncpg") and parts.query:
+            # asyncpg does not accept sslmode in the URL query string; handle via connect_args
+            filtered = [(k, v) for k, v in parse_qsl(parts.query) if k.lower() != "sslmode"]
+            return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
+        return raw
+
+    @property
+    def requires_db_ssl(self) -> bool:
+        raw = self.database_url.strip().lower()
+        if raw.startswith("sqlite"):
+            return False
+        if "sslmode=disable" in raw:
+            return False
+        if "sslmode=require" in raw or "sslmode=verify" in raw:
+            return True
+        host = (urlsplit(raw).hostname or "").lower()
+        if host in {"127.0.0.1", "localhost", "postgres", "db"}:
+            return False
+        return self.database_ssl_mode.lower() in {"require", "verify-ca", "verify-full"}
+
+
+settings = Settings()

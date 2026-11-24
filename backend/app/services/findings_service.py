@@ -1,0 +1,275 @@
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy import and_, desc, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.domain import Finding, Service
+from app.services.audit_service import append_audit_log, list_audit_logs
+from app.services.rbvm import EXPOSURE_WEIGHTS
+from app.services.settings_service import get_or_create_workspace_settings, utcnow
+
+VALID_STATUSES = {"open", "in_progress", "resolved", "false_positive", "risk_accepted"}
+SEVERITY_TO_BAND = {
+    "critical": "P0_CRITICAL",
+    "high": "P1_HIGH",
+    "medium": "P2_MEDIUM",
+    "low": "P3_LOW",
+}
+BAND_TO_SEVERITY = {v: k for k, v in SEVERITY_TO_BAND.items()}
+
+
+def _is_sla_overdue(rec: Finding, now: datetime) -> bool:
+    if rec.triage_status in {"resolved", "fixed", "false_positive", "risk_accepted"} or rec.sla_due_at is None:
+        return False
+    due = rec.sla_due_at if rec.sla_due_at.tzinfo else rec.sla_due_at.replace(tzinfo=timezone.utc)
+    return now > due
+
+
+def serialize_finding_summary(rec: Finding, service: Service, now: datetime | None = None) -> dict[str, Any]:
+    current = utcnow() if now is None else now
+    return {
+        "id": rec.id,
+        "service_id": rec.service_id,
+        "service_name": service.name,
+        "exposure": service.exposure,
+        "scanner_name": rec.scanner_name,
+        "category": rec.category,
+        "rule_id": rec.rule_id,
+        "title": rec.title,
+        "file_path": rec.file_path,
+        "start_line": rec.start_line,
+        "cve_id": rec.cve_id,
+        "cwe_id": rec.cwe_id,
+        "owasp_category": rec.owasp_category,
+        "cvss_score": float(rec.cvss_score or 0.0),
+        "epss_score": float(rec.epss_score or 0.0),
+        "is_kev": bool(rec.in_kev),
+        "composite_risk_score": float(rec.risk_score or 0.0),
+        "priority_band": rec.priority_band,
+        "status": rec.triage_status,
+        "first_seen_at": rec.first_seen_at.isoformat() if rec.first_seen_at else None,
+        "last_seen_at": rec.last_seen_at.isoformat() if rec.last_seen_at else None,
+        "sla_due_at": rec.sla_due_at.isoformat() if rec.sla_due_at else None,
+        "sla_overdue": _is_sla_overdue(rec, current),
+        "resolved_at": rec.resolved_at.isoformat() if rec.resolved_at else None,
+        "risk_accepted_until": rec.risk_accepted_until.isoformat() if rec.risk_accepted_until else None,
+    }
+
+
+def serialize_finding_detail(
+    rec: Finding, service: Service, audit_trail: list[dict[str, Any]]
+) -> dict[str, Any]:
+    cvss = float(rec.cvss_score or 0.0)
+    epss = float(rec.epss_score or 0.0)
+    exp_weight = EXPOSURE_WEIGHTS.get(service.exposure, 0.75)
+    return {
+        **serialize_finding_summary(rec, service),
+        "fingerprint": rec.fingerprint,
+        "first_run_id": rec.first_scan_run_id,
+        "last_run_id": rec.latest_scan_run_id,
+        "snippet": rec.snippet,
+        "remediation_hint": rec.remediation_hint,
+        "triage_reason": rec.triage_reason,
+        "rbvm_breakdown": {
+            "cvss_component": round((cvss / 10.0) * 35.0, 2),
+            "epss_component": round(epss * 30.0, 2),
+            "kev_component": 25.0 if rec.in_kev else 0.0,
+            "exposure_component": round(exp_weight * 15.0, 2),
+        },
+        "audit_trail": audit_trail,
+    }
+
+
+def _age_bucket_condition(age_bucket: str, now: datetime):
+    d7 = now - timedelta(days=7)
+    d30 = now - timedelta(days=30)
+    d90 = now - timedelta(days=90)
+    if age_bucket == "0_7d":
+        return Finding.first_seen_at >= d7
+    if age_bucket == "8_30d":
+        return and_(Finding.first_seen_at < d7, Finding.first_seen_at >= d30)
+    if age_bucket == "31_90d":
+        return and_(Finding.first_seen_at < d30, Finding.first_seen_at >= d90)
+    return Finding.first_seen_at < d90
+
+
+async def list_findings_db(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    q: str | None = None,
+    status: str | None = None,
+    severity: str | None = None,
+    kev_only: bool = False,
+    sla_overdue: bool = False,
+    service_id: str | None = None,
+    scanner_name: str | None = None,
+    min_epss: float | None = None,
+    age_bucket: str | None = None,
+    page: int = 1,
+    page_size: int = 20,
+) -> dict[str, Any]:
+    now = utcnow()
+    conditions = [Finding.workspace_id == workspace_id]
+
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        conditions.append(
+            or_(
+                Finding.cve_id.ilike(pattern),
+                Finding.rule_id.ilike(pattern),
+                Finding.title.ilike(pattern),
+                Finding.file_path.ilike(pattern),
+                Service.name.ilike(pattern),
+            )
+        )
+    if status:
+        conditions.append(Finding.triage_status == status)
+    if severity:
+        band = SEVERITY_TO_BAND.get(severity.lower(), severity)
+        conditions.append(or_(Finding.priority_band == band, Finding.severity == severity.lower()))
+    if kev_only:
+        conditions.append(Finding.in_kev.is_(True))
+    if sla_overdue:
+        conditions.append(
+            and_(
+                Finding.triage_status.notin_(["resolved", "fixed", "false_positive", "risk_accepted"]),
+                Finding.sla_due_at.is_not(None),
+                Finding.sla_due_at < now,
+            )
+        )
+    if service_id:
+        conditions.append(Finding.service_id == service_id)
+    if scanner_name:
+        conditions.append(Finding.scanner_name == scanner_name.lower())
+    if min_epss is not None:
+        conditions.append(Finding.epss_score >= min_epss)
+    if age_bucket:
+        conditions.append(_age_bucket_condition(age_bucket, now))
+
+    base_join = select(Finding, Service).join(Service, Service.id == Finding.service_id).where(*conditions)
+
+    count_stmt = select(func.count(Finding.id)).join(Service, Service.id == Finding.service_id).where(*conditions)
+    total = int((await db.execute(count_stmt)).scalar() or 0)
+
+    rows_stmt = (
+        base_join.order_by(
+            desc(Finding.risk_score),
+            desc(Finding.epss_score),
+            desc(Finding.cvss_score),
+        )
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    rows = (await db.execute(rows_stmt)).all()
+    return {
+        "items": [serialize_finding_summary(f, s, now) for f, s in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+async def get_finding_detail_db(
+    db: AsyncSession, *, workspace_id: str, finding_id: str
+) -> dict[str, Any]:
+    stmt = (
+        select(Finding, Service)
+        .join(Service, Service.id == Finding.service_id)
+        .where(Finding.id == finding_id, Finding.workspace_id == workspace_id)
+    )
+    pair = (await db.execute(stmt)).first()
+    if pair is None:
+        raise HTTPException(status_code=404, detail="Finding not found")
+    rec, svc = pair
+    trail = await list_audit_logs(
+        db, workspace_id=workspace_id, resource_type="finding", resource_id=finding_id
+    )
+    return serialize_finding_detail(rec, svc, trail)
+
+
+async def triage_finding_db(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    finding_id: str,
+    new_status: str,
+    reason: str | None,
+    risk_accepted_until: datetime | None,
+    actor_id: str | None,
+    actor_email: str | None,
+    actor_type: str = "human",
+) -> dict[str, Any]:
+    if new_status not in VALID_STATUSES:
+        raise HTTPException(status_code=422, detail=f"Unsupported triage status: {new_status}")
+
+    stmt = (
+        select(Finding, Service)
+        .join(Service, Service.id == Finding.service_id)
+        .where(Finding.id == finding_id, Finding.workspace_id == workspace_id)
+    )
+    pair = (await db.execute(stmt)).first()
+    if pair is None:
+        raise HTTPException(status_code=404, detail="Finding not found")
+    rec, svc = pair
+
+    ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
+    max_days = int(ws_settings.max_risk_acceptance_days or 90)
+    now = utcnow()
+    clean_reason = (reason or "").strip()
+
+    if new_status in {"false_positive", "risk_accepted"} and not clean_reason:
+        raise HTTPException(status_code=422, detail=f"triage_reason is required for status '{new_status}'")
+
+    if new_status == "risk_accepted":
+        if risk_accepted_until is None:
+            raise HTTPException(status_code=422, detail="risk_accepted_until is required for status 'risk_accepted'")
+        expires = (
+            risk_accepted_until
+            if risk_accepted_until.tzinfo
+            else risk_accepted_until.replace(tzinfo=timezone.utc)
+        )
+        if expires <= now:
+            raise HTTPException(status_code=422, detail="risk_accepted_until must be in the future")
+        if expires > now + timedelta(days=max_days):
+            raise HTTPException(
+                status_code=422,
+                detail=f"risk_accepted_until exceeds workspace max_risk_acceptance_days ({max_days}d)",
+            )
+        rec.risk_accepted_until = expires
+    else:
+        rec.risk_accepted_until = None
+
+    old_status = rec.triage_status
+    rec.triage_status = new_status
+    rec.triage_reason = clean_reason or rec.triage_reason
+    if new_status == "resolved":
+        rec.resolved_at = now
+    elif new_status in {"open", "in_progress"}:
+        rec.resolved_at = None
+    rec.updated_at = now
+
+    append_audit_log(
+        db,
+        workspace_id=workspace_id,
+        action="finding.triaged",
+        resource_type="finding",
+        resource_id=rec.id,
+        actor_id=actor_id,
+        actor_type=actor_type,
+        actor_email=actor_email,
+        reason=clean_reason or None,
+        metadata={
+            "old_status": old_status,
+            "new_status": new_status,
+            "expires_at": rec.risk_accepted_until.isoformat() if rec.risk_accepted_until else None,
+        },
+    )
+    await db.commit()
+    await db.refresh(rec)
+    trail = await list_audit_logs(
+        db, workspace_id=workspace_id, resource_type="finding", resource_id=rec.id
+    )
+    return serialize_finding_detail(rec, svc, trail)
