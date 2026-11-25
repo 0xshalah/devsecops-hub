@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+import logging
 import ssl
 from typing import Any
 from uuid import UUID
@@ -10,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 _engine: AsyncEngine | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
@@ -76,7 +79,11 @@ async def dispose_engine() -> None:
 async def get_db() -> AsyncIterator[AsyncSession]:
     factory = get_session_factory()
     async with factory() as session:
-        yield session
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise
 
 
 get_db_session = get_db
@@ -85,13 +92,17 @@ get_db_session = get_db
 async def check_db_health(session: AsyncSession | None = None) -> bool:
     try:
         if session is not None:
-            val = (await session.execute(text("SELECT 1"))).scalar()
-            return val == 1
+            async with session.begin_nested():
+                val = (await session.execute(text("SELECT 1"))).scalar()
+                return val == 1
         factory = get_session_factory()
         async with factory() as db:
             val = (await db.execute(text("SELECT 1"))).scalar()
             return val == 1
-    except Exception:
+    except Exception as exc:
+        if session is not None:
+            await session.rollback()
+        logger.warning("Database health check failed: %s", type(exc).__name__)
         return False
 
 
@@ -135,29 +146,32 @@ async def _query_auth_user_profile(
     session: AsyncSession, user_uuid: str
 ) -> tuple[str | None, str | None, str | None]:
     try:
-        stmt = text(
-            """
-            SELECT
-                email,
-                profile->>'name' AS full_name,
-                profile->>'avatar_url' AS avatar_url
-            FROM auth.users
-            WHERE id = CAST(:uid AS uuid)
-            LIMIT 1
-            """
-        )
-        row = (await session.execute(stmt, {"uid": user_uuid})).first()
-        if row:
-            return row.email, row.full_name, row.avatar_url
-    except Exception:
-        await session.rollback()
-        try:
-            stmt = text("SELECT email FROM auth.users WHERE id = CAST(:uid AS uuid) LIMIT 1")
+        async with session.begin_nested():
+            stmt = text(
+                """
+                SELECT
+                    email,
+                    profile->>'name' AS full_name,
+                    profile->>'avatar_url' AS avatar_url
+                FROM auth.users
+                WHERE id = CAST(:uid AS uuid)
+                LIMIT 1
+                """
+            )
             row = (await session.execute(stmt, {"uid": user_uuid})).first()
             if row:
-                return row.email, None, None
-        except Exception:
+                return row.email, row.full_name, row.avatar_url
+    except Exception as exc:
+        logger.warning("Primary auth.users profile lookup failed: %s", type(exc).__name__)
+        try:
+            async with session.begin_nested():
+                stmt = text("SELECT email FROM auth.users WHERE id = CAST(:uid AS uuid) LIMIT 1")
+                row = (await session.execute(stmt, {"uid": user_uuid})).first()
+                if row:
+                    return row.email, None, None
+        except Exception as fallback_exc:
             await session.rollback()
+            logger.warning("Fallback auth.users email lookup failed: %s", type(fallback_exc).__name__)
     return None, None, None
 
 
@@ -188,32 +202,34 @@ async def load_insforge_user_context(
             )
             if not settings.allow_self_signup and total_ws > 0:
                 try:
-                    first_ws_id = (
-                        await session.execute(
-                            text("SELECT id::text FROM public.workspaces ORDER BY created_at ASC LIMIT 1")
-                        )
-                    ).scalar()
-                    if first_ws_id:
-                        await session.execute(
-                            text(
-                                """
-                                INSERT INTO public.audit_logs
-                                  (workspace_id, actor_type, actor_id, actor_email, action, target_id, metadata_json)
-                                VALUES
-                                  (CAST(:ws_id AS uuid), 'human', :actor_id, :actor_email, 'oauth_login_denied', :target_id, CAST(:meta AS jsonb))
-                                """
-                            ),
-                            {
-                                "ws_id": first_ws_id,
-                                "actor_id": normalized_uid,
-                                "actor_email": email or None,
-                                "target_id": normalized_uid,
-                                "meta": '{"reason":"invite_required"}',
-                            },
-                        )
-                        await session.commit()
-                except Exception:
+                    async with session.begin_nested():
+                        first_ws_id = (
+                            await session.execute(
+                                text("SELECT id::text FROM public.workspaces ORDER BY created_at ASC LIMIT 1")
+                            )
+                        ).scalar()
+                        if first_ws_id:
+                            await session.execute(
+                                text(
+                                    """
+                                    INSERT INTO public.audit_logs
+                                      (workspace_id, actor_type, actor_id, actor_email, action, resource_type, resource_id, metadata)
+                                    VALUES
+                                      (CAST(:ws_id AS uuid), 'human', CAST(:actor_id AS uuid), :actor_email, 'oauth_login_denied', 'auth_session', :resource_id, CAST(:meta AS jsonb))
+                                    """
+                                ),
+                                {
+                                    "ws_id": first_ws_id,
+                                    "actor_id": normalized_uid,
+                                    "actor_email": email or None,
+                                    "resource_id": normalized_uid,
+                                    "meta": '{"reason":"invite_required"}',
+                                },
+                            )
+                    await session.commit()
+                except Exception as exc:
                     await session.rollback()
+                    logger.warning("Failed to record oauth_login_denied audit log: %s", type(exc).__name__)
                 raise HTTPException(status_code=403, detail="Invite required for this workspace")
 
             await session.execute(

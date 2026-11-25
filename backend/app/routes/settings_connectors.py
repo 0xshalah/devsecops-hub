@@ -1,3 +1,4 @@
+import logging
 from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
@@ -30,6 +31,7 @@ from app.services.settings_service import (
 from app.services.retention_service import run_sarif_retention_cleanup
 from app.services.threat_intel_service import sync_threat_intel_feeds
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["settings", "connectors"])
 
 POLICY_SETTINGS_FIELDS = {
@@ -80,8 +82,9 @@ async def _sync_threat_intel_background() -> None:
     async with factory() as session:
         try:
             await sync_threat_intel_feeds(session)
-        except Exception:
-            pass
+        except Exception as exc:
+            await session.rollback()
+            logger.warning("Background threat intel sync failed: %s", type(exc).__name__)
 
 
 async def _sync_connector_metadata_background(workspace_id: str, connector_id: str) -> None:
@@ -90,8 +93,9 @@ async def _sync_connector_metadata_background(workspace_id: str, connector_id: s
     async with factory() as session:
         try:
             await mark_connector_synced(session, workspace_id, connector_id)
-        except Exception:
-            pass
+        except Exception as exc:
+            await session.rollback()
+            logger.warning("Background connector metadata sync failed: %s", type(exc).__name__)
 
 
 @router.get("/settings")

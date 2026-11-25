@@ -1,4 +1,5 @@
 import json
+import logging
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -24,6 +25,7 @@ from app.core.config import settings
 from app.core.database import get_session_factory, is_postgres_configured
 from app.core.rbac import Permission, get_role_permissions, require_permission
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
@@ -240,29 +242,30 @@ async def ensure_workspace(
     ua, ip = _client_meta(request)
     auth_flow = request.headers.get("x-auth-flow", "oauth").strip() or "oauth"
     if is_postgres_configured():
-        try:
-            factory = get_session_factory()
-            async with factory() as db:
+        factory = get_session_factory()
+        async with factory() as db:
+            try:
                 await db.execute(
                     text(
                         """
                         INSERT INTO public.audit_logs
-                          (workspace_id, actor_type, actor_id, actor_email, action, target_id, metadata_json)
+                          (workspace_id, actor_type, actor_id, actor_email, action, resource_type, resource_id, metadata)
                         VALUES
-                          (CAST(:ws_id AS uuid), 'human', :actor_id, :actor_email, 'oauth_login_success', :target_id, CAST(:meta AS jsonb))
+                          (CAST(:ws_id AS uuid), 'human', CAST(:actor_id AS uuid), :actor_email, 'oauth_login_success', 'workspace', :resource_id, CAST(:meta AS jsonb))
                         """
                     ),
                     {
                         "ws_id": ctx.workspace_id,
                         "actor_id": ctx.user.id,
                         "actor_email": ctx.user.email,
-                        "target_id": ctx.workspace_id,
+                        "resource_id": ctx.workspace_id,
                         "meta": json.dumps({"flow": auth_flow[:32], "provider": ctx.auth_provider}),
                     },
                 )
                 await db.commit()
-        except Exception:
-            pass
+            except Exception as exc:
+                await db.rollback()
+                logger.warning("Failed to record oauth_login_success audit log: %s", type(exc).__name__)
     else:
         auth_store.log_audit(
             workspace_id=ctx.workspace_id,
