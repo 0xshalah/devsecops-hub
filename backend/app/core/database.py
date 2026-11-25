@@ -175,6 +175,39 @@ async def load_insforge_user_context(
 
         workspaces = await _query_user_workspaces(session, normalized_uid)
         if not workspaces:
+            total_ws = int(
+                (await session.execute(text("SELECT COUNT(*) FROM public.workspaces"))).scalar() or 0
+            )
+            if not settings.allow_self_signup and total_ws > 0:
+                try:
+                    first_ws_id = (
+                        await session.execute(
+                            text("SELECT id::text FROM public.workspaces ORDER BY created_at ASC LIMIT 1")
+                        )
+                    ).scalar()
+                    if first_ws_id:
+                        await session.execute(
+                            text(
+                                """
+                                INSERT INTO public.audit_logs
+                                  (workspace_id, actor_type, actor_id, actor_email, action, target_id, metadata_json)
+                                VALUES
+                                  (CAST(:ws_id AS uuid), 'human', :actor_id, :actor_email, 'oauth_login_denied', :target_id, CAST(:meta AS jsonb))
+                                """
+                            ),
+                            {
+                                "ws_id": first_ws_id,
+                                "actor_id": normalized_uid,
+                                "actor_email": email or None,
+                                "target_id": normalized_uid,
+                                "meta": '{"reason":"invite_required"}',
+                            },
+                        )
+                        await session.commit()
+                except Exception:
+                    await session.rollback()
+                raise HTTPException(status_code=403, detail="Invite required for this workspace")
+
             await session.execute(
                 text("SELECT public.bootstrap_personal_workspace(CAST(:uid AS uuid), :email)"),
                 {"uid": normalized_uid, "email": email or None},

@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) â€” DevSecOps Hub
 
 - **Project**: `devsecops-hub`
-- **Status**: Draft v1.1 (2026-11-24)
+- **Status**: v1.0 Release Ready (2026-11-25)
 - **Model**: Personal-First (Self-Hosted via Docker Compose) -> SaaS-Ready (Multi-Tenant Control Plane)
 - **Primary Stack**: Next.js 16 (App Router, TypeScript) + Tailwind CSS v4 + shadcn/ui + TanStack (Table/Query/Form), FastAPI (Python), PostgreSQL
 
@@ -145,19 +145,19 @@ All domain tables include `workspace_id` for strict multi-tenant isolation (read
 
 ## 6. Phased Implementation Roadmap
 
-### Phase 1 â€” Personal MVP, SARIF 2.1.0 & Jenkins Connector (Weeks 1â€“2)
-- [ ] Scaffold `docker-compose.yml` (PostgreSQL + FastAPI + Next.js 16) and Alembic migrations for `Service`, `ScanRun`, `Finding`, `PolicyGate`, `AuditLog`.
-- [ ] Clean up `frontend/` starter (remove Clerk/Sentry demo bloat, wire JWT auth to FastAPI, set collapsible sidebar + power `Ctrl+K` shell).
-- [ ] Implement `JenkinsConnector` (`test_connection`, `trigger_run`, `get_run_status`, `get_stage_logs`).
-- [ ] Implement **SARIF 2.1.0** primary parser + fingerprint deduplication + thin adapters (`bandit`, `pip-audit`, `yarn-audit`, `junit`).
-- [ ] Build Overview (MTTR, Gate Pass Rate, Burn-down), Scan Runs timeline, and Findings table with **Slide-over Detail Drawer**.
+### Phase 1 -- Personal MVP, SARIF 2.1.0 & Jenkins Connector (Weeks 1-2) -- **Completed (100%)**
+- [x] Scaffold hardened Docker packaging (`compose.prod.yml`, non-root Dockerfiles for `frontend`, `backend`, `mcp`, Caddy auto-HTTPS, and `DEPLOYMENT.md`) plus SQL migrations for `Service`, `ScanRun`, `Finding`, `PolicyGate`, `AuditLog`.
+- [x] Clean up `frontend/` starter, wire `@insforge/sdk/ssr` `HttpOnly` cookie sessions + GitHub/OIDC SSO (`/api/auth/oauth`, `/auth/callback`, `/api/v1/auth/ensure-workspace`), 10/10 public craft overhaul, collapsible sidebar + power `Ctrl+K` shell.
+- [x] Implement `JenkinsConnector` (`test_connection`, `trigger_run`, `get_run_status`, `get_stage_logs`).
+- [x] Implement **SARIF 2.1.0** primary parser + fingerprint deduplication + thin adapters (`bandit`, `pip-audit`, `yarn-audit`, `junit`).
+- [x] Build Overview (MTTR, Gate Pass Rate, Burn-down), Scan Runs timeline, and Findings table with **Slide-over Detail Drawer**.
 
 ### Phase 2 â€” RBVM Enrichment, Fail-Closed Policy Gate & Supply Chain (Weeks 3â€“4) â€” **Completed (~100%)**
 - [x] Integrate **FIRST EPSS API** + **CISA KEV** sync job + `CompositeRiskScore` calculator (`CVSS + EPSS + KEV + Service.exposure`) + OWASP/CWE mapper.
 - [x] Build Fail-Closed `PolicyGate` evaluation + immutable triage workflow (`False Positive`, `Risk Accepted` with expiry & SoD RBAC).
 - [x] Add CycloneDX (1.4â€“1.7) & SPDX (2.3) SBOM ingestion (`POST /api/v1/ingest/sbom`), cross-service CVE & package search (`GET /api/v1/sbom/search`), Cosign/Sigstore digest & attestation viewer (`POST /api/v1/ingest/attestation`, `GET /api/v1/attestations`), hardened RLS (`migrations/20261124140000_phase2-sbom-cosign-supply-chain.sql`), and one-click Markdown/PDF (`fpdf2`) Evidence Report export (`GET`/`POST /api/v1/evidence/export`).
 
-### Phase 3 â€” Thin-Wrapper MCP Server, Multi-CI & Alerting (Weeks 5â€“6) â€” **Completed (~90%)**
+### Phase 3 -- Thin-Wrapper MCP Server, Multi-CI, SSO & Production Packaging (Weeks 5-6) -- **Completed (100% v1.0 Release Ready)**
 - [x] Build Thin-Wrapper MCP Server (`mcp/server.py`, Streamable HTTP port `8001` + `stdio`) backed by SHA-256 scoped `dsh_mcp_...` tokens (`mcp_tokens`, `/api/v1/mcp-tokens`, `mcp:read`, `mcp:trigger`, `mcp:triage_propose`), 7 curated tools calling FastAPI REST API only (zero DB bypass), and `mcp_token:<name>` audit logging.
 - [x] Add `GitHubActionsConnector` (`backend/app/connectors/github_actions.py`: GitHub App RS256 JWT + Fine-Grained PAT fallback, SSRF-guarded, `workflow_dispatch`, `sync_runs`) + signed webhook handler (`POST /api/v1/webhooks/github` with `X-Hub-Signature-256` & `X-GitHub-Delivery` anti-replay). (`GitLabCIConnector` live adapter remains optional.)
 - [x] Add `OutboundNotifier` for Slack (Block Kit), Discord (dynamic Embeds), and WhatsApp (Meta Cloud API + Generic/Fonnte Webhook) with AES-256-GCM encrypted configs, SSRF guard, routing/cooldown dispatcher, `/api/v1/notifiers`, and UI management (`migrations/20261124150000_phase3-mcp-tokens-and-notifiers.sql`).

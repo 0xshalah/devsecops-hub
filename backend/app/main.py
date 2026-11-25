@@ -89,6 +89,7 @@ class SarifIngestRequest(BaseModel):
         return cleaned
 
 
+@app.get("/health")
 @app.get("/api/v1/health/live")
 async def health_live() -> dict[str, str]:
     return {"status": "ok", "service": settings.app_name}

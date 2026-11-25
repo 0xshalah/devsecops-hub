@@ -1,3 +1,4 @@
+import json
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -17,7 +18,10 @@ from app.core.auth import (
     utcnow,
     verify_password,
 )
+from sqlalchemy import text
+
 from app.core.config import settings
+from app.core.database import get_session_factory, is_postgres_configured
 from app.core.rbac import Permission, get_role_permissions, require_permission
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -225,6 +229,48 @@ async def logout_all(response: Response, ctx: AuthContext = Depends(require_perm
 
 @router.get("/me")
 async def get_me(ctx: AuthContext = Depends(require_permission(Permission.AUTH_SESSION))) -> dict[str, Any]:
+    return _serialize_me(ctx)
+
+
+@router.post("/ensure-workspace")
+async def ensure_workspace(
+    request: Request,
+    ctx: AuthContext = Depends(require_permission(Permission.AUTH_SESSION)),
+) -> dict[str, Any]:
+    ua, ip = _client_meta(request)
+    auth_flow = request.headers.get("x-auth-flow", "oauth").strip() or "oauth"
+    if is_postgres_configured():
+        try:
+            factory = get_session_factory()
+            async with factory() as db:
+                await db.execute(
+                    text(
+                        """
+                        INSERT INTO public.audit_logs
+                          (workspace_id, actor_type, actor_id, actor_email, action, target_id, metadata_json)
+                        VALUES
+                          (CAST(:ws_id AS uuid), 'human', :actor_id, :actor_email, 'oauth_login_success', :target_id, CAST(:meta AS jsonb))
+                        """
+                    ),
+                    {
+                        "ws_id": ctx.workspace_id,
+                        "actor_id": ctx.user.id,
+                        "actor_email": ctx.user.email,
+                        "target_id": ctx.workspace_id,
+                        "meta": json.dumps({"flow": auth_flow[:32], "provider": ctx.auth_provider}),
+                    },
+                )
+                await db.commit()
+        except Exception:
+            pass
+    else:
+        auth_store.log_audit(
+            workspace_id=ctx.workspace_id,
+            action="oauth_login_success",
+            user=ctx.user,
+            target_id=ctx.workspace_id,
+            metadata={"flow": auth_flow, "provider": ctx.auth_provider, "ip": ip, "ua": ua[:120]},
+        )
     return _serialize_me(ctx)
 
 

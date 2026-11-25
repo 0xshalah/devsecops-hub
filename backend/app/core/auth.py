@@ -452,6 +452,16 @@ async def _resolve_insforge_context(request: Request, bearer_token: str) -> Auth
 
     ws_list = auth_store.user_workspaces(user.id)
     if not ws_list:
+        if not settings.allow_self_signup and len(auth_store.workspaces) > 0:
+            first_ws_id = next(iter(auth_store.workspaces.keys()))
+            auth_store.log_audit(
+                workspace_id=first_ws_id,
+                action="oauth_login_denied",
+                user=user,
+                target_id=user.id,
+                metadata={"reason": "invite_required", "ip": ip},
+            )
+            raise HTTPException(status_code=403, detail="Invite required for this workspace")
         ws = auth_store.create_workspace(name=f"{user.full_name} Workspace", mode="personal")
         auth_store.add_membership(user.id, ws.id, "owner")
         ws_list = auth_store.user_workspaces(user.id)

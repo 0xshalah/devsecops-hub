@@ -354,6 +354,46 @@ class TestASVSAuthJWTAndCORS:
         assert resp.status_code == 200
         assert "location" not in {k.lower() for k in resp.headers.keys()}
 
+    def test_oauth_invite_only_denies_uninvited_sso_user_and_logs_audit(
+        self, asvs_env: MultiTenantEnv, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(settings, "allow_self_signup", False)
+        client = TestClient(app)
+        stranger_uid = str(uuid4())
+        stranger_token = make_insforge_jwt(sub=stranger_uid, email="stranger@external.example")
+        headers = {"Authorization": f"Bearer {stranger_token}", "X-Auth-Flow": "oauth"}
+
+        resp = client.post("/api/v1/auth/ensure-workspace", headers=headers)
+        assert resp.status_code == 403
+        assert resp.json().get("detail") == "Invite required for this workspace"
+
+        denied_events = [
+            e for e in auth_store.audit_logs
+            if e.get("action") == "oauth_login_denied" and e.get("target_id") == stranger_uid
+        ]
+        assert len(denied_events) >= 1
+
+    def test_oauth_auto_provisions_workspace_when_self_signup_enabled(
+        self, asvs_env: MultiTenantEnv, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(settings, "allow_self_signup", True)
+        client = TestClient(app)
+        sso_uid = str(uuid4())
+        sso_token = make_insforge_jwt(sub=sso_uid, email="new-sso@company.example")
+        headers = {"Authorization": f"Bearer {sso_token}", "X-Auth-Flow": "oauth"}
+
+        resp = client.post("/api/v1/auth/ensure-workspace", headers=headers)
+        assert resp.status_code == 200
+        payload = resp.json()
+        assert payload["user"]["id"] == sso_uid
+        assert payload["active_workspace"]["role"] == "owner"
+
+        success_events = [
+            e for e in auth_store.audit_logs
+            if e.get("action") == "oauth_login_success" and e.get("actor_id") == sso_uid
+        ]
+        assert len(success_events) >= 1
+
 
 # ---------------------------------------------------------------------------
 # 2. ASVS V8, OWASP API3/API5 â€” RBAC, SoD, Mass Assignment & Last-Owner Guard

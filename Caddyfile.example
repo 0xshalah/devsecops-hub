@@ -1,0 +1,25 @@
+# Copy to ./Caddyfile and replace secops.example.com with your production domain.
+# Caddy automatically provisions and renews Let's Encrypt TLS certificates.
+
+secops.example.com {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        X-Frame-Options "DENY"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+
+    # Direct CI/CD SARIF & SBOM ingestion API (HMAC-SHA256 + Bearer protected)
+    handle /api/v1/* {
+        reverse_proxy backend:8000
+    }
+
+    # Next.js 16 Standalone UI & BFF routes (/api/backend/*, /api/auth/*, /auth/callback)
+    handle {
+        reverse_proxy frontend:3000
+    }
+}
