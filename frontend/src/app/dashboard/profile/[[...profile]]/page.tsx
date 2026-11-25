@@ -2,15 +2,26 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
+import { signOutAction } from '@/app/actions/auth';
 import PageContainer from '@/components/layout/page-container';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { apiFetch, AuthMeResponse } from '@/lib/auth-client';
+import { apiFetch, type AuthMeResponse } from '@/lib/auth-client';
+import { usePermissions } from '@/lib/permissions';
 
 interface SessionItem {
   id: string;
@@ -22,7 +33,10 @@ interface SessionItem {
 
 function ProfileContent() {
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState(searchParams.get('tab') ?? 'account');
+  const { can } = usePermissions();
+  const canManageSession = can('auth:session');
+  const tabParam = searchParams.get('tab');
+  const [tab, setTab] = useState(tabParam ?? 'account');
   const [me, setMe] = useState<AuthMeResponse | null>(null);
   const [fullName, setFullName] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -30,6 +44,8 @@ function ProfileContent() {
   const [newPassword, setNewPassword] = useState('');
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [revokeAllOpen, setRevokeAllOpen] = useState(false);
+  const [revokingAll, setRevokingAll] = useState(false);
 
   const loadProfile = useCallback(async () => {
     const [meRes, sesRes] = await Promise.all([
@@ -49,13 +65,29 @@ function ProfileContent() {
   }, []);
 
   useEffect(() => {
-    loadProfile();
-  }, [loadProfile]);
-
-  useEffect(() => {
-    const t = searchParams.get('tab');
-    if (t) setTab(t);
-  }, [searchParams]);
+    let active = true;
+    void Promise.all([
+      apiFetch('/api/v1/auth/me').catch(() => null),
+      apiFetch('/api/v1/profile/sessions').catch(() => null)
+    ]).then(async ([meRes, sesRes]) => {
+      if (!active) return;
+      if (meRes?.ok) {
+        const data: AuthMeResponse = await meRes.json();
+        if (active) {
+          setMe(data);
+          setFullName(data.user.full_name);
+          setAvatarUrl(data.user.avatar_url ?? '');
+        }
+      }
+      if (sesRes?.ok) {
+        const data = await sesRes.json();
+        if (active) setSessions(data.items ?? []);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleSaveAccount(e: React.FormEvent) {
     e.preventDefault();
@@ -65,7 +97,7 @@ function ProfileContent() {
       body: JSON.stringify({ full_name: fullName.trim(), avatar_url: avatarUrl.trim() })
     }).catch(() => null);
     setNotice(res?.ok ? 'Account profile updated.' : 'Failed to update profile.');
-    if (res?.ok) loadProfile();
+    if (res?.ok) void loadProfile();
   }
 
   async function handleChangePassword(e: React.FormEvent) {
@@ -83,7 +115,7 @@ function ProfileContent() {
     setCurrentPassword('');
     setNewPassword('');
     setNotice('Password updated and other device sessions revoked.');
-    loadProfile();
+    void loadProfile();
   }
 
   async function handleRevokeSession(sessionId: string) {
@@ -99,6 +131,19 @@ function ProfileContent() {
     await Promise.all(others.map((s) => apiFetch(`/api/v1/profile/sessions/${s.id}`, { method: 'DELETE' }).catch(() => null)));
     setSessions((prev) => prev.filter((s) => s.is_current));
     setNotice(`Revoked ${others.length} other device session(s).`);
+  }
+
+  async function handleRevokeAllSessions() {
+    if (!canManageSession) return;
+    setRevokingAll(true);
+    await apiFetch('/api/v1/auth/logout-all', { method: 'POST' }).catch(() => null);
+    await signOutAction().catch(() => null);
+    setMe(null);
+    setSessions([]);
+    setRevokeAllOpen(false);
+    setRevokingAll(false);
+    toast.success('All device sessions revoked.');
+    window.location.assign('/login');
   }
 
   const initials = (fullName || 'OW').slice(0, 2).toUpperCase();
@@ -192,19 +237,28 @@ function ProfileContent() {
                   <CardDescription>Authenticator app enrollment slot prepared for Phase 4 SaaS hardening.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Badge variant='outline'>TOTP Ready (Coming Soon)</Badge>
+                  <Badge variant='outline'>TOTP Ready</Badge>
                 </CardContent>
               </Card>
             </TabsContent>
 
             <TabsContent value='sessions' className='mt-0'>
               <Card>
-                <CardHeader className='flex flex-row items-center justify-between gap-2'>
+                <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2'>
                   <div>
                     <CardTitle>Active Sessions</CardTitle>
                     <CardDescription>HttpOnly cookie sessions across your signed-in devices.</CardDescription>
                   </div>
-                  <Button variant='outline' size='sm' onClick={handleRevokeOtherDevices}>Log out all other devices</Button>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <Button variant='outline' size='sm' onClick={() => void handleRevokeOtherDevices()}>
+                      Log out other devices
+                    </Button>
+                    {canManageSession && (
+                      <Button variant='destructive' size='sm' onClick={() => setRevokeAllOpen(true)}>
+                        Revoke All Sessions
+                      </Button>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent className='space-y-2 text-sm'>
                   {sessions.length === 0 ? (
@@ -218,11 +272,11 @@ function ProfileContent() {
                             {s.is_current && <Badge>Current Session</Badge>}
                           </div>
                           <div className='text-muted-foreground text-xs tabular-nums'>
-                            IP {s.ip_address} · Last seen {s.last_seen_at.slice(0, 19).replace('T', ' ')}
+                            IP {s.ip_address} {'\u00B7'} Last seen {s.last_seen_at.slice(0, 19).replace('T', ' ')}
                           </div>
                         </div>
                         {!s.is_current && (
-                          <Button variant='destructive' size='sm' onClick={() => handleRevokeSession(s.id)}>Revoke</Button>
+                          <Button variant='destructive' size='sm' onClick={() => void handleRevokeSession(s.id)}>Revoke</Button>
                         )}
                       </div>
                     ))
@@ -247,6 +301,23 @@ function ProfileContent() {
             </TabsContent>
           </div>
         </Tabs>
+
+        <Dialog open={revokeAllOpen} onOpenChange={setRevokeAllOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>Revoke All Active Sessions?</DialogTitle>
+              <DialogDescription>
+                This will immediately sign you out of every active device, including this browser, clear your HttpOnly session cookies, and return you to the sign-in screen.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type='button' variant='outline' onClick={() => setRevokeAllOpen(false)}>Cancel</Button>
+              <Button variant='destructive' disabled={revokingAll} onClick={() => void handleRevokeAllSessions()}>
+                {revokingAll ? 'Revoking...' : 'Revoke All & Sign Out'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </PageContainer>
   );

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { IconPlayerPlay } from '@tabler/icons-react';
+import { IconPlayerPlay, IconUpload } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
 import PageContainer from '@/components/layout/page-container';
@@ -46,6 +46,9 @@ interface ScanRunItem {
   started_at?: string | null;
 }
 
+const MAX_SARIF_BYTES = 18 * 1024 * 1024;
+const SAFE_SCANNER_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
+
 interface ServiceChoice {
   id: string;
   name: string;
@@ -69,6 +72,16 @@ export default function ScanRunsPage() {
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [branch, setBranch] = useState('main');
   const [triggering, setTriggering] = useState(false);
+
+  // Upload SARIF modal state
+  const [sarifOpen, setSarifOpen] = useState(false);
+  const [sarifServiceId, setSarifServiceId] = useState('');
+  const [sarifScanner, setSarifScanner] = useState<'semgrep' | 'trivy' | 'gitleaks' | 'bandit' | 'custom'>('semgrep');
+  const [customScanner, setCustomScanner] = useState('');
+  const [sarifBranch, setSarifBranch] = useState('main');
+  const [sarifGitSha, setSarifGitSha] = useState('');
+  const [sarifFile, setSarifFile] = useState<File | null>(null);
+  const [sarifUploading, setSarifUploading] = useState(false);
 
   const fetchRuns = useCallback(async () => {
     setLoading(true);
@@ -114,6 +127,7 @@ export default function ScanRunsPage() {
           setServices(list);
           if (list.length > 0) {
             setSelectedServiceId((cur) => cur || list[0].id);
+            setSarifServiceId((cur) => cur || list[0].name);
             setBranch((cur) => cur || list[0].default_branch || 'main');
           }
         }
@@ -189,6 +203,59 @@ export default function ScanRunsPage() {
     void fetchRuns();
   }
 
+  async function handleUploadSarif(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canTrigger || !sarifServiceId.trim() || !sarifFile) return;
+    if (sarifFile.size > MAX_SARIF_BYTES) {
+      toast.error('SARIF file exceeds the 18 MB upload limit.');
+      return;
+    }
+    const resolvedScanner = sarifScanner === 'custom' ? customScanner.trim() : sarifScanner;
+    if (!resolvedScanner || !SAFE_SCANNER_RE.test(resolvedScanner)) {
+      toast.error('Scanner name must be 1-64 alphanumeric characters (., _, - allowed).');
+      return;
+    }
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(await sarifFile.text()) as Record<string, unknown>;
+    } catch {
+      toast.error('Selected SARIF file is not valid JSON.');
+      return;
+    }
+    if (parsed.version !== '2.1.0' || !Array.isArray(parsed.runs)) {
+      toast.error('File must be a valid SARIF 2.1.0 document with a runs array.');
+      return;
+    }
+
+    setSarifUploading(true);
+    const manualSha = sarifGitSha.trim() || `manual-${Date.now().toString(16)}`;
+    const res = await apiFetch('/api/v1/ingest/sarif', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: sarifServiceId.trim(),
+        scanner_name: resolvedScanner,
+        branch: sarifBranch.trim() || 'main',
+        git_sha: manualSha,
+        sarif: parsed
+      })
+    }).catch(() => null);
+    setSarifUploading(false);
+    if (!res?.ok) {
+      const body = res ? await res.json().catch(() => ({})) : {};
+      toast.error(body.detail || 'Failed to ingest SARIF report.');
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    const verdict = String(data.gate_decision ?? data.policy_verdict ?? 'PASS').toUpperCase();
+    const count = Number(data.findings_count ?? data.ingested_findings ?? 0);
+    toast.success(`SARIF ingested: Policy Gate ${verdict} (${count} finding(s)).`);
+    setSarifOpen(false);
+    setSarifFile(null);
+    setSarifGitSha('');
+    void fetchRuns();
+  }
+
   async function handleDownloadSarif(run: ScanRunItem) {
     setDownloadingId(run.id);
     setNotice(null);
@@ -247,10 +314,16 @@ export default function ScanRunsPage() {
               Refresh
             </Button>
             {canTrigger && (
-              <Button size='sm' onClick={() => setTriggerOpen(true)}>
-                <IconPlayerPlay className='mr-1.5 h-4 w-4' />
-                Run Scan
-              </Button>
+              <>
+                <Button size='sm' variant='outline' onClick={() => setSarifOpen(true)}>
+                  <IconUpload className='mr-1.5 h-4 w-4' />
+                  Upload SARIF
+                </Button>
+                <Button size='sm' onClick={() => setTriggerOpen(true)}>
+                  <IconPlayerPlay className='mr-1.5 h-4 w-4' />
+                  Run Scan
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -380,6 +453,108 @@ export default function ScanRunsPage() {
                 <Button type='button' variant='outline' onClick={() => setTriggerOpen(false)}>Cancel</Button>
                 <Button type='submit' disabled={triggering || !selectedServiceId.trim()}>
                   {triggering ? 'Queueing...' : 'Trigger Scan'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={sarifOpen} onOpenChange={setSarifOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>Upload SARIF 2.1.0 Report</DialogTitle>
+              <DialogDescription>
+                Import a local Semgrep, Trivy, Gitleaks, or Bandit SARIF 2.1.0 file (max 18 MB) for live RBVM scoring and Policy Gate evaluation.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleUploadSarif} className='space-y-4'>
+              <div className='space-y-1.5'>
+                <Label htmlFor='sarif-svc'>Service</Label>
+                {services.length > 0 ? (
+                  <select
+                    id='sarif-svc'
+                    value={sarifServiceId}
+                    onChange={(e) => setSarifServiceId(e.target.value)}
+                    className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                  >
+                    {services.map((s) => (
+                      <option key={s.id} value={s.name}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    id='sarif-svc'
+                    required
+                    placeholder='payments-api'
+                    value={sarifServiceId}
+                    onChange={(e) => setSarifServiceId(e.target.value)}
+                  />
+                )}
+              </div>
+              <div className='grid gap-3 sm:grid-cols-2'>
+                <div className='space-y-1.5'>
+                  <Label htmlFor='sarif-scanner'>Scanner</Label>
+                  <select
+                    id='sarif-scanner'
+                    value={sarifScanner}
+                    onChange={(e) => setSarifScanner(e.target.value as 'semgrep' | 'trivy' | 'gitleaks' | 'bandit' | 'custom')}
+                    className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                  >
+                    <option value='semgrep'>Semgrep</option>
+                    <option value='trivy'>Trivy</option>
+                    <option value='gitleaks'>Gitleaks</option>
+                    <option value='bandit'>Bandit</option>
+                    <option value='custom'>Custom...</option>
+                  </select>
+                </div>
+                <div className='space-y-1.5'>
+                  <Label htmlFor='sarif-branch'>Branch</Label>
+                  <Input
+                    id='sarif-branch'
+                    required
+                    value={sarifBranch}
+                    onChange={(e) => setSarifBranch(e.target.value)}
+                  />
+                </div>
+              </div>
+              {sarifScanner === 'custom' && (
+                <div className='space-y-1.5'>
+                  <Label htmlFor='sarif-custom-scanner'>Custom Scanner Name</Label>
+                  <Input
+                    id='sarif-custom-scanner'
+                    required
+                    placeholder='checkov'
+                    value={customScanner}
+                    onChange={(e) => setCustomScanner(e.target.value)}
+                  />
+                </div>
+              )}
+              <div className='space-y-1.5'>
+                <Label htmlFor='sarif-sha'>Git SHA (optional)</Label>
+                <Input
+                  id='sarif-sha'
+                  placeholder='Auto-generated if left blank'
+                  value={sarifGitSha}
+                  onChange={(e) => setSarifGitSha(e.target.value)}
+                  className='font-mono text-xs'
+                />
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='sarif-file'>SARIF 2.1.0 File (.sarif / .json)</Label>
+                <Input
+                  id='sarif-file'
+                  type='file'
+                  accept='.sarif,.json,application/json'
+                  required
+                  onChange={(e) => setSarifFile(e.target.files?.[0] ?? null)}
+                />
+              </div>
+              <DialogFooter>
+                <Button type='button' variant='outline' onClick={() => setSarifOpen(false)}>Cancel</Button>
+                <Button type='submit' disabled={sarifUploading || !sarifFile}>
+                  {sarifUploading ? 'Evaluating...' : 'Upload & Evaluate'}
                 </Button>
               </DialogFooter>
             </form>

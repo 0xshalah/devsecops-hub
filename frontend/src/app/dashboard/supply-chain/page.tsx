@@ -3,19 +3,47 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { IconCircleCheck as CheckCircle2, IconCopy as Copy, IconExternalLink as ExternalLink, IconPackage as Package, IconSearch as Search, IconShieldExclamation as ShieldAlert, IconShieldCheck as ShieldCheck, IconShieldQuestion as ShieldQuestion } from '@tabler/icons-react';
+import {
+  IconCircleCheck as CheckCircle2,
+  IconCopy as Copy,
+  IconExternalLink as ExternalLink,
+  IconPackage as Package,
+  IconSearch as Search,
+  IconShieldExclamation as ShieldAlert,
+  IconShieldCheck as ShieldCheck,
+  IconShieldQuestion as ShieldQuestion,
+  IconUpload as Upload
+} from '@tabler/icons-react';
 import { toast } from 'sonner';
+import { AccessRestricted } from '@/components/access-restricted';
 import { EvidenceExportMenu } from '@/components/evidence-export-menu';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiFetch } from '@/lib/auth-client';
+import { usePermissions } from '@/lib/permissions';
+
+const MAX_UPLOAD_BYTES = 18 * 1024 * 1024;
+const SHA256_DIGEST_RE = /^sha256:[a-f0-9]{64}$/;
+
+interface ServiceChoice {
+  id: string;
+  name: string;
+}
 
 interface SearchItem {
   match_type: 'cve' | 'component';
@@ -76,7 +104,7 @@ interface AttestationItem {
 }
 
 function shortDigest(d: string) {
-  if (!d) return '—';
+  if (!d) return '-';
   return d.length > 22 ? `${d.slice(0, 19)}...` : d;
 }
 
@@ -88,8 +116,13 @@ function copyText(val: string, label: string) {
 
 export default function SupplyChainPage() {
   const searchParams = useSearchParams();
+  const { can, loading: permLoading } = usePermissions();
+  const canRead = can('sbom:read');
+  const canWrite = can('sbom:write');
+
   const initialTab = searchParams.get('tab') || 'search';
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [services, setServices] = useState<ServiceChoice[]>([]);
 
   // Search tab state
   const [query, setQuery] = useState('');
@@ -108,6 +141,24 @@ export default function SupplyChainPage() {
   const [attestations, setAttestations] = useState<AttestationItem[]>([]);
   const [attSummary, setAttSummary] = useState({ total: 0, verified: 0, failed: 0, unverified: 0, unsigned: 0 });
   const [attLoading, setAttLoading] = useState(false);
+
+  // Upload SBOM modal state
+  const [sbomOpen, setSbomOpen] = useState(false);
+  const [sbomServiceId, setSbomServiceId] = useState('');
+  const [sbomDigest, setSbomDigest] = useState('');
+  const [sbomFile, setSbomFile] = useState<File | null>(null);
+  const [sbomUploading, setSbomUploading] = useState(false);
+
+  // Record Attestation modal state
+  const [attOpen, setAttOpen] = useState(false);
+  const [attServiceId, setAttServiceId] = useState('');
+  const [attImageRef, setAttImageRef] = useState('');
+  const [attImageDigest, setAttImageDigest] = useState('');
+  const [attStatus, setAttStatus] = useState<'verified' | 'failed' | 'unverified' | 'unsigned'>('verified');
+  const [attSigner, setAttSigner] = useState('');
+  const [attIssuer, setAttIssuer] = useState('https://token.actions.githubusercontent.com');
+  const [attRekorIdx, setAttRekorIdx] = useState('');
+  const [attSaving, setAttSaving] = useState(false);
 
   const runSearch = useCallback(async () => {
     setSearchLoading(true);
@@ -145,10 +196,53 @@ export default function SupplyChainPage() {
   }, []);
 
   useEffect(() => {
-    void runSearch();
-    void loadDocs();
-    void loadAttestations();
-  }, [loadAttestations, loadDocs, runSearch]);
+    if (permLoading || !canRead) return;
+    let active = true;
+    void Promise.all([
+      apiFetch('/api/v1/sbom/search').catch(() => null),
+      apiFetch('/api/v1/sbom/documents').catch(() => null),
+      apiFetch('/api/v1/attestations').catch(() => null),
+      apiFetch('/api/v1/services').catch(() => null)
+    ]).then(async ([searchRes, docsRes, attRes, svcRes]) => {
+      if (!active) return;
+      if (searchRes?.ok) {
+        const b = await searchRes.json();
+        if (active) setSearchItems(b.items ?? []);
+      }
+      if (docsRes?.ok) {
+        const b = await docsRes.json();
+        if (active) setDocs(b.items ?? []);
+      }
+      if (attRes?.ok) {
+        const b = await attRes.json();
+        if (active) {
+          setAttestations(b.items ?? []);
+          if (b.summary) setAttSummary(b.summary);
+        }
+      }
+      if (svcRes?.ok) {
+        const b = await svcRes.json();
+        const list: ServiceChoice[] = Array.isArray(b.items) ? b.items : [];
+        if (active) {
+          setServices(list);
+          if (list.length > 0) {
+            setSbomServiceId((cur) => cur || list[0].id);
+            setAttServiceId((cur) => cur || list[0].id);
+          }
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead]);
+
+  if (permLoading) {
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+  }
+  if (!canRead) {
+    return <AccessRestricted requiredPermission='sbom:read' />;
+  }
 
   async function openDocDrawer(docId: string) {
     setDrawerOpen(true);
@@ -157,6 +251,101 @@ export default function SupplyChainPage() {
     if (res?.ok) {
       setSelectedDoc(await res.json());
     }
+  }
+
+  async function handleUploadSbom(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canWrite || !sbomServiceId.trim() || !sbomFile) return;
+    if (sbomFile.size > MAX_UPLOAD_BYTES) {
+      toast.error('SBOM file exceeds the 18 MB upload limit.');
+      return;
+    }
+    const cleanDigest = sbomDigest.trim().toLowerCase();
+    if (cleanDigest && !SHA256_DIGEST_RE.test(cleanDigest)) {
+      toast.error('Artifact digest must match sha256:<64 hex chars>.');
+      return;
+    }
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(await sbomFile.text()) as Record<string, unknown>;
+    } catch {
+      toast.error('Selected file is not valid JSON.');
+      return;
+    }
+    const isCycloneDx = parsed.bomFormat === 'CycloneDX';
+    const isSpdx = typeof parsed.spdxVersion === 'string' && parsed.spdxVersion.startsWith('SPDX-2.');
+    if (!isCycloneDx && !isSpdx) {
+      toast.error('SBOM must be CycloneDX (bomFormat: CycloneDX) or SPDX 2.x (spdxVersion: SPDX-2.*).');
+      return;
+    }
+
+    setSbomUploading(true);
+    const res = await apiFetch('/api/v1/ingest/sbom', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: sbomServiceId.trim(),
+        artifact_digest: cleanDigest,
+        sbom: parsed
+      })
+    }).catch(() => null);
+    setSbomUploading(false);
+    if (!res?.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || 'Failed to ingest SBOM.');
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    const count = Number(data.component_count ?? 0);
+    toast.success(`SBOM ingested successfully (${count} component(s) indexed).`);
+    setSbomOpen(false);
+    setSbomFile(null);
+    setSbomDigest('');
+    void loadDocs();
+    void runSearch();
+  }
+
+  async function handleRecordAttestation(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canWrite || !attServiceId.trim() || !attImageRef.trim()) return;
+    const cleanDigest = attImageDigest.trim().toLowerCase();
+    if (!SHA256_DIGEST_RE.test(cleanDigest)) {
+      toast.error('Image digest must strictly match sha256:<64 hex chars>.');
+      return;
+    }
+    const parsedRekor = attRekorIdx.trim() ? Number(attRekorIdx.trim()) : null;
+    if (parsedRekor !== null && (!Number.isInteger(parsedRekor) || parsedRekor < 0)) {
+      toast.error('Rekor log index must be a non-negative integer.');
+      return;
+    }
+
+    setAttSaving(true);
+    const res = await apiFetch('/api/v1/ingest/attestation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: attServiceId.trim(),
+        image_ref: attImageRef.trim(),
+        image_digest: cleanDigest,
+        verification_status: attStatus,
+        signer_identity: attSigner.trim() || null,
+        oidc_issuer: attIssuer.trim() || null,
+        rekor_log_index: parsedRekor
+      })
+    }).catch(() => null);
+    setAttSaving(false);
+    if (!res?.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || 'Failed to record attestation.');
+      return;
+    }
+    toast.success('Cosign attestation recorded.');
+    setAttOpen(false);
+    setAttImageRef('');
+    setAttImageDigest('');
+    setAttSigner('');
+    setAttRekorIdx('');
+    void loadAttestations();
   }
 
   return (
@@ -169,7 +358,21 @@ export default function SupplyChainPage() {
               Cross-service CVE/package search, CycloneDX &amp; SPDX inventory, and Cosign digest verification.
             </p>
           </div>
-          <EvidenceExportMenu windowKey='30d' />
+          <div className='flex flex-wrap items-center gap-2'>
+            {canWrite && (
+              <>
+                <Button size='sm' variant='outline' onClick={() => setSbomOpen(true)}>
+                  <Upload className='mr-1.5 h-4 w-4' />
+                  Upload SBOM
+                </Button>
+                <Button size='sm' variant='outline' onClick={() => setAttOpen(true)}>
+                  <ShieldCheck className='mr-1.5 h-4 w-4' />
+                  Record Attestation
+                </Button>
+              </>
+            )}
+            <EvidenceExportMenu windowKey='30d' />
+          </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className='space-y-4'>
@@ -260,7 +463,7 @@ export default function SupplyChainPage() {
                                   {shortDigest(item.artifact_digest)}
                                   <Copy className='h-3 w-3' />
                                 </button>
-                              ) : '—'}
+                              ) : '-'}
                             </td>
                             <td className='px-3 py-2.5'>
                               <div className='flex items-center gap-1.5'>
@@ -268,7 +471,7 @@ export default function SupplyChainPage() {
                                 {item.epss_score > 0 && (
                                   <Badge variant='secondary' className='font-mono text-xs'>EPSS {(item.epss_score * 100).toFixed(1)}%</Badge>
                                 )}
-                                {!item.in_kev && item.epss_score === 0 && <span className='text-muted-foreground text-xs'>—</span>}
+                                {!item.in_kev && item.epss_score === 0 && <span className='text-muted-foreground text-xs'>-</span>}
                               </div>
                             </td>
                             <td className='px-3 py-2.5 text-right'>
@@ -318,17 +521,17 @@ export default function SupplyChainPage() {
                             <td className='px-3 py-2.5'>
                               <Badge variant='outline' className='uppercase'>{doc.format} {doc.spec_version}</Badge>
                             </td>
-                            <td className='text-muted-foreground px-3 py-2.5 text-xs'>{doc.tool_name || '—'} {doc.tool_version}</td>
+                            <td className='text-muted-foreground px-3 py-2.5 text-xs'>{doc.tool_name || '-'} {doc.tool_version}</td>
                             <td className='px-3 py-2.5 font-mono text-xs'>{doc.component_count}</td>
                             <td className='px-3 py-2.5 font-mono text-xs' onClick={(e) => e.stopPropagation()}>
                               {doc.artifact_digest ? (
                                 <button type='button' onClick={() => copyText(doc.artifact_digest, 'artifact digest')} className='hover:text-foreground text-muted-foreground inline-flex items-center gap-1'>
                                   {shortDigest(doc.artifact_digest)} <Copy className='h-3 w-3' />
                                 </button>
-                              ) : '—'}
+                              ) : '-'}
                             </td>
                             <td className='text-muted-foreground px-3 py-2.5 text-xs'>
-                              {doc.created_at ? doc.created_at.slice(0, 16).replace('T', ' ') : '—'}
+                              {doc.created_at ? doc.created_at.slice(0, 16).replace('T', ' ') : '-'}
                             </td>
                           </tr>
                         ))
@@ -383,8 +586,8 @@ export default function SupplyChainPage() {
                         )}
                       </div>
                       <div className='text-muted-foreground grid gap-1 text-xs sm:grid-cols-2'>
-                        <div><span className='font-medium'>Signer:</span> {att.signer_identity || '—'}</div>
-                        <div><span className='font-medium'>OIDC Issuer:</span> {att.oidc_issuer || '—'}</div>
+                        <div><span className='font-medium'>Signer:</span> {att.signer_identity || '-'}</div>
+                        <div><span className='font-medium'>OIDC Issuer:</span> {att.oidc_issuer || '-'}</div>
                       </div>
                       {att.predicate_types.length > 0 && (
                         <div className='flex flex-wrap gap-1.5 pt-1'>
@@ -404,6 +607,183 @@ export default function SupplyChainPage() {
           </TabsContent>
         </Tabs>
 
+        {/* Upload SBOM Modal */}
+        <Dialog open={sbomOpen} onOpenChange={setSbomOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>Upload SBOM (CycloneDX / SPDX)</DialogTitle>
+              <DialogDescription>
+                Upload a CycloneDX 1.4-1.7 or SPDX 2.3 JSON file (max 18 MB) to index components.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleUploadSbom} className='space-y-4'>
+              <div className='space-y-1.5'>
+                <Label htmlFor='sbom-svc'>Service</Label>
+                {services.length > 0 ? (
+                  <select
+                    id='sbom-svc'
+                    value={sbomServiceId}
+                    onChange={(e) => setSbomServiceId(e.target.value)}
+                    className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                  >
+                    {services.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    id='sbom-svc'
+                    required
+                    placeholder='Service ID or name'
+                    value={sbomServiceId}
+                    onChange={(e) => setSbomServiceId(e.target.value)}
+                  />
+                )}
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='sbom-digest'>Artifact Digest (optional)</Label>
+                <Input
+                  id='sbom-digest'
+                  placeholder='sha256:...' 
+                  value={sbomDigest}
+                  onChange={(e) => setSbomDigest(e.target.value)}
+                  className='font-mono text-xs'
+                />
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='sbom-file'>SBOM JSON File</Label>
+                <Input
+                  id='sbom-file'
+                  type='file'
+                  accept='.json,application/json'
+                  required
+                  onChange={(e) => setSbomFile(e.target.files?.[0] ?? null)}
+                />
+              </div>
+              <DialogFooter>
+                <Button type='button' variant='outline' onClick={() => setSbomOpen(false)}>Cancel</Button>
+                <Button type='submit' disabled={sbomUploading || !sbomFile}>
+                  {sbomUploading ? 'Uploading...' : 'Ingest SBOM'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Record Attestation Modal */}
+        <Dialog open={attOpen} onOpenChange={setAttOpen}>
+          <DialogContent className='sm:max-w-lg'>
+            <DialogHeader>
+              <DialogTitle>Record Cosign Attestation</DialogTitle>
+              <DialogDescription>
+                Register an immutable container image digest and Sigstore verification record.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleRecordAttestation} className='space-y-3.5'>
+              <div className='grid gap-3 sm:grid-cols-2'>
+                <div className='space-y-1.5'>
+                  <Label htmlFor='att-svc'>Service</Label>
+                  {services.length > 0 ? (
+                    <select
+                      id='att-svc'
+                      value={attServiceId}
+                      onChange={(e) => setAttServiceId(e.target.value)}
+                      className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                    >
+                      {services.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      id='att-svc'
+                      required
+                      placeholder='Service ID or name'
+                      value={attServiceId}
+                      onChange={(e) => setAttServiceId(e.target.value)}
+                    />
+                  )}
+                </div>
+                <div className='space-y-1.5'>
+                  <Label htmlFor='att-status'>Verification Status</Label>
+                  <select
+                    id='att-status'
+                    value={attStatus}
+                    onChange={(e) => setAttStatus(e.target.value as 'verified' | 'failed' | 'unverified' | 'unsigned')}
+                    className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                  >
+                    <option value='verified'>Verified</option>
+                    <option value='failed'>Failed</option>
+                    <option value='unverified'>Unverified</option>
+                    <option value='unsigned'>Unsigned</option>
+                  </select>
+                </div>
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='att-ref'>Image Reference</Label>
+                <Input
+                  id='att-ref'
+                  required
+                  placeholder='ghcr.io/org/payments-api:v1.0.0'
+                  value={attImageRef}
+                  onChange={(e) => setAttImageRef(e.target.value)}
+                  className='font-mono text-xs'
+                />
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='att-digest'>Image Digest (sha256:...)</Label>
+                <Input
+                  id='att-digest'
+                  required
+                  placeholder='sha256:<64 hex chars>'
+                  value={attImageDigest}
+                  onChange={(e) => setAttImageDigest(e.target.value)}
+                  className='font-mono text-xs'
+                />
+              </div>
+              <div className='grid gap-3 sm:grid-cols-2'>
+                <div className='space-y-1.5'>
+                  <Label htmlFor='att-signer'>Signer Identity</Label>
+                  <Input
+                    id='att-signer'
+                    placeholder='https://github.com/org/repo/.github/workflows/...' 
+                    value={attSigner}
+                    onChange={(e) => setAttSigner(e.target.value)}
+                    className='text-xs'
+                  />
+                </div>
+                <div className='space-y-1.5'>
+                  <Label htmlFor='att-rekor'>Rekor Log Index (optional)</Label>
+                  <Input
+                    id='att-rekor'
+                    type='number'
+                    min='0'
+                    placeholder='14820411'
+                    value={attRekorIdx}
+                    onChange={(e) => setAttRekorIdx(e.target.value)}
+                    className='font-mono text-xs'
+                  />
+                </div>
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='att-issuer'>OIDC Issuer</Label>
+                <Input
+                  id='att-issuer'
+                  value={attIssuer}
+                  onChange={(e) => setAttIssuer(e.target.value)}
+                  className='font-mono text-xs'
+                />
+              </div>
+              <DialogFooter>
+                <Button type='button' variant='outline' onClick={() => setAttOpen(false)}>Cancel</Button>
+                <Button type='submit' disabled={attSaving}>
+                  {attSaving ? 'Recording...' : 'Record Attestation'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
         <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
           <SheetContent className='w-full overflow-y-auto sm:max-w-xl'>
             <SheetHeader>
@@ -412,7 +792,7 @@ export default function SupplyChainPage() {
                 {selectedDoc ? `${selectedDoc.service_name} (${selectedDoc.format.toUpperCase()} ${selectedDoc.spec_version})` : 'Loading SBOM...'}
               </SheetTitle>
               <SheetDescription>
-                {selectedDoc ? `${selectedDoc.component_count} components · Digest: ${shortDigest(selectedDoc.artifact_digest)}` : 'Fetching component list...'}
+                {selectedDoc ? `${selectedDoc.component_count} components | Digest: ${shortDigest(selectedDoc.artifact_digest)}` : 'Fetching component list...'}
               </SheetDescription>
             </SheetHeader>
             {selectedDoc && (
