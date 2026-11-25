@@ -41,8 +41,14 @@ def get_engine() -> AsyncEngine:
         url = settings.async_database_url
         engine_kwargs: dict[str, Any] = {}
         if not url.startswith("sqlite"):
-            if settings.is_serverless:
+            if settings.db_pooler_mode:
                 engine_kwargs["poolclass"] = NullPool
+            elif settings.is_serverless:
+                engine_kwargs["pool_size"] = 2
+                engine_kwargs["max_overflow"] = 3
+                engine_kwargs["pool_recycle"] = 240
+                engine_kwargs["pool_pre_ping"] = True
+                engine_kwargs["pool_timeout"] = 10
             else:
                 engine_kwargs["pool_pre_ping"] = True
                 engine_kwargs["pool_recycle"] = settings.db_pool_recycle

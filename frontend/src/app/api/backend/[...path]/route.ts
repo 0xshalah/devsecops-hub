@@ -105,6 +105,7 @@ async function proxyRequest(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ): Promise<NextResponse> {
+  const proxyStart = performance.now();
   const { path } = await context.params;
   const targetPath = validateTargetPath(request.nextUrl.pathname, path);
   if (!targetPath) {
@@ -194,6 +195,16 @@ async function proxyRequest(
   if (upstreamSetCookie) {
     response.headers.append('set-cookie', upstreamSetCookie);
   }
+  const upstreamRegion = upstream.headers.get('x-backend-region') || process.env.VERCEL_REGION;
+  if (upstreamRegion) {
+    response.headers.set('X-Backend-Region', upstreamRegion);
+  }
+  const bffDur = (performance.now() - proxyStart).toFixed(2);
+  const upstreamTiming = upstream.headers.get('server-timing');
+  response.headers.set(
+    'Server-Timing',
+    upstreamTiming ? `${upstreamTiming}, bff;dur=${bffDur}` : `bff;dur=${bffDur}`
+  );
   response.headers.set('Cache-Control', 'private, no-store');
 
   if (refreshedTokens) {

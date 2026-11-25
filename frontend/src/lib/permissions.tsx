@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { apiFetch, AuthMeResponse } from '@/lib/auth-client';
+import { apiFetch, AuthMeResponse, invalidateApiCache, setApiWorkspaceScope } from '@/lib/auth-client';
 
 interface PermissionsContextValue {
   me: AuthMeResponse | null;
@@ -26,16 +26,37 @@ export function PermissionsProvider({ children }: { children: React.ReactNode })
   const [loading, setLoading] = useState(true);
 
   const refreshPermissions = useCallback(async () => {
-    const res = await apiFetch('/api/v1/auth/me').catch(() => null);
+    invalidateApiCache();
+    const res = await apiFetch('/api/v1/auth/me', { cache: 'no-store' }).catch(() => null);
     if (res?.ok) {
-      setMe(await res.json());
+      const payload = (await res.json()) as AuthMeResponse;
+      setApiWorkspaceScope(payload.active_workspace?.id);
+      setMe(payload);
     }
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    void refreshPermissions();
-  }, [refreshPermissions]);
+    let cancelled = false;
+    async function initPermissions() {
+      const res = await apiFetch('/api/v1/auth/me').catch(() => null);
+      if (cancelled) return;
+      if (res?.ok) {
+        const payload = (await res.json()) as AuthMeResponse;
+        if (!cancelled) {
+          setApiWorkspaceScope(payload.active_workspace?.id);
+          setMe(payload);
+        }
+      }
+      if (!cancelled) {
+        setLoading(false);
+      }
+    }
+    void initPermissions();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const permissions = useMemo(() => new Set<string>(me?.permissions ?? []), [me]);
   const can = useCallback((permission?: string) => (!permission ? true : permissions.has(permission)), [permissions]);

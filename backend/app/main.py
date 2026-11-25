@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 import hmac
 import logging
+import os
 import re
+import time
 from typing import Any
 from uuid import uuid4
 
@@ -68,6 +70,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def server_timing_middleware(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    dur_ms = round((time.perf_counter() - start) * 1000.0, 2)
+    existing_timing = response.headers.get("server-timing")
+    metric = f"app;dur={dur_ms}"
+    response.headers["Server-Timing"] = f"{existing_timing}, {metric}" if existing_timing else metric
+    region = os.getenv("VERCEL_REGION")
+    if region:
+        response.headers["X-Backend-Region"] = region
+    return response
 
 
 @app.exception_handler(Exception)

@@ -108,20 +108,31 @@ async def list_services(
         for r in finding_rows
     }
 
-    # Latest scan run verdict per service
-    recent_runs = (
-        await db.execute(
-            select(ScanRun)
-            .where(ScanRun.workspace_id == ctx.workspace_id)
-            .order_by(desc(ScanRun.created_at))
-            .limit(500)
+    # Latest scan run verdict per service via single window subquery (no full ScanRun JSONB fetch)
+    ranked_runs = (
+        select(
+            ScanRun.service_id.label("service_id"),
+            ScanRun.gate_decision.label("gate_decision"),
+            ScanRun.created_at.label("created_at"),
+            func.row_number()
+            .over(partition_by=ScanRun.service_id, order_by=desc(ScanRun.created_at))
+            .label("rn"),
         )
-    ).scalars().all()
-    latest_by_svc: dict[str, ScanRun] = {}
-    for run in recent_runs:
-        sid = str(run.service_id)
-        if sid not in latest_by_svc:
-            latest_by_svc[sid] = run
+        .where(ScanRun.workspace_id == ctx.workspace_id)
+        .subquery()
+    )
+    latest_rows = (
+        await db.execute(
+            select(
+                ranked_runs.c.service_id,
+                ranked_runs.c.gate_decision,
+                ranked_runs.c.created_at,
+            ).where(ranked_runs.c.rn == 1)
+        )
+    ).all()
+    latest_by_svc: dict[str, tuple[str | None, Any]] = {
+        str(r.service_id): (r.gate_decision, r.created_at) for r in latest_rows
+    }
 
     items = []
     for svc in services:
@@ -132,11 +143,9 @@ async def list_services(
                 svc,
                 open_findings_count=open_cnt,
                 open_kev_count=kev_cnt,
-                last_scan_verdict=last_run.gate_decision if last_run else None,
+                last_scan_verdict=last_run[0] if last_run else None,
                 last_scan_at=(
-                    last_run.created_at.isoformat()
-                    if last_run and last_run.created_at
-                    else None
+                    last_run[1].isoformat() if last_run and last_run[1] else None
                 ),
             )
         )

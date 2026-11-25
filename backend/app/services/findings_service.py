@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import and_, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from app.models.domain import Finding, Service
 from app.services.audit_service import append_audit_log, list_audit_logs
@@ -149,7 +150,37 @@ async def list_findings_db(
     if age_bucket:
         conditions.append(_age_bucket_condition(age_bucket, now))
 
-    base_join = select(Finding, Service).join(Service, Service.id == Finding.service_id).where(*conditions)
+    base_join = (
+        select(Finding, Service)
+        .options(
+            load_only(
+                Finding.id,
+                Finding.service_id,
+                Finding.scanner_name,
+                Finding.category,
+                Finding.rule_id,
+                Finding.title,
+                Finding.file_path,
+                Finding.start_line,
+                Finding.cve_id,
+                Finding.cwe_id,
+                Finding.owasp_category,
+                Finding.cvss_score,
+                Finding.epss_score,
+                Finding.in_kev,
+                Finding.risk_score,
+                Finding.priority_band,
+                Finding.triage_status,
+                Finding.first_seen_at,
+                Finding.last_seen_at,
+                Finding.sla_due_at,
+                Finding.resolved_at,
+                Finding.risk_accepted_until,
+            )
+        )
+        .join(Service, Service.id == Finding.service_id)
+        .where(*conditions)
+    )
 
     count_stmt = select(func.count(Finding.id)).join(Service, Service.id == Finding.service_id).where(*conditions)
     total = int((await db.execute(count_stmt)).scalar() or 0)

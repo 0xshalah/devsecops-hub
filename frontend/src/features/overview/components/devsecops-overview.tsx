@@ -1,30 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ComposedChart,
-  Legend,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis
-} from 'recharts';
 import { EvidenceExportMenu } from '@/components/evidence-export-menu';
 import PageContainer from '@/components/layout/page-container';
 import { ConnectCodingAgentCard } from '@/components/mcp/connect-coding-agent-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { Skeleton } from '@/components/ui/skeleton';
 import { type ScanRunRealtimePayload, useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
-import { apiFetch } from '@/lib/auth-client';
+import { apiFetch, invalidateApiCache } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
 type WindowKey = '30d' | '90d' | '180d';
@@ -78,6 +66,35 @@ function useStoredAgentCardDismissed(): boolean {
     () => true
   );
 }
+
+const OverviewCharts = dynamic(
+  () => import('./overview-charts').then((m) => m.OverviewCharts),
+  {
+    ssr: false,
+    loading: () => (
+      <div className='grid gap-4 lg:grid-cols-2'>
+        <Card>
+          <CardHeader>
+            <Skeleton className='h-5 w-48' />
+            <Skeleton className='h-4 w-64' />
+          </CardHeader>
+          <CardContent className='h-72'>
+            <Skeleton className='h-full w-full rounded-lg' />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <Skeleton className='h-5 w-44' />
+            <Skeleton className='h-4 w-60' />
+          </CardHeader>
+          <CardContent className='h-72'>
+            <Skeleton className='h-full w-full rounded-lg' />
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+);
 
 const BUCKET_LABELS: Record<string, string> = {
   '0_7d': '0-7d',
@@ -148,6 +165,7 @@ export function DevSecOpsOverview() {
 
   const handleScanRunEvent = useCallback(
     (_eventType: 'insert_scan_run' | 'update_scan_run', payload: ScanRunRealtimePayload) => {
+      invalidateApiCache();
       setData((prev) => {
         if (!prev) return prev;
         const existing = prev.recent_gate_runs.find((r) => r.id === payload.id);
@@ -304,60 +322,14 @@ export function DevSecOpsOverview() {
           </Card>
         </div>
 
-        {/* Row 2: Burn-down & Age Buckets */}
-        <div className='grid gap-4 lg:grid-cols-2'>
-          <Card>
-            <CardHeader>
-              <CardTitle className='text-base'>Vulnerability Burn-down (Weekly)</CardTitle>
-              <CardDescription>New vs resolved findings alongside net open backlog.</CardDescription>
-            </CardHeader>
-            <CardContent className='h-72'>
-              <ResponsiveContainer width='100%' height='100%'>
-                <ComposedChart data={data?.burndown ?? []}>
-                  <CartesianGrid strokeDasharray='3 3' opacity={0.2} />
-                  <XAxis dataKey='week_start' tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey='new_findings' name='New' fill='#ef4444' radius={[3, 3, 0, 0]} />
-                  <Bar dataKey='resolved_findings' name='Resolved' fill='#22c55e' radius={[3, 3, 0, 0]} />
-                  <Line type='monotone' dataKey='net_open_backlog' name='Open Backlog' stroke='#3b82f6' strokeWidth={2} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className='flex flex-row items-start justify-between gap-2'>
-              <div>
-                <CardTitle className='text-base'>Open Backlog Age Buckets</CardTitle>
-                <CardDescription>Click any bar segment to drill down into Findings.</CardDescription>
-              </div>
-              <div className='flex items-center gap-2'>
-                <Switch id='toggle-ra' checked={showRiskAccepted} onCheckedChange={setShowRiskAccepted} />
-                <Label htmlFor='toggle-ra' className='text-xs'>Risk Accepted</Label>
-              </div>
-            </CardHeader>
-            <CardContent className='h-72'>
-              <ResponsiveContainer width='100%' height='100%'>
-                <BarChart data={ageChartRows}>
-                  <CartesianGrid strokeDasharray='3 3' opacity={0.2} />
-                  <XAxis dataKey='label' tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey='critical' stackId='a' name='Critical' fill='#dc2626' className='cursor-pointer' onClick={(e) => { const b = (e?.payload as { bucket?: string } | undefined)?.bucket; if (b) drillBucket(String(b), 'critical'); }} />
-                  <Bar dataKey='high' stackId='a' name='High' fill='#f97316' className='cursor-pointer' onClick={(e) => { const b = (e?.payload as { bucket?: string } | undefined)?.bucket; if (b) drillBucket(String(b), 'high'); }} />
-                  <Bar dataKey='medium' stackId='a' name='Medium' fill='#eab308' className='cursor-pointer' onClick={(e) => { const b = (e?.payload as { bucket?: string } | undefined)?.bucket; if (b) drillBucket(String(b), 'medium'); }} />
-                  <Bar dataKey='low' stackId='a' name='Low' fill='#64748b' className='cursor-pointer' onClick={(e) => { const b = (e?.payload as { bucket?: string } | undefined)?.bucket; if (b) drillBucket(String(b), 'low'); }} />
-                  {showRiskAccepted && (
-                    <Bar dataKey='risk_accepted' stackId='a' name='Risk Accepted' fill='#8b5cf6' className='cursor-pointer' onClick={(e) => { const b = (e?.payload as { bucket?: string } | undefined)?.bucket; if (b) drillBucket(String(b), 'risk_accepted'); }} />
-                  )}
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </div>
+        {/* Row 2: Burn-down & Age Buckets (dynamically loaded to keep initial JS slim) */}
+        <OverviewCharts
+          burndown={data?.burndown ?? []}
+          ageChartRows={ageChartRows}
+          showRiskAccepted={showRiskAccepted}
+          onToggleRiskAccepted={setShowRiskAccepted}
+          onDrillBucket={drillBucket}
+        />
 
         {/* Row 3: Top At-Risk Services & Recent Policy Gate Verdicts */}
         <div className='grid gap-4 lg:grid-cols-2'>
