@@ -48,7 +48,8 @@ const STANDARDS_MARQUEE = [
 const NAV_LINKS = [
   { label: 'Capabilities', href: '#capabilities' },
   { label: 'Policy Sandbox', href: '#sandbox' },
-  { label: 'Architecture', href: '#architecture' }
+  { label: 'Architecture', href: '#architecture' },
+  { label: 'Docs', href: '/docs' }
 ];
 
 export function LandingPage({
@@ -547,6 +548,14 @@ export function LandingPage({
                   >
                     Security Architecture
                   </a>
+                </li>
+                <li>
+                  <Link
+                    href='/docs'
+                    className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
+                  >
+                    Documentation
+                  </Link>
                 </li>
               </ul>
             </div>

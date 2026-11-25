@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import { EvidenceExportMenu } from '@/components/evidence-export-menu';
 import PageContainer from '@/components/layout/page-container';
+import { ConnectCodingAgentCard } from '@/components/mcp/connect-coding-agent-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -62,6 +63,22 @@ interface OverviewPayload {
   recent_gate_runs: { id: string; service_id: string; service_name: string; git_sha: string; branch: string; gate_decision: string; started_at: string }[];
 }
 
+const AGENT_CARD_DISMISS_KEY = 'dsh_dismiss_agent_card';
+const emptySubscribe = () => () => {};
+function useStoredAgentCardDismissed(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => {
+      try {
+        return typeof window !== 'undefined' && window.localStorage.getItem(AGENT_CARD_DISMISS_KEY) === '1';
+      } catch {
+        return false;
+      }
+    },
+    () => true
+  );
+}
+
 const BUCKET_LABELS: Record<string, string> = {
   '0_7d': '0-7d',
   '8_30d': '8-30d',
@@ -78,22 +95,50 @@ export function DevSecOpsOverview() {
   const [showRiskAccepted, setShowRiskAccepted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<OverviewPayload | null>(null);
+  const storedDismissed = useStoredAgentCardDismissed();
+  const [localDismissed, setLocalDismissed] = useState(false);
+  const agentCardDismissed = storedDismissed || localDismissed;
   const refetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  function handleDismissAgentCard() {
+    setLocalDismissed(true);
+    try {
+      window.localStorage.setItem(AGENT_CARD_DISMISS_KEY, '1');
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
+  }
+
   const loadOverview = useCallback(async () => {
-    setLoading(true);
     const params = new URLSearchParams({ window: windowKey });
     if (serviceId) params.set('service_id', serviceId);
+    if (workspaceId) params.set('_ws', workspaceId);
     const res = await apiFetch(`/api/v1/metrics/overview?${params.toString()}`).catch(() => null);
     if (res?.ok) {
       setData(await res.json());
     }
     setLoading(false);
-  }, [serviceId, windowKey]);
+  }, [serviceId, windowKey, workspaceId]);
 
   useEffect(() => {
-    void loadOverview();
-  }, [loadOverview, workspaceId]);
+    let cancelled = false;
+    async function run() {
+      const params = new URLSearchParams({ window: windowKey });
+      if (serviceId) params.set('service_id', serviceId);
+      if (workspaceId) params.set('_ws', workspaceId);
+      const res = await apiFetch(`/api/v1/metrics/overview?${params.toString()}`).catch(() => null);
+      if (cancelled) return;
+      if (res?.ok) {
+        const body = (await res.json()) as OverviewPayload;
+        if (!cancelled) setData(body);
+      }
+      if (!cancelled) setLoading(false);
+    }
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [serviceId, windowKey, workspaceId]);
 
   useEffect(() => {
     return () => {
@@ -365,6 +410,14 @@ export function DevSecOpsOverview() {
             </CardContent>
           </Card>
         </div>
+
+        {!agentCardDismissed && (
+          <ConnectCodingAgentCard
+            dismissible
+            onDismiss={handleDismissAgentCard}
+            workspaceSlug={me?.active_workspace?.slug ?? null}
+          />
+        )}
       </div>
     </PageContainer>
   );

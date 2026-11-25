@@ -6,15 +6,17 @@ import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
 import RenderResults from './render-result';
 import useThemeSwitching from './use-theme-switching';
+import { toast } from 'sonner';
 import { downloadEvidenceReport } from '@/components/evidence-export-menu';
 import { useFilteredNavGroups } from '@/hooks/use-nav';
 import { logoutClient } from '@/lib/auth-client';
+import { buildMasterPrompt } from '@/lib/docs-content';
 import { usePermissions } from '@/lib/permissions';
 
 export default function KBar({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const filteredGroups = useFilteredNavGroups(navGroups);
-  const { can } = usePermissions();
+  const { can, me } = usePermissions();
 
   // These action are for the navigation
   const actions = useMemo(() => {
@@ -96,6 +98,35 @@ export default function KBar({ children }: { children: React.ReactNode }) {
           ]
         : []),
       {
+        id: 'openDocsAction',
+        name: 'Open Documentation (/docs)',
+        shortcut: ['d', 'o'],
+        keywords: 'docs documentation api mcp sarif sbom cosign guide llms skill',
+        section: 'Documentation & AI',
+        subtitle: 'Open DevSecOps Hub documentation and /skill.md agent playbook',
+        perform: () => navigateTo('/docs')
+      },
+      {
+        id: 'copyCodingAgentPromptAction',
+        name: 'Copy Coding Agent Prompt',
+        shortcut: ['c', 'a'],
+        keywords: 'mcp cursor claude codex windsurf cline opencode agent prompt skill',
+        section: 'Documentation & AI',
+        subtitle: 'Copy Master Prompt to connect Claude Code, Cursor, or Codex via MCP',
+        perform: () => {
+          const origin =
+            typeof window !== 'undefined'
+              ? window.location.origin
+              : 'https://devsecops-hub-beta.vercel.app';
+          const prompt = buildMasterPrompt({
+            origin,
+            workspaceSlug: me?.active_workspace?.slug ?? null
+          });
+          void navigator.clipboard.writeText(prompt);
+          toast.success('Copied Coding Agent Master Prompt');
+        }
+      },
+      {
         id: 'profileSecurityAction',
         name: 'Profile & Security',
         shortcut: ['p', 's'],
@@ -127,7 +158,7 @@ export default function KBar({ children }: { children: React.ReactNode }) {
     ];
 
     return [...navActions, ...extraActions];
-  }, [router, filteredGroups, can]);
+  }, [router, filteredGroups, can, me?.active_workspace?.slug]);
 
   return (
     <KBarProvider actions={actions}>

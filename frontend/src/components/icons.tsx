@@ -5,6 +5,7 @@ import {
   IconArrowRight,
   IconBell,
   IconBold,
+  IconBook,
   IconBox,
   IconBrandGithub,
   IconBrandTwitter,
@@ -97,6 +98,7 @@ export type Icon = React.ComponentType<IconProps>;
 export const Icons = {
   // General
   alertCircle: IconAlertCircle,
+  bookOpen: IconBook,
   warning: IconAlertTriangle,
   arrowRight: IconArrowRight,
   check: IconCheck,

@@ -158,6 +158,14 @@ export const navGroups: NavGroup[] = [
         isActive: false,
         shortcut: ['s', 't'],
         items: []
+      },
+      {
+        title: 'Documentation',
+        url: '/docs',
+        icon: 'bookOpen',
+        isActive: false,
+        shortcut: ['g', 'd'],
+        items: []
       }
     ]
   }
