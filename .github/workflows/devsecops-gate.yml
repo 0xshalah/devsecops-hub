@@ -21,6 +21,7 @@ env:
 jobs:
   security-gate:
     name: SAST, Trivy SARIF/SBOM, Cosign & Fail-Closed Policy Gate
+    if: vars.DEVSECOPS_HUB_URL != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read

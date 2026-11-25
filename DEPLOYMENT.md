@@ -11,7 +11,8 @@ Configure these under **GitHub Repository -> Settings -> Secrets and variables -
 | Type | Name | Required By | Purpose |
 | --- | --- | --- | --- |
 | **Variable** | `DEVSECOPS_HUB_URL` | `devsecops-gate.yml` | Base URL of your deployed control plane (e.g. `https://devsecops-hub-api.vercel.app` or `https://secops.example.com`) |
-| **Secret** | `DEVSECOPS_HUB_TOKEN` | `devsecops-gate.yml` | Scoped CI ingestion Bearer token or MCP token (`dsh_mcp_...`) |
+| **Secret** | `DEVSECOPS_INGEST_KEY` | `devsecops-gate.yml` | Scoped CI ingestion Bearer token or MCP token (`dsh_mcp_...`) |
+| **Variable** | `DEVSECOPS_CI_CONNECTION_ID` | `devsecops-gate.yml` | Optional CI connector UUID for correlating scan runs |
 | **Secret** | `DEVSECOPS_WEBHOOK_SECRET` | `devsecops-gate.yml` | Workspace HMAC-SHA256 signing secret for `X-DSH-Signature` anti-replay verification |
 | **Secret** | `NEXT_PUBLIC_INSFORGE_URL` | `ci.yml` (optional live build) | InsForge project base URL (`https://u5svqww4.ap-southeast.insforge.app`) |
 | **Secret** | `NEXT_PUBLIC_INSFORGE_ANON_KEY` | `ci.yml` (optional live build) | InsForge public anon key |
