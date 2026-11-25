@@ -26,12 +26,14 @@ from app.routes.findings import router as findings_router
 from app.routes.governance import router as governance_router
 from app.routes.mcp_tokens import router as mcp_tokens_router
 from app.routes.metrics import router as metrics_router
+from app.routes.notifications import router as notifications_router
 from app.routes.notifiers import router as notifiers_router
 from app.routes.profile import router as profile_router
 from app.routes.sbom import router as sbom_router
 from app.routes.services import router as services_router
 from app.routes.settings_connectors import router as settings_connectors_router
 from app.routes.webhooks import claim_webhook_delivery_db, router as webhooks_router
+from app.routes.workspaces import router as workspaces_router
 from app.models.domain import Workspace
 from app.services.ingest_service import ingest_sarif_run
 from app.services.retention_service import run_sarif_retention_cleanup
@@ -61,8 +63,10 @@ app.include_router(services_router)
 app.include_router(attestations_router)
 app.include_router(evidence_router)
 app.include_router(mcp_tokens_router)
+app.include_router(notifications_router)
 app.include_router(notifiers_router)
 app.include_router(webhooks_router)
+app.include_router(workspaces_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

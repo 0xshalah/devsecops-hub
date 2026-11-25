@@ -13,6 +13,7 @@ from app.core.rbac import Permission, require_permission
 from app.models.domain import PolicyGate, ScanRun, WorkspaceMembership
 from app.services.storage_service import StorageError, get_storage_adapter
 from app.services.audit_service import append_audit_log, list_audit_logs as list_audit_logs_db
+from app.services.in_app_notification_service import emit_workspace_notification
 from app.services.ingest_service import list_scan_runs as list_scan_runs_db, trigger_scan_run as trigger_scan_run_db
 from app.services.settings_service import utcnow
 
@@ -128,6 +129,18 @@ async def add_member(
     )
     await db.commit()
     await db.refresh(mem)
+    await emit_workspace_notification(
+        db,
+        workspace_id=ctx.workspace_id,
+        event_type="member_invited",
+        severity="info",
+        title="New Team Member Added",
+        body=f"{ctx.user.email} added a member with role '{req.role}'.",
+        action_url="/dashboard/settings",
+        actor_user_id=ctx.user.id,
+        metadata={"member_id": mem.id, "role": req.role},
+        commit=True,
+    )
     return {"id": mem.id, "user_id": mem.user_id, "role": mem.role}
 
 
@@ -165,6 +178,18 @@ async def update_member_role(
         metadata={"old_role": old_role, "new_role": req.role},
     )
     await db.commit()
+    await emit_workspace_notification(
+        db,
+        workspace_id=ctx.workspace_id,
+        event_type="role_changed",
+        severity="info",
+        title="Member Role Updated",
+        body=f"{ctx.user.email} updated a member role from '{old_role}' to '{req.role}'.",
+        action_url="/dashboard/settings",
+        actor_user_id=ctx.user.id,
+        metadata={"member_id": mem.id, "old_role": old_role, "new_role": req.role},
+        commit=True,
+    )
     return {"id": mem.id, "user_id": mem.user_id, "role": mem.role}
 
 

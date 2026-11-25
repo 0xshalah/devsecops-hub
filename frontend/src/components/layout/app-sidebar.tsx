@@ -26,6 +26,7 @@ import {
   useSidebar
 } from '@/components/ui/sidebar';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 import { useKBar } from 'kbar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -33,7 +34,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { navGroups } from '@/config/nav-config';
 import { useFilteredNavGroups } from '@/hooks/use-nav';
-import { apiFetch, AuthMeResponse, logoutClient } from '@/lib/auth-client';
+import { apiFetch, AuthMeResponse, invalidateApiCache, logoutClient } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import type { NavItem } from '@/types';
@@ -100,10 +101,12 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
   const children = item.items ?? [];
   const closeMobile = () => setOpenMobile(false);
 
+  const tourKey = `nav-${item.url.split('/').pop() || 'item'}`;
+
   if (children.length === 0) {
     const active = isActivePath(pathname, item.url);
     return (
-      <SidebarMenuItem>
+      <SidebarMenuItem data-tour={tourKey}>
         <SidebarMenuButton
           render={
             <Link
@@ -196,7 +199,7 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
   const branchActive = hasActiveChild && !isActivePath(pathname, item.url);
 
   return (
-    <Collapsible defaultOpen={item.isActive || hasActiveChild} render={<SidebarMenuItem />}>
+    <Collapsible defaultOpen={item.isActive || hasActiveChild} render={<SidebarMenuItem data-tour={tourKey} />}>
       <CollapsibleTrigger
         render={
           <SidebarMenuButton
@@ -249,15 +252,17 @@ function NavUser() {
   const [switchedMe, setSwitchedMe] = useState<AuthMeResponse | null>(null);
   const me = switchedMe ?? ctxMe;
 
-  async function handleSwitchWorkspace(workspaceId: string) {
+  async function handleSwitchWorkspace(workspaceId: string, workspaceName: string) {
     const res = await apiFetch('/api/v1/auth/switch-workspace', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ workspace_id: workspaceId })
     }).catch(() => null);
     if (res?.ok) {
+      invalidateApiCache();
       setSwitchedMe(await res.json());
       await refreshPermissions();
+      toast.success(`Switched to ${workspaceName}`);
       router.refresh();
     }
   }
@@ -330,7 +335,7 @@ function NavUser() {
             <DropdownMenuGroup>
               <DropdownMenuLabel className='text-muted-foreground text-[11px]'>Workspace</DropdownMenuLabel>
               {me.workspaces.map((ws) => (
-                <DropdownMenuItem key={ws.id} onClick={() => handleSwitchWorkspace(ws.id)}>
+                <DropdownMenuItem key={ws.id} onClick={() => void handleSwitchWorkspace(ws.id, ws.name)}>
                   <span className='truncate'>{ws.name}</span>
                   {ws.id === me.active_workspace.id && <Badge variant='outline' className='ml-auto text-[10px]'>Active</Badge>}
                 </DropdownMenuItem>

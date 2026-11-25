@@ -20,6 +20,7 @@ from app.models.domain import (
     WorkspaceSettings,
 )
 from app.services.audit_service import append_audit_log
+from app.services.in_app_notification_service import emit_workspace_notification
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 _WINDOW_MAP = {"7d": 7, "30d": 30, "90d": 90, "365d": 365}
@@ -446,4 +447,17 @@ async def export_evidence_report(
         },
     )
     await db.commit()
+    await emit_workspace_notification(
+        db,
+        workspace_id=workspace_id,
+        event_type="evidence_exported",
+        severity="info",
+        title=f"Compliance Report Exported ({fmt.upper()})",
+        body=f"{actor_email} exported {filename} (SHA-256 verified).",
+        action_url="/dashboard/evidence",
+        actor_user_id=actor_id,
+        target_roles=("owner", "appsec", "auditor"),
+        metadata={"filename": filename, "format": fmt, "sha256": report_sha},
+        commit=True,
+    )
     return EvidenceArtifact(content=content, filename=filename, media_type=media_type, sha256=report_sha)

@@ -3,6 +3,8 @@ import { PermissionsProvider } from '@/lib/permissions';
 import AppSidebar from '@/components/layout/app-sidebar';
 import Header from '@/components/layout/header';
 import { InfoSidebar } from '@/components/layout/info-sidebar';
+import { GuidedTourOverlay } from '@/components/onboarding/guided-tour';
+import { GuidedTourProvider } from '@/components/onboarding/tour-context';
 import { InfobarProvider } from '@/components/ui/infobar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { hasInsforgeSessionCookie } from '@/lib/insforge-server';
@@ -30,7 +32,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const defaultOpen = cookieStore.get('sidebar_state')?.value === 'true';
   return (
     <PermissionsProvider>
-      <KBar>
+      <GuidedTourProvider>
+        <KBar>
         <SidebarProvider
           defaultOpen={defaultOpen}
           className='h-dvh'
@@ -60,7 +63,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </InfobarProvider>
           </SidebarInset>
         </SidebarProvider>
-      </KBar>
+        <GuidedTourOverlay />
+        </KBar>
+      </GuidedTourProvider>
     </PermissionsProvider>
   );
 }

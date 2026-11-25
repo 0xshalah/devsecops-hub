@@ -1209,3 +1209,64 @@ class TestASVSPhase3MCPAndNotifiers:
             assert f"alter table public.{tbl} enable row level security" in sql
             assert f"revoke all on public.{tbl} from anon, authenticated" in sql
         assert "using (true)" not in sql
+
+
+# ---------------------------------------------------------------------------
+# 10. Multi-Workspace Creation & In-App Notifications â€” Tenant Isolation & RLS
+# ---------------------------------------------------------------------------
+@pytest.mark.security
+class TestASVSWorkspacesAndInAppNotifications:
+    def test_create_workspace_is_isolated_from_other_tenants(self, asvs_env: MultiTenantEnv) -> None:
+        client = TestClient(app)
+        created = client.post(
+            "/api/v1/workspaces",
+            headers=asvs_env.owner_a.bearer_headers,
+            json={"name": "Platform Core", "timezone": "Asia/Jakarta", "switch_active": False},
+        )
+        assert created.status_code == 201
+        new_ws_id = created.json()["id"]
+
+        # Tenant B owner MUST receive 404 (Anti-IDOR) when attempting to rename Tenant A's new workspace
+        cross_patch = client.patch(
+            f"/api/v1/workspaces/{new_ws_id}",
+            headers=asvs_env.owner_b.bearer_headers,
+            json={"name": "Hijacked Workspace"},
+        )
+        assert cross_patch.status_code == 404
+
+    def test_in_app_notifications_cross_tenant_returns_404(self, asvs_env: MultiTenantEnv) -> None:
+        client = TestClient(app)
+        created = client.post(
+            "/api/v1/workspaces",
+            headers=asvs_env.owner_b.bearer_headers,
+            json={"name": "Tenant B Isolated", "switch_active": False},
+        )
+        assert created.status_code == 201
+        b_ws_id = created.json()["id"]
+
+        notifs_b = client.get(
+            "/api/v1/notifications",
+            headers={**asvs_env.owner_b.bearer_headers, "X-Workspace-Id": b_ws_id},
+        )
+        assert notifs_b.status_code == 200
+        items_b = notifs_b.json().get("items", [])
+        assert len(items_b) >= 1
+        notif_b_id = items_b[0]["id"]
+
+        # Tenant A MUST receive 404 when reading/deleting Tenant B's notification
+        assert (
+            client.post(f"/api/v1/notifications/{notif_b_id}/read", headers=asvs_env.owner_a.bearer_headers).status_code
+            == 404
+        )
+        assert (
+            client.delete(f"/api/v1/notifications/{notif_b_id}", headers=asvs_env.owner_a.bearer_headers).status_code
+            == 404
+        )
+
+    def test_in_app_notifications_migration_enables_rls_and_revokes_client_access(self) -> None:
+        notif_file = REPO_ROOT / "migrations" / "20261125204500_in-app-notifications.sql"
+        assert notif_file.exists(), "Missing in_app_notifications migration"
+        sql = notif_file.read_text(encoding="utf-8").lower()
+        assert "alter table public.in_app_notifications enable row level security" in sql
+        assert "revoke all on table public.in_app_notifications from anon, authenticated" in sql
+        assert "using (true)" not in sql

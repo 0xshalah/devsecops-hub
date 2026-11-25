@@ -446,7 +446,7 @@ export default function SettingsPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Threat Intel Feeds</CardTitle>
-                  <CardDescription>Local PostgreSQL cache for FIRST EPSS and CISA KEV (no API key required).</CardDescription>
+                  <CardDescription>Managed threat-intelligence cache for FIRST EPSS and CISA KEV (no API key required).</CardDescription>
                 </CardHeader>
                 <CardContent className='flex flex-wrap items-center justify-between gap-4'>
                   <div className='space-y-1 text-sm tabular-nums'>
@@ -505,7 +505,7 @@ export default function SettingsPage() {
                   </CardHeader>
                   <CardContent className='flex flex-wrap items-center justify-between gap-3'>
                     <p className='text-xs text-muted-foreground'>
-                      Findings, audit logs, and honest MTTR history remain completely intact.
+                      Findings, audit logs, and remediation speed history remain completely intact.
                     </p>
                     <Button variant='outline' onClick={() => setRetentionDialogOpen(true)}>
                       Run Retention Cleanup

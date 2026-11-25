@@ -250,12 +250,12 @@ export default function EvidenceReportsPage() {
             </CardHeader>
             <CardContent className='space-y-2.5 text-xs text-muted-foreground'>
               <div className='rounded-md border bg-muted/30 p-2.5'>
-                <span className='font-medium text-foreground'>1. Executive KPI &amp; Honest MTTR</span>
+                <span className='font-medium text-foreground'>1. Executive Posture &amp; Remediation Speed</span>
                 <p className='mt-0.5'>Open findings, KEV count, SLA overdue metrics, and Gate Pass Rate.</p>
               </div>
               <div className='rounded-md border bg-muted/30 p-2.5'>
                 <span className='font-medium text-foreground'>2. OWASP / CWE Findings &amp; Risk Acceptances</span>
-                <p className='mt-0.5'>Prioritized RBVM list with active SoD waivers and expiration dates.</p>
+                <p className='mt-0.5'>Prioritized risk list with approved exceptions and expiration dates.</p>
               </div>
               <div className='rounded-md border bg-muted/30 p-2.5'>
                 <span className='font-medium text-foreground'>3. Supply Chain SBOM &amp; Cosign Digests</span>

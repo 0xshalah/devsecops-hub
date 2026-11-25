@@ -7,7 +7,9 @@ import { useRouter } from 'next/navigation';
 import { EvidenceExportMenu } from '@/components/evidence-export-menu';
 import PageContainer from '@/components/layout/page-container';
 import { ConnectCodingAgentCard } from '@/components/mcp/connect-coding-agent-card';
+import { GettingStartedChecklist } from '@/components/onboarding/getting-started-checklist';
 import { Badge } from '@/components/ui/badge';
+import { InfoHint } from '@/components/ui/info-hint';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -220,7 +222,7 @@ export function DevSecOpsOverview() {
           <div>
             <h1 className='text-2xl font-semibold tracking-tight'>Security Overview</h1>
             <p className='text-muted-foreground text-sm'>
-              Real-time RBVM posture, honest MTTR, Policy Gate pass rate, and backlog velocity.
+              Monitor prioritized security risk, remediation speed, release gate health, and open backlog.
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
@@ -260,10 +262,10 @@ export function DevSecOpsOverview() {
         </div>
 
         {/* Row 1: 4 Clickable KPI Cards */}
-        <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
+        <div data-tour='overview-kpi' className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
           <Card className='cursor-pointer transition hover:border-primary/50' onClick={() => router.push('/dashboard/findings?status=open&kev_only=true')}>
             <CardHeader className='pb-2'>
-              <CardDescription>Open KEV &amp; Active Backlog</CardDescription>
+              <CardDescription className='flex items-center gap-1'><span>Exploited &amp; Open Risks</span><InfoHint label='Exploited and open risks definition' text='Tracks open security issues including CISA Known Exploited Vulnerabilities (KEV).' /></CardDescription>
               <CardTitle className='text-3xl tabular-nums'>{data ? data.summary.open_kev_count : '—'}</CardTitle>
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
@@ -273,7 +275,7 @@ export function DevSecOpsOverview() {
 
           <Card title={mttrTooltip}>
             <CardHeader className='pb-2'>
-              <CardDescription>MTTR vs SLA Target (KEV/Crit)</CardDescription>
+              <CardDescription className='flex items-center gap-1'><span>Mean Time to Fix (Critical)</span><InfoHint label='Mean Time to Fix definition' text='Average days from first detection to verified fix against your SLA target.' /></CardDescription>
               <div className='flex items-center gap-2'>
                 <CardTitle className='text-3xl tabular-nums'>
                   {primaryMttr && primaryMttr.mean_days !== null ? `${primaryMttr.mean_days}d` : '—'}
@@ -288,13 +290,13 @@ export function DevSecOpsOverview() {
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
               {primaryMttr && primaryMttr.median_days !== null
                 ? `P50 ${primaryMttr.median_days}d · P90 ${primaryMttr.p90_days}d (target <=${primaryMttr.sla_target_days}d)`
-                : 'Excludes false positives & accepted risk'}
+                : 'Excludes dismissed & approved exceptions'}
             </CardContent>
           </Card>
 
           <Card className='cursor-pointer transition hover:border-primary/50' onClick={() => router.push('/dashboard/runs')}>
             <CardHeader className='pb-2'>
-              <CardDescription>Policy Gate Pass Rate</CardDescription>
+              <CardDescription>Release Gate Pass Rate</CardDescription>
               <div className='flex items-center gap-2'>
                 <CardTitle className='text-3xl tabular-nums'>
                   {data?.policy_gate.pass_pct !== null && data?.policy_gate.pass_pct !== undefined ? `${data.policy_gate.pass_pct}%` : '—'}
@@ -313,11 +315,11 @@ export function DevSecOpsOverview() {
 
           <Card className='cursor-pointer transition hover:border-primary/50' onClick={() => router.push('/dashboard/findings?status=open&sla_overdue=true')}>
             <CardHeader className='pb-2'>
-              <CardDescription>SLA Overdue Backlog</CardDescription>
+              <CardDescription>Overdue Issues</CardDescription>
               <CardTitle className='text-destructive text-3xl tabular-nums'>{data ? data.summary.sla_overdue_count : '—'}</CardTitle>
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
-              {data ? `${data.summary.risk_accepted_expiring_soon_count} risk acceptances expiring <=7d` : 'Click to triage overdue'}
+              {data ? `${data.summary.risk_accepted_expiring_soon_count} exceptions expiring within 7 days` : 'Click to triage overdue'}
             </CardContent>
           </Card>
         </div>
@@ -335,8 +337,8 @@ export function DevSecOpsOverview() {
         <div className='grid gap-4 lg:grid-cols-2'>
           <Card>
             <CardHeader>
-              <CardTitle className='text-base'>Top At-Risk Services</CardTitle>
-              <CardDescription>Ranked by active KEV count and peak RBVM risk score.</CardDescription>
+              <CardTitle className='text-base'>Highest-Risk Services</CardTitle>
+              <CardDescription>Ranked by active exploit risk and priority score.</CardDescription>
             </CardHeader>
             <CardContent className='space-y-2 text-sm tabular-nums'>
               {(data?.top_at_risk_services ?? []).map((svc) => (
@@ -360,7 +362,7 @@ export function DevSecOpsOverview() {
 
           <Card>
             <CardHeader>
-              <CardTitle className='text-base'>Recent Policy Gate Verdicts</CardTitle>
+              <CardTitle className='text-base'>Recent Release Gate Verdicts</CardTitle>
               <CardDescription>Latest CI pipeline evaluations across tracked services.</CardDescription>
             </CardHeader>
             <CardContent className='space-y-2 text-sm tabular-nums'>
@@ -382,6 +384,8 @@ export function DevSecOpsOverview() {
             </CardContent>
           </Card>
         </div>
+
+        <GettingStartedChecklist />
 
         {!agentCardDismissed && (
           <ConnectCodingAgentCard

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.domain import Finding, PolicyGate, RiskScoreSnapshot, ScanRun, Service
 from app.parsers.sarif import parse_sarif
 from app.services.audit_service import append_audit_log
+from app.services.in_app_notification_service import emit_workspace_notification
 from app.services.policy_gate import evaluate_policy_gate
 from app.services.rbvm import compute_risk_score
 from app.services.settings_service import get_or_create_workspace_settings, utcnow
@@ -441,6 +442,47 @@ async def ingest_sarif_run(
         metadata=audit_meta,
     )
     await db.commit()
+
+    kev_count = sum(1 for f in enriched_for_gate if f.get("is_kev"))
+    if gate.decision == "FAIL":
+        await emit_workspace_notification(
+            db,
+            workspace_id=workspace_id,
+            event_type="policy_gate_failed",
+            severity="critical",
+            title=f"Policy Gate Blocked: {service.name}",
+            body=f"{norm_scanner} scan on {branch} blocked release ({len(gate.blocking_reasons)} blocking rule(s)).",
+            action_url=f"/dashboard/scan-runs?run_id={scan_run.id}",
+            actor_user_id=actor_id,
+            metadata={"scan_run_id": scan_run.id, "service_id": service.id, "scanner": norm_scanner},
+            commit=True,
+        )
+    elif kev_count > 0:
+        await emit_workspace_notification(
+            db,
+            workspace_id=workspace_id,
+            event_type="kev_detected",
+            severity="high",
+            title=f"{kev_count} Exploited Vulnerability Detected in {service.name}",
+            body=f"{norm_scanner} scan on {branch} detected CISA KEV finding(s) requiring priority remediation.",
+            action_url="/dashboard/findings?status=open&kev_only=true",
+            actor_user_id=actor_id,
+            metadata={"scan_run_id": scan_run.id, "service_id": service.id, "kev_count": kev_count},
+            commit=True,
+        )
+    else:
+        await emit_workspace_notification(
+            db,
+            workspace_id=workspace_id,
+            event_type="scan_completed",
+            severity="warning" if gate.decision == "WARN" else "info",
+            title=f"Scan Completed: {service.name} ({gate.decision})",
+            body=f"{norm_scanner} evaluated {len(enriched_for_gate)} finding(s) on {branch}.",
+            action_url=f"/dashboard/scan-runs?run_id={scan_run.id}",
+            actor_user_id=actor_id,
+            metadata={"scan_run_id": scan_run.id, "service_id": service.id, "decision": gate.decision},
+            commit=True,
+        )
 
     return {
         "idempotent_replay": False,

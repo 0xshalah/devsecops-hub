@@ -1,12 +1,28 @@
-import { Separator } from '../ui/separator';
+'use client';
+
+import Link from 'next/link';
+import { IconBook, IconHelpCircle, IconSparkles, IconTerminal2 } from '@tabler/icons-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
+import { useGuidedTour } from '@/components/onboarding/tour-context';
 import { Breadcrumbs } from '../breadcrumbs';
 import SearchInput from '../search-input';
 import { ThemeModeToggle } from '../themes/theme-mode-toggle';
-import CtaGithub from './cta-github';
+import { Separator } from '../ui/separator';
+import { NotificationBell } from './notification-bell';
 import { SidebarToggle } from './sidebar-toggle';
-import { NotificationCenter } from '@/features/notifications/components/notification-center';
 
 export default function Header() {
+  const { startTour } = useGuidedTour();
+
   return (
     <header className='flex h-14 shrink-0 items-center gap-3 border-b px-3 md:px-4'>
       <div className='flex min-w-0 flex-1 items-center'>
@@ -20,9 +36,45 @@ export default function Header() {
 
       <div className='flex shrink-0 items-center gap-1'>
         <SearchInput />
-        <CtaGithub />
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon'
+                aria-label='Help and guided tour'
+                className='text-muted-foreground hover:text-foreground'
+              />
+            }
+          >
+            <IconHelpCircle className='h-4 w-4' />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' className='w-56' sideOffset={8}>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Help &amp; Onboarding</DropdownMenuLabel>
+              <DropdownMenuItem onClick={startTour} className='gap-2'>
+                <IconSparkles className='h-4 w-4 text-amber-500' />
+                <span>Start Guided Tour</span>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem render={<Link href='/docs' aria-label='Documentation' />} className='gap-2'>
+                <IconBook className='h-4 w-4' />
+                <span>Documentation</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                render={<Link href='/skill.md' target='_blank' rel='noopener noreferrer' aria-label='Coding Agent Playbook' />}
+                className='gap-2'
+              >
+                <IconTerminal2 className='h-4 w-4' />
+                <span>Coding Agent Playbook</span>
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <ThemeModeToggle />
-        <NotificationCenter />
+        <NotificationBell />
       </div>
     </header>
   );

@@ -11,12 +11,14 @@ import { downloadEvidenceReport } from '@/components/evidence-export-menu';
 import { useFilteredNavGroups } from '@/hooks/use-nav';
 import { logoutClient } from '@/lib/auth-client';
 import { buildMasterPrompt } from '@/lib/docs-content';
+import { useGuidedTour } from '@/components/onboarding/tour-context';
 import { usePermissions } from '@/lib/permissions';
 
 export default function KBar({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const filteredGroups = useFilteredNavGroups(navGroups);
   const { can, me } = usePermissions();
+  const { startTour } = useGuidedTour();
 
   // These action are for the navigation
   const actions = useMemo(() => {
@@ -98,6 +100,15 @@ export default function KBar({ children }: { children: React.ReactNode }) {
           ]
         : []),
       {
+        id: 'startGuidedTourAction',
+        name: 'Start Guided Tour',
+        shortcut: ['g', 't'],
+        keywords: 'tour onboarding walkthrough guide help',
+        section: 'Documentation & AI',
+        subtitle: 'Launch the interactive role-aware spotlight tour',
+        perform: () => startTour()
+      },
+      {
         id: 'openDocsAction',
         name: 'Open Documentation (/docs)',
         shortcut: ['d', 'o'],
@@ -158,7 +169,7 @@ export default function KBar({ children }: { children: React.ReactNode }) {
     ];
 
     return [...navActions, ...extraActions];
-  }, [router, filteredGroups, can, me?.active_workspace?.slug]);
+  }, [router, filteredGroups, can, me?.active_workspace?.slug, startTour]);
 
   return (
     <KBarProvider actions={actions}>
