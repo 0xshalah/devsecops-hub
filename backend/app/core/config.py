@@ -72,9 +72,12 @@ class Settings(BaseSettings):
     @property
     def resolved_jwks_url(self) -> str:
         if self.insforge_jwks_url.strip():
-            return self.insforge_jwks_url.strip()
+            raw = self.insforge_jwks_url.strip()
+            if raw.endswith("/api/auth/.well-known/jwks.json"):
+                return raw.replace("/api/auth/.well-known/jwks.json", "/.well-known/jwks.json")
+            return raw
         if self.insforge_url.strip():
-            return f"{self.insforge_url.rstrip('/')}/api/auth/.well-known/jwks.json"
+            return f"{self.insforge_url.rstrip('/')}/.well-known/jwks.json"
         return ""
 
     @property
