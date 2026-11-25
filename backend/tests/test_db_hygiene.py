@@ -80,3 +80,27 @@ def test_get_db_rolls_back_on_exception() -> None:
     fn_src = ast.unparse(get_db_fn)
     assert "yield session" in fn_src
     assert "rollback()" in fn_src
+
+
+@pytest.mark.security
+def test_no_naive_datetime_utcnow_in_backend_app() -> None:
+    """Prevent asyncpg DataError by banning naive datetime.utcnow() calls."""
+    offenders: list[str] = []
+    for py_file in sorted(BACKEND_APP_DIR.rglob("*.py")):
+        content = py_file.read_text(encoding="utf-8")
+        if "datetime.utcnow(" in content:
+            offenders.append(str(py_file.relative_to(BACKEND_APP_DIR)))
+    assert offenders == [], f"Naive datetime.utcnow() found in: {offenders}"
+
+
+@pytest.mark.security
+def test_global_exception_handler_and_asyncpg_pooler_guard() -> None:
+    """Verify global 500 sanitizer in main.py and asyncpg statement_cache_size guard in database.py."""
+    main_src = (BACKEND_APP_DIR / "main.py").read_text(encoding="utf-8")
+    assert "@app.exception_handler(Exception)" in main_src
+    assert "Internal server error" in main_src
+    assert "request_id" in main_src
+
+    db_src = DATABASE_PY.read_text(encoding="utf-8")
+    assert "statement_cache_size" in db_src
+    assert "prepared_statement_name_func" in db_src

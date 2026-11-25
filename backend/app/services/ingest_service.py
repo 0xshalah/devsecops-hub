@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import and_, case, desc, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.domain import Finding, PolicyGate, RiskScoreSnapshot, ScanRun, Service
@@ -71,19 +72,29 @@ async def _upsert_service(
         svc.updated_at = utcnow()
         return svc
 
-    svc = Service(
-        id=str(uuid4()),
-        workspace_id=workspace_id,
-        name=service_name,
-        repo_url=repo_url,
-        exposure=exposure or "internal_prod",
-        ci_connection_id=_normalize_uuid(ci_connection_id),
-        created_at=utcnow(),
-        updated_at=utcnow(),
-    )
-    db.add(svc)
-    await db.flush()
-    return svc
+    try:
+        async with db.begin_nested():
+            svc = Service(
+                id=str(uuid4()),
+                workspace_id=workspace_id,
+                name=service_name,
+                repo_url=repo_url,
+                exposure=exposure or "internal_prod",
+                ci_connection_id=_normalize_uuid(ci_connection_id),
+                created_at=utcnow(),
+                updated_at=utcnow(),
+            )
+            db.add(svc)
+            await db.flush()
+            return svc
+    except IntegrityError:
+        svc = (await db.execute(stmt)).scalar_one()
+        if exposure and svc.exposure != exposure:
+            svc.exposure = exposure
+        if repo_url:
+            svc.repo_url = repo_url
+        svc.updated_at = utcnow()
+        return svc
 
 
 async def _find_existing_scan_run(

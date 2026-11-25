@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.rbac import Permission, require_permission
 from app.core.webhook_auth import DeliveryDeduplicator, WebhookAuthError, verify_ci_webhook
+from app.routes.webhooks import claim_webhook_delivery_db
 from app.services.sbom_service import (
     SBOMPayloadTooLargeError,
     get_sbom_document_detail_db,
@@ -72,8 +73,16 @@ async def _verify_optional_ci_hmac(request: Request, db: AsyncSession, workspace
         verify_ci_webhook(raw_body, signature=sig or "", timestamp=ts or "", secret=secret)
     except WebhookAuthError as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired webhook signature") from exc
-    if delivery_id is not None and not _sbom_delivery_dedup.claim(delivery_id):
-        raise HTTPException(status_code=409, detail="Duplicate webhook delivery ID")
+    if delivery_id is not None:
+        claimed = await claim_webhook_delivery_db(
+            db,
+            delivery_id=delivery_id,
+            provider="ci_sbom",
+            fallback_dedup=_sbom_delivery_dedup,
+            ttl_seconds=3600,
+        )
+        if not claimed:
+            raise HTTPException(status_code=409, detail="Duplicate webhook delivery ID")
 
 
 @router.post("/ingest/sbom", status_code=201)

@@ -17,15 +17,24 @@ import {
 
 // Default/fallback data when no content is set
 const defaultData = {
-  title: 'Documentation',
+  title: 'Workspace Guide',
   sections: [
     {
-      title: 'Getting Started',
-      description: 'Learn how to get started with this application.',
+      title: 'Quick Setup',
+      description:
+        'Connect your CI pipelines, enforce fail-closed policy gates, and issue scoped MCP tokens for IDE triage.',
       links: [
         {
-          title: 'Installation Guide',
-          url: '#'
+          title: 'CI/CD Connectors',
+          url: '/dashboard/connectors'
+        },
+        {
+          title: 'Policy Gates',
+          url: '/dashboard/policy-gates'
+        },
+        {
+          title: 'MCP Tokens',
+          url: '/dashboard/mcp-tokens'
         }
       ]
     }
@@ -68,19 +77,23 @@ export function InfoSidebar({ className, ...props }: React.ComponentProps<typeof
                           Learn more
                         </h4>
                         <ul className='flex flex-col gap-1.5'>
-                          {section.links.map((link) => (
-                            <li key={link.title}>
-                              <Link
-                                href={link.url}
-                                className='text-primary flex items-center gap-1.5 text-sm underline'
-                                target='_blank'
-                                rel='noopener noreferrer'
-                              >
-                                <span>{link.title}</span>
-                                <Icons.chevronRight className='h-3 w-3' />
-                              </Link>
-                            </li>
-                          ))}
+                          {section.links.map((link) => {
+                            const isExternal = link.url.startsWith('http');
+                            return (
+                              <li key={link.title}>
+                                <Link
+                                  href={link.url}
+                                  className='text-primary flex items-center gap-1.5 text-sm underline'
+                                  {...(isExternal
+                                    ? { target: '_blank', rel: 'noopener noreferrer' }
+                                    : {})}
+                                >
+                                  <span>{link.title}</span>
+                                  <Icons.chevronRight className='h-3 w-3' />
+                                </Link>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}

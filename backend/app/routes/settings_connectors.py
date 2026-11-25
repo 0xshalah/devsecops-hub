@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from typing import Any, Literal
 
@@ -6,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthContext
+from app.core.config import settings
 from app.core.database import get_db, get_session_factory
 from app.core.rbac import Permission, ensure_permission, require_any_permission, require_permission
 from app.core.ssrf import SSRFBlockedError
@@ -237,8 +239,21 @@ async def trigger_sarif_retention_cleanup(
 @router.post("/threat-intel/sync", status_code=202)
 async def trigger_threat_intel_sync(
     background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.INTEL_SYNC)),
 ) -> dict[str, Any]:
+    if settings.is_serverless:
+        try:
+            await asyncio.wait_for(sync_threat_intel_feeds(db), timeout=20.0)
+            return {"status": "synced", "feeds": ["first_epss", "cisa_kev"]}
+        except asyncio.TimeoutError:
+            await db.rollback()
+            logger.warning("Inline serverless threat intel sync timed out")
+            return {"status": "timeout", "feeds": ["first_epss", "cisa_kev"]}
+        except Exception as exc:
+            await db.rollback()
+            logger.warning("Inline serverless threat intel sync failed: %s", type(exc).__name__)
+            return {"status": "failed", "feeds": ["first_epss", "cisa_kev"]}
     background_tasks.add_task(_sync_threat_intel_background)
     return {"status": "queued", "feeds": ["first_epss", "cisa_kev"]}
 
@@ -275,6 +290,19 @@ async def sync_connector(
         actor_email=ctx.user.email,
         cooldown_seconds=SYNC_COOLDOWN_SECONDS,
     )
-    background_tasks.add_task(_sync_connector_metadata_background, ctx.workspace_id, connector_id)
+    if settings.is_serverless:
+        try:
+            await asyncio.wait_for(mark_connector_synced(db, ctx.workspace_id, connector_id), timeout=20.0)
+            result = {**result, "status": "synced"}
+        except asyncio.TimeoutError:
+            await db.rollback()
+            logger.warning("Inline serverless connector sync timed out for %s", connector_id)
+            result = {**result, "status": "timeout"}
+        except Exception as exc:
+            await db.rollback()
+            logger.warning("Inline serverless connector sync failed: %s", type(exc).__name__)
+            result = {**result, "status": "failed"}
+    else:
+        background_tasks.add_task(_sync_connector_metadata_background, ctx.workspace_id, connector_id)
     response.headers["Retry-After"] = str(SYNC_COOLDOWN_SECONDS)
     return result

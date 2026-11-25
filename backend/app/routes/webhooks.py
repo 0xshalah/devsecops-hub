@@ -1,21 +1,72 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
+import logging
 from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.webhook_auth import DeliveryDeduplicator, WebhookAuthError, verify_github_signature
-from app.models.domain import CIConnection, ScanRun, Service
+from app.models.domain import CIConnection, ScanRun, Service, WebhookDelivery
 from app.services.audit_service import append_audit_log
 from app.services.settings_service import get_credential_cipher
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/v1", tags=["webhooks"])
 _github_delivery_dedup = DeliveryDeduplicator(ttl_seconds=3600)
+
+
+async def claim_webhook_delivery_db(
+    db: AsyncSession,
+    *,
+    delivery_id: str,
+    provider: str,
+    fallback_dedup: DeliveryDeduplicator,
+    ttl_seconds: int = 3600,
+) -> bool:
+    """Claim a webhook delivery ID in PostgreSQL (stateless/serverless-safe).
+
+    Returns True if newly claimed, False if replayed. Falls back to in-memory
+    dedup only if the webhook_deliveries table is unavailable in unit tests.
+    """
+    cleaned = delivery_id.strip()
+    if not cleaned:
+        return False
+    scoped_key = f"{provider}:{cleaned}"
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(seconds=ttl_seconds)
+    try:
+        async with db.begin_nested():
+            await db.execute(
+                delete(WebhookDelivery).where(
+                    WebhookDelivery.delivery_id == scoped_key,
+                    WebhookDelivery.expires_at <= now,
+                )
+            )
+            db.add(
+                WebhookDelivery(
+                    delivery_id=scoped_key,
+                    provider=provider,
+                    received_at=now,
+                    expires_at=expires_at,
+                )
+            )
+            await db.flush()
+        return True
+    except IntegrityError:
+        return False
+    except (OperationalError, ProgrammingError) as exc:
+        logger.warning(
+            "webhook_deliveries table unavailable (%s); falling back to process-local dedup",
+            type(exc).__name__,
+        )
+        return fallback_dedup.claim(scoped_key)
 
 
 @router.post("/webhooks/github", status_code=202)
@@ -78,7 +129,14 @@ async def github_actions_webhook(
     except WebhookAuthError as exc:
         raise HTTPException(status_code=401, detail="Invalid GitHub webhook signature") from exc
 
-    if not _github_delivery_dedup.claim(delivery_id):
+    claimed = await claim_webhook_delivery_db(
+        db,
+        delivery_id=delivery_id,
+        provider="github_actions",
+        fallback_dedup=_github_delivery_dedup,
+        ttl_seconds=3600,
+    )
+    if not claimed:
         raise HTTPException(status_code=409, detail="Duplicate GitHub webhook delivery (replay rejected)")
 
     now = datetime.now(timezone.utc)
@@ -86,8 +144,7 @@ async def github_actions_webhook(
         matched_conn.last_webhook_at = now
 
     if event_name != "workflow_run" or str(payload.get("action", "")).lower() != "completed":
-        if matched_conn is not None:
-            await db.commit()
+        await db.commit()
         return {"status": "ignored", "event": event_name, "delivery_id": delivery_id}
 
     wf_run = payload.get("workflow_run") or {}
@@ -109,14 +166,25 @@ async def github_actions_webhook(
             )
         ).scalar_one_or_none()
         if svc is None:
-            svc = Service(
-                id=str(uuid4()),
-                workspace_id=matched_conn.workspace_id,
-                name=svc_name,
-                ci_connection_id=matched_conn.id,
-            )
-            db.add(svc)
-            await db.flush()
+            try:
+                async with db.begin_nested():
+                    svc = Service(
+                        id=str(uuid4()),
+                        workspace_id=matched_conn.workspace_id,
+                        name=svc_name,
+                        ci_connection_id=matched_conn.id,
+                    )
+                    db.add(svc)
+                    await db.flush()
+            except IntegrityError:
+                svc = (
+                    await db.execute(
+                        select(Service).where(
+                            Service.workspace_id == matched_conn.workspace_id,
+                            Service.name == svc_name,
+                        )
+                    )
+                ).scalar_one()
 
         existing = (
             await db.execute(
@@ -160,6 +228,8 @@ async def github_actions_webhook(
             actor_email="ci:github_actions",
             metadata={"delivery_id": delivery_id, "external_run_id": external_run_id, "conclusion": conclusion},
         )
+        await db.commit()
+    else:
         await db.commit()
 
     return {

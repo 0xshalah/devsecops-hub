@@ -1,10 +1,13 @@
 from contextlib import asynccontextmanager
 import hmac
+import logging
 import re
 from typing import Any
+from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,13 +29,14 @@ from app.routes.profile import router as profile_router
 from app.routes.sbom import router as sbom_router
 from app.routes.services import router as services_router
 from app.routes.settings_connectors import router as settings_connectors_router
-from app.routes.webhooks import router as webhooks_router
+from app.routes.webhooks import claim_webhook_delivery_db, router as webhooks_router
 from app.models.domain import Workspace
 from app.services.ingest_service import ingest_sarif_run
 from app.services.retention_service import run_sarif_retention_cleanup
 from app.services.settings_service import get_credential_cipher, get_or_create_workspace_settings
 from app.services.storage_service import SarifPayloadTooLargeError
 
+logger = logging.getLogger(__name__)
 _SAFE_SCANNER_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
 _ci_delivery_dedup = DeliveryDeduplicator(ttl_seconds=3600)
 
@@ -64,6 +68,24 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def global_unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    request_id = (request.headers.get("x-request-id") or uuid4().hex).strip()[:64]
+    logger.error(
+        "Unhandled server exception [request_id=%s method=%s path=%s type=%s]",
+        request_id,
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+        exc_info=True,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error", "request_id": request_id},
+        headers={"X-Request-ID": request_id},
+    )
 
 
 class SarifIngestRequest(BaseModel):
@@ -182,8 +204,16 @@ async def ingest_sarif(
             )
         except WebhookAuthError as exc:
             raise HTTPException(status_code=401, detail="Invalid or expired webhook signature") from exc
-        if delivery_id is not None and not _ci_delivery_dedup.claim(delivery_id):
-            raise HTTPException(status_code=409, detail="Duplicate webhook delivery ID")
+        if delivery_id is not None:
+            claimed = await claim_webhook_delivery_db(
+                db,
+                delivery_id=delivery_id,
+                provider="ci_sarif",
+                fallback_dedup=_ci_delivery_dedup,
+                ttl_seconds=3600,
+            )
+            if not claimed:
+                raise HTTPException(status_code=409, detail="Duplicate webhook delivery ID")
 
     try:
         return await ingest_sarif_run(

@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import logging
 import ssl
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import text
@@ -28,9 +28,10 @@ def _build_connect_args(url: str) -> dict[str, Any]:
     if url.startswith("postgresql+asyncpg://"):
         if settings.requires_db_ssl:
             args["ssl"] = ssl.create_default_context()
-        if settings.db_pooler_mode:
+        if settings.db_pooler_mode or settings.is_serverless:
             args["statement_cache_size"] = 0
             args["prepared_statement_cache_size"] = 0
+            args["prepared_statement_name_func"] = lambda: f"__asyncpg_{uuid4().hex}__"
     return args
 
 

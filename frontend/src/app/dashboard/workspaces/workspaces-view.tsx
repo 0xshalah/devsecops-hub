@@ -41,7 +41,7 @@ export default function WorkspacesView() {
         <div>
           <h1 className='text-2xl font-semibold tracking-tight'>Workspaces</h1>
           <p className='text-muted-foreground text-sm'>
-            Multi-tenant DevSecOps workspaces backed by InsForge Postgres and FastAPI RBAC.
+            Manage isolated DevSecOps workspaces, active scope, and role-based access.
           </p>
         </div>
         <Card>

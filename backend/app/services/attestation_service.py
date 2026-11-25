@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import desc, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.domain import ArtifactAttestation, Service
@@ -55,9 +56,17 @@ async def _resolve_or_create_service(db: AsyncSession, workspace_id: str, servic
             )
         ).scalar_one_or_none()
     if svc is None:
-        svc = Service(id=str(uuid4()), workspace_id=workspace_id, name=ref)
-        db.add(svc)
-        await db.flush()
+        try:
+            async with db.begin_nested():
+                svc = Service(id=str(uuid4()), workspace_id=workspace_id, name=ref)
+                db.add(svc)
+                await db.flush()
+        except IntegrityError:
+            svc = (
+                await db.execute(
+                    select(Service).where(Service.workspace_id == workspace_id, Service.name == ref)
+                )
+            ).scalar_one()
     return svc
 
 

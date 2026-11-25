@@ -8,6 +8,33 @@ import {
 } from '@insforge/sdk/ssr';
 import { getInsforgeConfig } from '@/lib/insforge-server';
 
+const UPSTREAM_TIMEOUT_MS = 25_000;
+const HOP_BY_HOP_HEADERS = new Set([
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailers',
+  'transfer-encoding',
+  'upgrade',
+  'host',
+  'content-length'
+]);
+
+const ALLOWED_PREFIXES = ['/api/v1/', '/health'];
+const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._:-]+$/;
+
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function resolveBackendBase(request: NextRequest): string {
   const configured = (
     process.env.BACKEND_INTERNAL_URL ??
@@ -25,12 +52,65 @@ function resolveBackendBase(request: NextRequest): string {
   return configured.replace(/\/$/, '');
 }
 
+function validateTargetPath(rawPathname: string, segments: string[]): string | null {
+  if (!Array.isArray(segments) || segments.length === 0) {
+    return null;
+  }
+
+  const rawSuffix = rawPathname.replace(/^\/api\/backend/, '');
+  const loweredRaw = rawSuffix.toLowerCase();
+  if (
+    loweredRaw.includes('..') ||
+    loweredRaw.includes('%2e') ||
+    loweredRaw.includes('%2f') ||
+    loweredRaw.includes('%5c') ||
+    rawSuffix.includes('\\') ||
+    rawSuffix.includes('@') ||
+    rawSuffix.includes('//') ||
+    hasControlChars(rawSuffix)
+  ) {
+    return null;
+  }
+
+  for (const seg of segments) {
+    if (
+      !seg ||
+      seg === '.' ||
+      seg === '..' ||
+      seg.includes('..') ||
+      seg.includes('\\') ||
+      seg.includes('@') ||
+      seg.includes('/') ||
+      hasControlChars(seg) ||
+      !SAFE_SEGMENT_RE.test(seg)
+    ) {
+      return null;
+    }
+  }
+
+  const targetPath = `/${segments.join('/')}`;
+  const isAllowed =
+    targetPath === '/health' ||
+    ALLOWED_PREFIXES.some((prefix) => targetPath.startsWith(prefix));
+  return isAllowed ? targetPath : null;
+}
+
+function noStoreJson(body: Record<string, unknown>, status: number): NextResponse {
+  const res = NextResponse.json(body, { status });
+  res.headers.set('Cache-Control', 'private, no-store');
+  return res;
+}
+
 async function proxyRequest(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ): Promise<NextResponse> {
   const { path } = await context.params;
-  const targetPath = `/${path.join('/')}`;
+  const targetPath = validateTargetPath(request.nextUrl.pathname, path);
+  if (!targetPath) {
+    return noStoreJson({ detail: 'Invalid backend proxy path' }, 400);
+  }
+
   const search = request.nextUrl.search;
   const backendBase = resolveBackendBase(request);
   const targetUrl = `${backendBase}${targetPath}${search}`;
@@ -52,10 +132,15 @@ async function proxyRequest(
   }
 
   const headers = new Headers();
-  const contentType = request.headers.get('content-type');
-  if (contentType) {
-    headers.set('content-type', contentType);
+  const forwardableClientHeaders = ['content-type', 'accept', 'x-request-id'];
+  for (const name of forwardableClientHeaders) {
+    if (HOP_BY_HOP_HEADERS.has(name)) continue;
+    const value = request.headers.get(name);
+    if (value) {
+      headers.set(name, value);
+    }
   }
+
   const workspaceHeader = request.headers.get('x-workspace-id');
   if (workspaceHeader) {
     headers.set('x-workspace-id', workspaceHeader);
@@ -79,13 +164,16 @@ async function proxyRequest(
       method,
       headers,
       body,
-      cache: 'no-store'
+      cache: 'no-store',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
     });
-  } catch {
-    return NextResponse.json(
-      { detail: 'FastAPI Security Control Plane is unreachable.' },
-      { status: 502 }
-    );
+  } catch (err) {
+    const isTimeout =
+      err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    if (isTimeout) {
+      return noStoreJson({ detail: 'Backend request timed out.' }, 504);
+    }
+    return noStoreJson({ detail: 'Security Control Plane is unreachable.' }, 502);
   }
 
   const responseBody = await upstream.arrayBuffer();
@@ -98,10 +186,15 @@ async function proxyRequest(
   if (upstreamContentType) {
     response.headers.set('content-type', upstreamContentType);
   }
+  const upstreamRequestId = upstream.headers.get('x-request-id');
+  if (upstreamRequestId) {
+    response.headers.set('x-request-id', upstreamRequestId);
+  }
   const upstreamSetCookie = upstream.headers.get('set-cookie');
   if (upstreamSetCookie) {
     response.headers.append('set-cookie', upstreamSetCookie);
   }
+  response.headers.set('Cache-Control', 'private, no-store');
 
   if (refreshedTokens) {
     setAuthCookies(response.cookies, refreshedTokens);
