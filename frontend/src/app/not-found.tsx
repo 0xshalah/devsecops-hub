@@ -6,7 +6,7 @@ import { SpecularButton } from '@/components/landing/glass-primitives';
 export default function NotFound() {
   return (
     <AuthShell
-      eyebrow='HTTP 404 \u00B7 RESOURCE NOT FOUND'
+      eyebrow={'HTTP 404 \u00B7 RESOURCE NOT FOUND'}
       title='This route does not exist'
       description='The page you requested may have been moved, revoked, or is outside your active tenant scope.'
       tone='rose'

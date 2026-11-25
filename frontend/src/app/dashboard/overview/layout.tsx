@@ -1,5 +1,9 @@
-import { DevSecOpsOverview } from '@/features/overview/components/devsecops-overview';
+import type React from 'react';
 
-export default function OverViewLayout() {
-  return <DevSecOpsOverview />;
+export default function OverviewLayout({
+  children
+}: {
+  children: React.ReactNode;
+}) {
+  return <>{children}</>;
 }
