@@ -1,73 +1,260 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { IconTrash, IconUserPlus } from '@tabler/icons-react';
+import { toast } from 'sonner';
+import { AccessRestricted } from '@/components/access-restricted';
 import PageContainer from '@/components/layout/page-container';
 import { NotifiersPanel } from '@/components/settings/notifiers-panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { apiFetch, type WorkspaceRole } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
-
-const TEAM_ROLES = [
-  { role: 'Admin', scope: 'Workspace settings, connectors, encryption & RBAC' },
-  { role: 'AppSec', scope: 'Policy gates, risk acceptance approval & triage' },
-  { role: 'Developer', scope: 'View findings, trigger scan-only runs, propose triage' },
-  { role: 'Auditor', scope: 'Read-only findings, SBOM, audit logs & evidence export' }
-];
+interface MemberItem {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  role: WorkspaceRole;
+  created_at?: string | null;
+}
 
 export default function SettingsPage() {
-  const { can, canAny } = usePermissions();
+  const { can, canAny, loading: permLoading } = usePermissions();
+  const canReadSettings = can('settings:read');
   const canWriteSecurity = can('settings:write_security');
+  const canReadMembers = can('members:read');
   const canWriteMembers = can('members:write');
   const isReadOnly = !canAny(['settings:write_policy', 'settings:write_security']);
+
   const [mode, setMode] = useState<'personal' | 'team'>('personal');
   const [timezone, setTimezone] = useState('Asia/Jakarta');
   const [retentionDays, setRetentionDays] = useState(90);
   const [maxAcceptanceDays, setMaxAcceptanceDays] = useState(90);
-  const [allowlist, setAllowlist] = useState('jenkins.internal, 10.10.0.0/16');
+  const [allowlist, setAllowlist] = useState('');
   const [routeGateFail, setRouteGateFail] = useState(true);
   const [routeKev, setRouteKev] = useState(true);
   const [routeP1, setRouteP1] = useState(false);
+  const [cachedCves, setCachedCves] = useState(0);
   const [syncingFeeds, setSyncingFeeds] = useState(false);
-  const [sendingAlert, setSendingAlert] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  // Retention cleanup dialog
+  const [retentionDialogOpen, setRetentionDialogOpen] = useState(false);
+  const [runningRetention, setRunningRetention] = useState(false);
+
+  // Members & RBAC state
+  const [members, setMembers] = useState<MemberItem[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteUserId, setInviteUserId] = useState('');
+  const [inviteRole, setInviteRole] = useState<WorkspaceRole>('developer');
+  const [inviting, setInviting] = useState(false);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+
+  const ownerCount = useMemo(
+    () => members.filter((m) => m.role === 'owner').length,
+    [members]
+  );
+
+  const loadSettings = useCallback(async () => {
+    const res = await apiFetch('/api/v1/settings').catch(() => null);
+    if (!res?.ok) return;
+    const d = await res.json();
+    if (d.mode === 'personal' || d.mode === 'team') setMode(d.mode);
+    if (d.timezone) setTimezone(String(d.timezone));
+    if (typeof d.raw_sarif_retention_days === 'number') setRetentionDays(d.raw_sarif_retention_days);
+    if (typeof d.max_risk_acceptance_days === 'number') setMaxAcceptanceDays(d.max_risk_acceptance_days);
+    if (Array.isArray(d.allow_private_connector_hosts)) {
+      setAllowlist(d.allow_private_connector_hosts.join(', '));
+    }
+    if (d.notification_routing) {
+      setRouteGateFail(Boolean(d.notification_routing.on_gate_fail));
+      setRouteKev(Boolean(d.notification_routing.on_kev));
+      setRouteP1(Boolean(d.notification_routing.on_p1_high));
+    }
+    if (typeof d.threat_intel_cached_cves === 'number') {
+      setCachedCves(d.threat_intel_cached_cves);
+    }
+  }, []);
+
+  const loadMembers = useCallback(async () => {
+    if (!canReadMembers) return;
+    setMembersLoading(true);
+    const res = await apiFetch('/api/v1/members').catch(() => null);
+    if (res?.ok) {
+      const d = await res.json();
+      setMembers(Array.isArray(d.items) ? d.items : []);
+    }
+    setMembersLoading(false);
+  }, [canReadMembers]);
+
+  useEffect(() => {
+    if (permLoading || !canReadSettings) return;
+    let active = true;
+    void apiFetch('/api/v1/settings')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const d = await res.json();
+        if (!active) return;
+        if (d.mode === 'personal' || d.mode === 'team') setMode(d.mode);
+        if (d.timezone) setTimezone(String(d.timezone));
+        if (typeof d.raw_sarif_retention_days === 'number') setRetentionDays(d.raw_sarif_retention_days);
+        if (typeof d.max_risk_acceptance_days === 'number') setMaxAcceptanceDays(d.max_risk_acceptance_days);
+        if (Array.isArray(d.allow_private_connector_hosts)) {
+          setAllowlist(d.allow_private_connector_hosts.join(', '));
+        }
+        if (d.notification_routing) {
+          setRouteGateFail(Boolean(d.notification_routing.on_gate_fail));
+          setRouteKev(Boolean(d.notification_routing.on_kev));
+          setRouteP1(Boolean(d.notification_routing.on_p1_high));
+        }
+        if (typeof d.threat_intel_cached_cves === 'number') {
+          setCachedCves(d.threat_intel_cached_cves);
+        }
+      })
+      .catch(() => null);
+    if (canReadMembers) {
+      void apiFetch('/api/v1/members')
+        .then(async (res) => {
+          if (!active || !res.ok) return;
+          const d = await res.json();
+          if (active) setMembers(Array.isArray(d.items) ? d.items : []);
+        })
+        .catch(() => null);
+    }
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canReadSettings, canReadMembers]);
+
+  if (permLoading) {
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+  }
+  if (!canReadSettings) {
+    return <AccessRestricted requiredPermission='settings:read' />;
+  }
 
   async function handleSaveSettings() {
     setStatusMessage('Saving settings...');
     const hosts = allowlist.split(',').map((h) => h.trim()).filter(Boolean);
-    const res = await fetch(`${API_BASE}/api/v1/settings`, {
+    const payload: Record<string, unknown> = {
+      timezone,
+      max_risk_acceptance_days: maxAcceptanceDays,
+      notification_routing: { on_gate_fail: routeGateFail, on_kev: routeKev, on_p1_high: routeP1 }
+    };
+    if (canWriteSecurity) {
+      payload.mode = mode;
+      payload.raw_sarif_retention_days = retentionDays;
+      payload.allow_private_connector_hosts = hosts;
+    }
+    const res = await apiFetch('/api/v1/settings', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        mode,
-        timezone,
-        raw_sarif_retention_days: retentionDays,
-        max_risk_acceptance_days: maxAcceptanceDays,
-        allow_private_connector_hosts: hosts,
-        notification_routing: { on_gate_fail: routeGateFail, on_kev: routeKev, on_p1_high: routeP1 }
-      })
+      body: JSON.stringify(payload)
     }).catch(() => null);
-    setStatusMessage(res?.ok ? 'Settings saved and recorded in audit log.' : 'Saved locally (API unreachable).');
+    if (res?.ok) {
+      setStatusMessage('Settings saved and recorded in audit log.');
+      toast.success('Workspace settings saved.');
+    } else {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      setStatusMessage(err.detail || 'Failed to save settings.');
+      toast.error(err.detail || 'Failed to save settings.');
+    }
   }
 
   async function handleSyncFeeds() {
     setSyncingFeeds(true);
-    await fetch(`${API_BASE}/api/v1/threat-intel/sync`, { method: 'POST' }).catch(() => null);
+    const res = await apiFetch('/api/v1/threat-intel/sync', { method: 'POST' }).catch(() => null);
     setSyncingFeeds(false);
-    setStatusMessage('EPSS + CISA KEV sync queued.');
+    if (res?.ok) {
+      toast.success('EPSS + CISA KEV sync completed.');
+      setStatusMessage('EPSS + CISA KEV sync completed.');
+      void loadSettings();
+    } else {
+      toast.error('Failed to sync threat intel feeds.');
+    }
   }
 
-  async function handleTestAlert() {
-    setSendingAlert(true);
-    await fetch(`${API_BASE}/api/v1/notifiers/default/test-alert`, { method: 'POST' }).catch(() => null);
-    setSendingAlert(false);
-    setStatusMessage('Test alert dispatched.');
+  async function handleRunRetentionCleanup() {
+    if (!canWriteSecurity) return;
+    setRunningRetention(true);
+    const res = await apiFetch('/api/v1/settings/retention/run', { method: 'POST' }).catch(() => null);
+    setRunningRetention(false);
+    setRetentionDialogOpen(false);
+    if (res?.ok) {
+      const d = await res.json().catch(() => ({}));
+      const pruned = Number(d.pruned_count ?? 0);
+      toast.success(`Retention cleanup complete: ${pruned} expired SARIF archive(s) pruned.`);
+      setStatusMessage(`Retention cleanup pruned ${pruned} expired SARIF archive(s).`);
+    } else {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || 'Retention cleanup failed.');
+    }
+  }
+
+  async function handleInviteMember(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canWriteMembers || !inviteUserId.trim()) return;
+    setInviting(true);
+    const res = await apiFetch('/api/v1/members', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: inviteUserId.trim(), role: inviteRole })
+    }).catch(() => null);
+    setInviting(false);
+    if (!res?.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || 'Failed to add member.');
+      return;
+    }
+    toast.success('Workspace member added.');
+    setInviteUserId('');
+    setInviteRole('developer');
+    setInviteOpen(false);
+    void loadMembers();
+  }
+
+  async function handleRoleChange(member: MemberItem, nextRole: WorkspaceRole) {
+    if (!canWriteMembers) return;
+    const res = await apiFetch(`/api/v1/members/${member.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: nextRole })
+    }).catch(() => null);
+    if (!res?.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || 'Failed to update member role.');
+      return;
+    }
+    toast.success('Member role updated.');
+    void loadMembers();
+  }
+
+  async function handleRemoveMember(memberId: string) {
+    if (!canWriteMembers) return;
+    const res = await apiFetch(`/api/v1/members/${memberId}`, { method: 'DELETE' }).catch(() => null);
+    setConfirmRemoveId(null);
+    if (!res?.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      toast.error(err.detail || 'Failed to remove member.');
+      return;
+    }
+    toast.success('Member removed from workspace.');
+    void loadMembers();
   }
 
   return (
@@ -77,12 +264,12 @@ export default function SettingsPage() {
           <div>
             <h1 className='text-2xl font-semibold tracking-tight'>Workspace Settings</h1>
             <p className='text-muted-foreground text-sm'>
-              Configure RBVM scoring, threat intel feeds, SSRF guardrails, and alert routing.
+              Configure RBVM scoring, threat intel feeds, SSRF guardrails, retention, and workspace RBAC.
             </p>
           </div>
           <div className='flex items-center gap-2'>
             {isReadOnly && <Badge variant='outline'>Read-Only</Badge>}
-            <Button onClick={handleSaveSettings} disabled={isReadOnly}>Save Changes</Button>
+            <Button onClick={() => void handleSaveSettings()} disabled={isReadOnly}>Save Changes</Button>
           </div>
         </div>
 
@@ -92,36 +279,58 @@ export default function SettingsPage() {
 
         <Tabs defaultValue='general' orientation='vertical' className='flex flex-col gap-6 md:flex-row'>
           <TabsList className='flex h-auto w-full flex-row justify-start overflow-x-auto md:w-60 md:flex-col md:items-stretch'>
-            <TabsTrigger value='general' className='justify-start'>General & Workspace</TabsTrigger>
-            <TabsTrigger value='rbvm' className='justify-start'>RBVM & SLA Policy</TabsTrigger>
+            <TabsTrigger value='general' className='justify-start'>General &amp; Workspace</TabsTrigger>
+            <TabsTrigger value='rbvm' className='justify-start'>RBVM &amp; SLA Policy</TabsTrigger>
             <TabsTrigger value='threat-intel' className='justify-start'>Threat Intel Feeds</TabsTrigger>
-            <TabsTrigger value='security' className='justify-start'>Security & Guardrails</TabsTrigger>
+            <TabsTrigger value='security' className='justify-start'>Security &amp; Guardrails</TabsTrigger>
             <TabsTrigger value='notifications' className='justify-start'>Notifications</TabsTrigger>
-            <TabsTrigger value='members' className='justify-start'>Members & RBAC</TabsTrigger>
+            <TabsTrigger value='members' className='justify-start'>Members &amp; RBAC</TabsTrigger>
           </TabsList>
 
           <div className='flex-1'>
             <TabsContent value='general' className='mt-0'>
               <Card>
                 <CardHeader>
-                  <div className='flex items-center justify-between'><CardTitle>General &amp; Workspace</CardTitle>{!canWriteSecurity && <Badge variant='secondary'>Owner Only</Badge>}</div>
+                  <div className='flex items-center justify-between'>
+                    <CardTitle>General &amp; Workspace</CardTitle>
+                    {!canWriteSecurity && <Badge variant='secondary'>Owner Only</Badge>}
+                  </div>
                   <CardDescription>Operating mode, timezone, and SARIF artifact retention.</CardDescription>
                 </CardHeader>
                 <CardContent className='grid gap-4 sm:grid-cols-2'>
                   <div className='space-y-2'>
                     <Label>Workspace Mode</Label>
                     <div className='flex gap-2'>
-                      <Button variant={mode === 'personal' ? 'default' : 'outline'} onClick={() => setMode('personal')}>Personal</Button>
-                      <Button variant={mode === 'team' ? 'default' : 'outline'} onClick={() => setMode('team')}>Team</Button>
+                      <Button
+                        variant={mode === 'personal' ? 'default' : 'outline'}
+                        disabled={!canWriteSecurity}
+                        onClick={() => setMode('personal')}
+                      >
+                        Personal
+                      </Button>
+                      <Button
+                        variant={mode === 'team' ? 'default' : 'outline'}
+                        disabled={!canWriteSecurity}
+                        onClick={() => setMode('team')}
+                      >
+                        Team
+                      </Button>
                     </div>
                   </div>
                   <div className='space-y-2'>
                     <Label htmlFor='tz'>Timezone</Label>
-                    <Input id='tz' value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+                    <Input id='tz' disabled={isReadOnly} value={timezone} onChange={(e) => setTimezone(e.target.value)} />
                   </div>
                   <div className='space-y-2'>
                     <Label htmlFor='retention'>Raw SARIF Retention (days)</Label>
-                    <Input id='retention' type='number' className='tabular-nums' value={retentionDays} onChange={(e) => setRetentionDays(Number(e.target.value))} />
+                    <Input
+                      id='retention'
+                      type='number'
+                      disabled={!canWriteSecurity}
+                      className='tabular-nums'
+                      value={retentionDays}
+                      onChange={(e) => setRetentionDays(Number(e.target.value))}
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -130,7 +339,7 @@ export default function SettingsPage() {
             <TabsContent value='rbvm' className='mt-0'>
               <Card>
                 <CardHeader>
-                  <CardTitle>RBVM & SLA Policy</CardTitle>
+                  <CardTitle>RBVM &amp; SLA Policy</CardTitle>
                   <CardDescription>Composite risk weights (CVSS 35%, EPSS 30%, KEV 25%, Exposure 15%) and MTTR SLA targets.</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-4'>
@@ -142,7 +351,14 @@ export default function SettingsPage() {
                   </div>
                   <div className='max-w-xs space-y-2'>
                     <Label htmlFor='max-accept'>Max Risk Acceptance Duration (days)</Label>
-                    <Input id='max-accept' type='number' className='tabular-nums' value={maxAcceptanceDays} onChange={(e) => setMaxAcceptanceDays(Number(e.target.value))} />
+                    <Input
+                      id='max-accept'
+                      type='number'
+                      disabled={isReadOnly}
+                      className='tabular-nums'
+                      value={maxAcceptanceDays}
+                      onChange={(e) => setMaxAcceptanceDays(Number(e.target.value))}
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -156,20 +372,23 @@ export default function SettingsPage() {
                 </CardHeader>
                 <CardContent className='flex flex-wrap items-center justify-between gap-4'>
                   <div className='space-y-1 text-sm tabular-nums'>
-                    <div>Cached CVEs: <span className='font-semibold'>0</span></div>
-                    <div className='text-muted-foreground'>Last EPSS / KEV Sync: Not synced yet</div>
+                    <div>Cached CVEs: <span className='font-semibold'>{cachedCves}</span></div>
+                    <div className='text-muted-foreground'>Refreshed automatically on ingest or on-demand.</div>
                   </div>
-                  <Button onClick={handleSyncFeeds} disabled={syncingFeeds || !can('intel:sync')}>
+                  <Button onClick={() => void handleSyncFeeds()} disabled={syncingFeeds || !can('intel:sync')}>
                     {syncingFeeds ? 'Syncing Feeds...' : 'Sync Feeds Now'}
                   </Button>
                 </CardContent>
               </Card>
             </TabsContent>
 
-            <TabsContent value='security' className='mt-0'>
+            <TabsContent value='security' className='mt-0 space-y-4'>
               <Card>
                 <CardHeader>
-                  <div className='flex items-center justify-between'><CardTitle>Security &amp; Guardrails</CardTitle>{!canWriteSecurity && <Badge variant='secondary'>Owner Only</Badge>}</div>
+                  <div className='flex items-center justify-between'>
+                    <CardTitle>Security &amp; Guardrails</CardTitle>
+                    {!canWriteSecurity && <Badge variant='secondary'>Owner Only</Badge>}
+                  </div>
                   <CardDescription>SSRF allowlist, AES-256-GCM key status, and masked webhook signing secret.</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-4'>
@@ -179,17 +398,32 @@ export default function SettingsPage() {
                   </div>
                   <div className='space-y-2'>
                     <Label htmlFor='ssrf'>Private Connector Allowlist (comma-separated hosts/CIDRs)</Label>
-                    <Input id='ssrf' value={allowlist} onChange={(e) => setAllowlist(e.target.value)} />
+                    <Input id='ssrf' disabled={!canWriteSecurity} value={allowlist} onChange={(e) => setAllowlist(e.target.value)} />
                     <p className='text-muted-foreground text-xs'>
-                      Link-local and cloud metadata ranges (169.254.0.0/16, fe80::/10) are permanently blocked.
+                      Link-local and cloud metadata ranges are permanently blocked.
                     </p>
-                  </div>
-                  <div className='space-y-1 text-sm'>
-                    <Label>Webhook Signing Secret</Label>
-                    <div className='bg-muted rounded-md px-3 py-2 font-mono text-xs'>whse****9a2f</div>
                   </div>
                 </CardContent>
               </Card>
+
+              {canWriteSecurity && (
+                <Card className='border-amber-500/25'>
+                  <CardHeader>
+                    <CardTitle className='text-base'>SARIF Archive Retention Cleanup</CardTitle>
+                    <CardDescription>
+                      Prune expired compressed .sarif.gz files older than {retentionDays} days from private storage.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className='flex flex-wrap items-center justify-between gap-3'>
+                    <p className='text-xs text-muted-foreground'>
+                      Findings, audit logs, and honest MTTR history remain completely intact.
+                    </p>
+                    <Button variant='outline' onClick={() => setRetentionDialogOpen(true)}>
+                      Run Retention Cleanup
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
             </TabsContent>
 
             <TabsContent value='notifications' className='mt-0 space-y-4'>
@@ -200,40 +434,163 @@ export default function SettingsPage() {
                   <CardDescription>Default alert routing thresholds stored in workspace settings.</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-3'>
-                  <div className='flex items-center justify-between'><Label>Instant alert on Policy Gate FAIL</Label><Switch checked={routeGateFail} onCheckedChange={setRouteGateFail} /></div>
-                  <div className='flex items-center justify-between'><Label>Instant alert on CISA KEV detected</Label><Switch checked={routeKev} onCheckedChange={setRouteKev} /></div>
-                  <div className='flex items-center justify-between'><Label>Alert on P1 High findings</Label><Switch checked={routeP1} onCheckedChange={setRouteP1} /></div>
+                  <div className='flex items-center justify-between'><Label>Instant alert on Policy Gate FAIL</Label><Switch disabled={isReadOnly} checked={routeGateFail} onCheckedChange={setRouteGateFail} /></div>
+                  <div className='flex items-center justify-between'><Label>Instant alert on CISA KEV detected</Label><Switch disabled={isReadOnly} checked={routeKev} onCheckedChange={setRouteKev} /></div>
+                  <div className='flex items-center justify-between'><Label>Alert on P1 High findings</Label><Switch disabled={isReadOnly} checked={routeP1} onCheckedChange={setRouteP1} /></div>
                 </CardContent>
               </Card>
             </TabsContent>
 
             <TabsContent value='members' className='mt-0'>
               <Card>
-                <CardHeader>
-                  <div className='flex items-center justify-between'><CardTitle>Members &amp; RBAC</CardTitle>{!canWriteMembers && <Badge variant='secondary'>Owner Only</Badge>}</div>
-                  <CardDescription>
-                    {mode === 'personal' ? 'Single-admin Personal mode active.' : 'Team RBAC roles enabled for multi-user workspaces.'}
-                  </CardDescription>
+                <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-3'>
+                  <div>
+                    <div className='flex items-center gap-2'>
+                      <CardTitle>Members &amp; RBAC</CardTitle>
+                      {!canWriteMembers && <Badge variant='secondary'>Read-Only</Badge>}
+                    </div>
+                    <CardDescription>
+                      Manage workspace memberships with Segregation of Duties and Last-Owner protection.
+                    </CardDescription>
+                  </div>
+                  {canWriteMembers && (
+                    <Button size='sm' onClick={() => setInviteOpen(true)}>
+                      <IconUserPlus className='mr-1.5 h-4 w-4' />
+                      Invite Member
+                    </Button>
+                  )}
                 </CardHeader>
                 <CardContent className='space-y-3'>
-                  {mode === 'personal' ? (
-                    <div className='flex items-center justify-between rounded-md border p-3 text-sm'>
-                      <div><div className='font-medium'>Workspace Owner</div><div className='text-muted-foreground'>Single local administrator</div></div>
-                      <Badge>Admin</Badge>
-                    </div>
+                  {membersLoading ? (
+                    <div className='text-xs text-muted-foreground'>Loading members...</div>
+                  ) : members.length === 0 ? (
+                    <div className='text-xs text-muted-foreground'>No members found for this workspace.</div>
                   ) : (
-                    TEAM_ROLES.map((r) => (
-                      <div key={r.role} className='flex items-center justify-between rounded-md border p-3 text-sm'>
-                        <div><div className='font-medium'>{r.role}</div><div className='text-muted-foreground'>{r.scope}</div></div>
-                        <Badge variant='outline'>{r.role}</Badge>
-                      </div>
-                    ))
+                    members.map((m) => {
+                      const isLastOwner = m.role === 'owner' && ownerCount <= 1;
+                      return (
+                        <div
+                          key={m.id}
+                          className='flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm'
+                        >
+                          <div className='min-w-0'>
+                            <div className='truncate font-mono text-xs font-medium'>{m.user_id}</div>
+                            <div className='text-muted-foreground text-[11px]'>
+                              Added {m.created_at ? new Date(m.created_at).toLocaleDateString() : '-'}
+                            </div>
+                          </div>
+                          <div className='flex items-center gap-2'>
+                            {canWriteMembers ? (
+                              <>
+                                <select
+                                  aria-label={`Role for ${m.user_id}`}
+                                  title={isLastOwner ? 'Workspace must retain at least one active Owner' : 'Change member role'}
+                                  disabled={isLastOwner}
+                                  value={m.role}
+                                  onChange={(e) => void handleRoleChange(m, e.target.value as WorkspaceRole)}
+                                  className='bg-background h-8 rounded-md border px-2 text-xs capitalize disabled:opacity-50'
+                                >
+                                  <option value='owner'>Owner</option>
+                                  <option value='appsec'>AppSec</option>
+                                  <option value='developer'>Developer</option>
+                                  <option value='auditor'>Auditor</option>
+                                </select>
+                                {confirmRemoveId === m.id ? (
+                                  <Button
+                                    size='sm'
+                                    variant='destructive'
+                                    disabled={isLastOwner}
+                                    onClick={() => void handleRemoveMember(m.id)}
+                                  >
+                                    Confirm
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size='icon'
+                                    variant='ghost'
+                                    disabled={isLastOwner}
+                                    title={isLastOwner ? 'Workspace must retain at least one active Owner' : 'Remove member'}
+                                    aria-label='Remove member'
+                                    onClick={() => setConfirmRemoveId(m.id)}
+                                  >
+                                    <IconTrash className='h-4 w-4 text-destructive' />
+                                  </Button>
+                                )}
+                              </>
+                            ) : (
+                              <Badge variant='outline' className='capitalize'>{m.role}</Badge>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
                   )}
                 </CardContent>
               </Card>
             </TabsContent>
           </div>
         </Tabs>
+
+        {/* Invite Member Dialog */}
+        <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>Invite Workspace Member</DialogTitle>
+              <DialogDescription>
+                Grant a registered user UUID access to this workspace with a specific RBAC role.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleInviteMember} className='space-y-4'>
+              <div className='space-y-1.5'>
+                <Label htmlFor='inv-uid'>User UUID</Label>
+                <Input
+                  id='inv-uid'
+                  required
+                  placeholder='00000000-0000-0000-0000-000000000000'
+                  value={inviteUserId}
+                  onChange={(e) => setInviteUserId(e.target.value)}
+                  className='font-mono text-xs'
+                />
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='inv-role'>Role</Label>
+                <select
+                  id='inv-role'
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as WorkspaceRole)}
+                  className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                >
+                  <option value='owner'>Owner</option>
+                  <option value='appsec'>AppSec</option>
+                  <option value='developer'>Developer</option>
+                  <option value='auditor'>Auditor</option>
+                </select>
+              </div>
+              <DialogFooter>
+                <Button type='button' variant='outline' onClick={() => setInviteOpen(false)}>Cancel</Button>
+                <Button type='submit' disabled={inviting}>{inviting ? 'Adding...' : 'Add Member'}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* Retention Cleanup Confirm Dialog */}
+        <Dialog open={retentionDialogOpen} onOpenChange={setRetentionDialogOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>Run SARIF Retention Cleanup?</DialogTitle>
+              <DialogDescription>
+                Only expired compressed .sarif.gz archives older than {retentionDays} days will be permanently deleted from private storage. All findings, audit logs, and MTTR history remain intact.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type='button' variant='outline' onClick={() => setRetentionDialogOpen(false)}>Cancel</Button>
+              <Button onClick={() => void handleRunRetentionCleanup()} disabled={runningRetention}>
+                {runningRetention ? 'Pruning...' : 'Run Cleanup Now'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </PageContainer>
   );

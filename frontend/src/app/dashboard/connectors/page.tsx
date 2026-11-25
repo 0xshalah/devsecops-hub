@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { IconPlus } from '@tabler/icons-react';
+import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react';
 import { toast } from 'sonner';
+import { AccessRestricted } from '@/components/access-restricted';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,7 +36,8 @@ function statusVariant(status: HealthStatus): 'default' | 'secondary' | 'destruc
 }
 
 export default function ConnectorsPage() {
-  const { can } = usePermissions();
+  const { can, loading: permLoading } = usePermissions();
+  const canRead = can('connectors:read');
   const canOperate = can('connectors:operate');
   const canWrite = can('connectors:write');
   const [items, setItems] = useState<ConnectorCardItem[]>([]);
@@ -43,8 +45,9 @@ export default function ConnectorsPage() {
   const [testingId, setTestingId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
-  // Create Connector modal state
+  // Create / Edit Connector modal state
   const [openAdd, setOpenAdd] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [provider, setProvider] = useState<'github_actions' | 'jenkins' | 'gitlab'>('github_actions');
   const [displayName, setDisplayName] = useState('');
   const [baseUrl, setBaseUrl] = useState('https://api.github.com');
@@ -57,6 +60,10 @@ export default function ConnectorsPage() {
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Delete confirmation
+  const [deleteTarget, setDeleteTarget] = useState<ConnectorCardItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   const loadConnectors = useCallback(async () => {
     setLoading(true);
     const res = await apiFetch('/api/v1/connectors').catch(() => null);
@@ -67,7 +74,7 @@ export default function ConnectorsPage() {
         name: String(c.display_name ?? c.name ?? 'Connector'),
         provider: String(c.provider ?? 'github_actions'),
         baseUrl: String(c.base_url ?? ''),
-        healthStatus: (String(c.last_health_status ?? 'unknown') as HealthStatus),
+        healthStatus: String(c.last_health_status ?? 'unknown') as HealthStatus,
         lastSyncedAt: c.last_sync_at ? String(c.last_sync_at).slice(0, 16).replace('T', ' ') : null,
         lastWebhookAt: c.last_webhook_at ? String(c.last_webhook_at).slice(0, 16).replace('T', ' ') : null,
         lastErrorSanitized: c.last_error_sanitized ? String(c.last_error_sanitized) : null,
@@ -79,8 +86,35 @@ export default function ConnectorsPage() {
   }, []);
 
   useEffect(() => {
-    void loadConnectors();
-  }, [loadConnectors]);
+    if (permLoading || !canRead) return;
+    let active = true;
+    void apiFetch('/api/v1/connectors')
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const body = await res.json();
+          const mapped: ConnectorCardItem[] = (body.items ?? []).map((c: Record<string, unknown>) => ({
+            id: String(c.id),
+            name: String(c.display_name ?? c.name ?? 'Connector'),
+            provider: String(c.provider ?? 'github_actions'),
+            baseUrl: String(c.base_url ?? ''),
+            healthStatus: String(c.last_health_status ?? 'unknown') as HealthStatus,
+            lastSyncedAt: c.last_sync_at ? String(c.last_sync_at).slice(0, 16).replace('T', ' ') : null,
+            lastWebhookAt: c.last_webhook_at ? String(c.last_webhook_at).slice(0, 16).replace('T', ' ') : null,
+            lastErrorSanitized: c.last_error_sanitized ? String(c.last_error_sanitized) : null,
+            cooldownRemaining: 0
+          }));
+          if (active) setItems(mapped);
+        }
+        if (active) setLoading(false);
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -91,28 +125,82 @@ export default function ConnectorsPage() {
     return () => clearInterval(timer);
   }, []);
 
-  async function handleCreateConnector() {
+  if (permLoading) {
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+  }
+  if (!canRead) {
+    return <AccessRestricted requiredPermission='connectors:read' />;
+  }
+
+  function openCreateModal() {
+    setEditingId(null);
+    setProvider('github_actions');
+    setDisplayName('');
+    setBaseUrl('https://api.github.com');
+    setGhAuthMode('github_app');
+    setOwnerRepo('');
+    setWorkflowId('security-scan.yml');
+    setAppId('');
+    setInstallationId('');
+    setPrivateKeyPem('');
+    setToken('');
+    setOpenAdd(true);
+  }
+
+  function openEditModal(item: ConnectorCardItem) {
+    setEditingId(item.id);
+    const prov = item.provider === 'jenkins' || item.provider === 'gitlab' ? item.provider : 'github_actions';
+    setProvider(prov);
+    setDisplayName(item.name);
+    setBaseUrl(item.baseUrl);
+    setToken('');
+    setPrivateKeyPem('');
+    setAppId('');
+    setInstallationId('');
+    setOpenAdd(true);
+  }
+
+  async function handleSaveConnector() {
     const [owner = '', repo = ''] = ownerRepo.split('/').map((s) => s.trim());
     const secretToken =
       provider === 'github_actions' && ghAuthMode === 'github_app'
-        ? JSON.stringify({ app_id: appId.trim(), installation_id: installationId.trim(), private_key_pem: privateKeyPem })
+        ? appId.trim() || installationId.trim() || privateKeyPem.trim()
+          ? JSON.stringify({ app_id: appId.trim(), installation_id: installationId.trim(), private_key_pem: privateKeyPem })
+          : ''
         : token.trim();
 
-    if (!displayName.trim() || !baseUrl.trim() || !secretToken) {
-      toast.error('Fill in display name, base URL, and credentials.');
+    if (!displayName.trim() || !baseUrl.trim()) {
+      toast.error('Fill in display name and base URL.');
       return;
     }
+    if (!editingId && !secretToken) {
+      toast.error('Credentials are required when creating a connector.');
+      return;
+    }
+
     setSaving(true);
-    const res = await apiFetch('/api/v1/connectors', {
-      method: 'POST',
+    const payload: Record<string, unknown> = {
+      display_name: displayName.trim(),
+      base_url: baseUrl.trim()
+    };
+    if (!editingId) {
+      payload.provider = provider;
+      payload.token = secretToken;
+      payload.config =
+        provider === 'github_actions'
+          ? { owner, repo, workflow_id: workflowId.trim(), auth_mode: ghAuthMode }
+          : {};
+    } else if (secretToken) {
+      // Only overwrite stored encrypted credential if user provided a replacement
+      payload.token = secretToken;
+    }
+
+    const url = editingId ? `/api/v1/connectors/${editingId}` : '/api/v1/connectors';
+    const method = editingId ? 'PATCH' : 'POST';
+    const res = await apiFetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        provider,
-        display_name: displayName.trim(),
-        base_url: baseUrl.trim(),
-        token: secretToken,
-        config: provider === 'github_actions' ? { owner, repo, workflow_id: workflowId.trim(), auth_mode: ghAuthMode } : {}
-      })
+      body: JSON.stringify(payload)
     }).catch(() => null);
     setSaving(false);
     if (!res?.ok) {
@@ -120,10 +208,25 @@ export default function ConnectorsPage() {
       toast.error(err || 'Failed to save connector');
       return;
     }
-    toast.success('Connector created and encrypted with AES-256-GCM');
+    toast.success(editingId ? 'Connector updated.' : 'Connector created and encrypted with AES-256-GCM');
     setOpenAdd(false);
+    setEditingId(null);
     setToken('');
     setPrivateKeyPem('');
+    void loadConnectors();
+  }
+
+  async function handleDeleteConnector() {
+    if (!deleteTarget || !canWrite) return;
+    setDeleting(true);
+    const res = await apiFetch(`/api/v1/connectors/${deleteTarget.id}`, { method: 'DELETE' }).catch(() => null);
+    setDeleting(false);
+    setDeleteTarget(null);
+    if (!res?.ok) {
+      toast.error('Failed to delete connector.');
+      return;
+    }
+    toast.success('Connector deleted.');
     void loadConnectors();
   }
 
@@ -172,7 +275,7 @@ export default function ConnectorsPage() {
             </p>
           </div>
           {canWrite && (
-            <Button onClick={() => setOpenAdd(true)}>
+            <Button onClick={openCreateModal}>
               <IconPlus className='mr-1.5 h-4 w-4' />
               Add Connector
             </Button>
@@ -222,18 +325,30 @@ export default function ConnectorsPage() {
                   )}
                 </CardContent>
 
-                <CardFooter className='flex flex-wrap gap-2'>
-                  {!canOperate ? (
-                    <Badge variant='outline'>Read-Only</Badge>
-                  ) : (
-                    <>
-                      <Button variant='outline' size='sm' disabled={testingId === item.id} onClick={() => void handleTestConnection(item.id)}>
-                        {testingId === item.id ? 'Testing...' : 'Test Connection'}
+                <CardFooter className='flex flex-wrap items-center justify-between gap-2'>
+                  <div className='flex flex-wrap gap-2'>
+                    {!canOperate ? (
+                      <Badge variant='outline'>Read-Only</Badge>
+                    ) : (
+                      <>
+                        <Button variant='outline' size='sm' disabled={testingId === item.id} onClick={() => void handleTestConnection(item.id)}>
+                          {testingId === item.id ? 'Testing...' : 'Test Connection'}
+                        </Button>
+                        <Button size='sm' disabled={syncingId === item.id || item.cooldownRemaining > 0} onClick={() => void handleSyncNow(item.id)}>
+                          {syncingId === item.id ? 'Syncing...' : item.cooldownRemaining > 0 ? `Sync Now (${item.cooldownRemaining}s)` : 'Sync Now'}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                  {canWrite && (
+                    <div className='flex items-center gap-1'>
+                      <Button size='icon' variant='ghost' aria-label='Edit connector' onClick={() => openEditModal(item)}>
+                        <IconEdit className='h-4 w-4' />
                       </Button>
-                      <Button size='sm' disabled={syncingId === item.id || item.cooldownRemaining > 0} onClick={() => void handleSyncNow(item.id)}>
-                        {syncingId === item.id ? 'Syncing...' : item.cooldownRemaining > 0 ? `Sync Now (${item.cooldownRemaining}s)` : 'Sync Now'}
+                      <Button size='icon' variant='ghost' aria-label='Delete connector' onClick={() => setDeleteTarget(item)}>
+                        <IconTrash className='h-4 w-4 text-destructive' />
                       </Button>
-                    </>
+                    </div>
                   )}
                 </CardFooter>
               </Card>
@@ -244,14 +359,19 @@ export default function ConnectorsPage() {
         <Dialog open={openAdd} onOpenChange={setOpenAdd}>
           <DialogContent className='sm:max-w-lg'>
             <DialogHeader>
-              <DialogTitle>Add CI Connector</DialogTitle>
-              <DialogDescription>Credentials are encrypted at rest with AES-256-GCM + tenant AAD and protected by the SSRF guard.</DialogDescription>
+              <DialogTitle>{editingId ? 'Edit CI Connector' : 'Add CI Connector'}</DialogTitle>
+              <DialogDescription>
+                {editingId
+                  ? 'Update connector metadata. Leave credentials blank to keep the existing encrypted secret.'
+                  : 'Credentials are encrypted at rest with AES-256-GCM + tenant AAD and protected by the SSRF guard.'}
+              </DialogDescription>
             </DialogHeader>
             <div className='space-y-3'>
               <div className='grid gap-3 sm:grid-cols-2'>
                 <div className='space-y-1.5'>
                   <Label>Provider</Label>
                   <select
+                    disabled={Boolean(editingId)}
                     value={provider}
                     onChange={(e) => {
                       const p = e.target.value as 'github_actions' | 'jenkins' | 'gitlab';
@@ -259,7 +379,7 @@ export default function ConnectorsPage() {
                       if (p === 'github_actions') setBaseUrl('https://api.github.com');
                       if (p === 'gitlab') setBaseUrl('https://gitlab.com');
                     }}
-                    className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                    className='bg-background h-9 w-full rounded-md border px-3 text-sm disabled:opacity-50'
                   >
                     <option value='github_actions'>GitHub Actions</option>
                     <option value='jenkins'>Jenkins</option>
@@ -277,7 +397,7 @@ export default function ConnectorsPage() {
                 <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder='https://api.github.com' />
               </div>
 
-              {provider === 'github_actions' && (
+              {!editingId && provider === 'github_actions' && (
                 <>
                   <div className='grid gap-3 sm:grid-cols-2'>
                     <div className='space-y-1.5'>
@@ -296,7 +416,7 @@ export default function ConnectorsPage() {
                 </>
               )}
 
-              {provider === 'github_actions' && ghAuthMode === 'github_app' ? (
+              {!editingId && provider === 'github_actions' && ghAuthMode === 'github_app' ? (
                 <div className='space-y-2.5'>
                   <div className='grid gap-3 sm:grid-cols-2'>
                     <div className='space-y-1.5'><Label>App ID</Label><Input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder='123456' /></div>
@@ -309,14 +429,33 @@ export default function ConnectorsPage() {
                 </div>
               ) : (
                 <div className='space-y-1.5'>
-                  <Label>{provider === 'github_actions' ? 'Fine-Grained PAT' : 'API Token'}</Label>
-                  <Input type='password' value={token} onChange={(e) => setToken(e.target.value)} placeholder='github_pat_... / token' />
+                  <Label>
+                    {editingId ? 'Rotate API Token (optional -- leave blank to keep existing)' : provider === 'github_actions' ? 'Fine-Grained PAT' : 'API Token'}
+                  </Label>
+                  <Input type='password' value={token} onChange={(e) => setToken(e.target.value)} placeholder={editingId ? 'Leave blank to preserve current secret' : 'github_pat_... / token'} />
                 </div>
               )}
             </div>
             <DialogFooter>
               <Button variant='outline' onClick={() => setOpenAdd(false)}>Cancel</Button>
-              <Button onClick={() => void handleCreateConnector()} disabled={saving}>{saving ? 'Saving...' : 'Save Connector'}</Button>
+              <Button onClick={() => void handleSaveConnector()} disabled={saving}>{saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Connector'}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>Delete Connector?</DialogTitle>
+              <DialogDescription>
+                Permanently remove &quot;{deleteTarget?.name}&quot; and its encrypted credentials from this workspace. Existing scan run history will remain intact.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant='outline' onClick={() => setDeleteTarget(null)}>Cancel</Button>
+              <Button variant='destructive' disabled={deleting} onClick={() => void handleDeleteConnector()}>
+                {deleting ? 'Deleting...' : 'Delete Connector'}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

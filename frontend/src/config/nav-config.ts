@@ -18,6 +18,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Services',
+        requiredPermission: 'metrics:read',
         url: '/dashboard/services',
         icon: 'workspace',
         isActive: false,
@@ -27,7 +28,7 @@ export const navGroups: NavGroup[] = [
       {
         title: 'Scan Runs',
         requiredPermission: 'scans:read',
-        url: '/dashboard/runs',
+        url: '/dashboard/scan-runs',
         icon: 'kanban',
         isActive: false,
         shortcut: ['g', 'r'],
@@ -114,6 +115,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'MCP & API Tokens',
+        requiredPermission: 'connectors:write',
         url: '/dashboard/mcp-tokens',
         icon: 'sparkles',
         isActive: false,

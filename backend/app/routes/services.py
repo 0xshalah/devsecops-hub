@@ -1,0 +1,245 @@
+import re
+from typing import Any, Literal
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import case, desc, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import AuthContext
+from app.core.database import get_db
+from app.core.rbac import Permission, require_permission
+from app.models.domain import Finding, ScanRun, Service
+from app.services.audit_service import append_audit_log
+from app.services.settings_service import utcnow
+
+router = APIRouter(prefix="/api/v1", tags=["services"])
+
+ExposureTier = Literal["internet_facing_prod", "internal_prod", "staging", "dev"]
+_ACTIVE_TRIAGE_STATES = ("open", "in_progress")
+
+
+def _slugify(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    return slug or "service"
+
+
+class ServiceCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    exposure_tier: ExposureTier = "internal_prod"
+    repo_url: str | None = Field(default=None, max_length=500)
+    default_branch: str = Field(default="main", min_length=1, max_length=128)
+    owner_team: str | None = Field(default=None, max_length=120)
+
+
+class ServicePatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    exposure_tier: ExposureTier | None = None
+    repo_url: str | None = Field(default=None, max_length=500)
+    default_branch: str | None = Field(default=None, min_length=1, max_length=128)
+    owner_team: str | None = Field(default=None, max_length=120)
+
+
+def _serialize_service(
+    svc: Service,
+    *,
+    open_findings_count: int = 0,
+    open_kev_count: int = 0,
+    last_scan_verdict: str | None = None,
+    last_scan_at: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": svc.id,
+        "workspace_id": svc.workspace_id,
+        "name": svc.name,
+        "slug": _slugify(svc.name),
+        "exposure_tier": svc.exposure,
+        "exposure": svc.exposure,
+        "repo_url": svc.repo_url,
+        "default_branch": svc.default_branch,
+        "owner_team": svc.owner_team,
+        "criticality": svc.criticality,
+        "ci_connection_id": svc.ci_connection_id,
+        "open_findings_count": open_findings_count,
+        "open_kev_count": open_kev_count,
+        "last_scan_verdict": last_scan_verdict,
+        "last_scan_at": last_scan_at,
+        "created_at": svc.created_at.isoformat() if svc.created_at else None,
+        "updated_at": svc.updated_at.isoformat() if svc.updated_at else None,
+    }
+
+
+@router.get("/services")
+async def list_services(
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.METRICS_READ)),
+) -> dict[str, Any]:
+    services = (
+        await db.execute(
+            select(Service)
+            .where(Service.workspace_id == ctx.workspace_id)
+            .order_by(Service.name.asc())
+        )
+    ).scalars().all()
+
+    if not services:
+        return {"items": []}
+
+    # Lightweight finding counts per service
+    finding_rows = (
+        await db.execute(
+            select(
+                Finding.service_id,
+                func.count(Finding.id).label("open_count"),
+                func.sum(case((Finding.in_kev.is_(True), 1), else_=0)).label("kev_count"),
+            )
+            .where(
+                Finding.workspace_id == ctx.workspace_id,
+                Finding.triage_status.in_(_ACTIVE_TRIAGE_STATES),
+            )
+            .group_by(Finding.service_id)
+        )
+    ).all()
+    counts_by_svc: dict[str, tuple[int, int]] = {
+        str(r.service_id): (int(r.open_count or 0), int(r.kev_count or 0))
+        for r in finding_rows
+    }
+
+    # Latest scan run verdict per service
+    recent_runs = (
+        await db.execute(
+            select(ScanRun)
+            .where(ScanRun.workspace_id == ctx.workspace_id)
+            .order_by(desc(ScanRun.created_at))
+            .limit(500)
+        )
+    ).scalars().all()
+    latest_by_svc: dict[str, ScanRun] = {}
+    for run in recent_runs:
+        sid = str(run.service_id)
+        if sid not in latest_by_svc:
+            latest_by_svc[sid] = run
+
+    items = []
+    for svc in services:
+        open_cnt, kev_cnt = counts_by_svc.get(str(svc.id), (0, 0))
+        last_run = latest_by_svc.get(str(svc.id))
+        items.append(
+            _serialize_service(
+                svc,
+                open_findings_count=open_cnt,
+                open_kev_count=kev_cnt,
+                last_scan_verdict=last_run.gate_decision if last_run else None,
+                last_scan_at=(
+                    last_run.created_at.isoformat()
+                    if last_run and last_run.created_at
+                    else None
+                ),
+            )
+        )
+    return {"items": items}
+
+
+@router.post("/services", status_code=201)
+async def create_service(
+    req: ServiceCreateRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.POLICIES_WRITE)),
+) -> dict[str, Any]:
+    clean_name = req.name.strip()
+    target_slug = _slugify(clean_name)
+    existing_services = (
+        await db.execute(select(Service).where(Service.workspace_id == ctx.workspace_id))
+    ).scalars().all()
+    for ex in existing_services:
+        if ex.name.strip().lower() == clean_name.lower() or _slugify(ex.name) == target_slug:
+            raise HTTPException(status_code=409, detail="Service with this name or slug already exists")
+
+    now = utcnow()
+    svc = Service(
+        id=str(uuid4()),
+        workspace_id=ctx.workspace_id,
+        name=clean_name,
+        exposure=req.exposure_tier,
+        repo_url=req.repo_url.strip() if req.repo_url else None,
+        default_branch=req.default_branch.strip() or "main",
+        owner_team=req.owner_team.strip() if req.owner_team else None,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(svc)
+    append_audit_log(
+        db,
+        workspace_id=ctx.workspace_id,
+        action="service_created",
+        resource_type="service",
+        resource_id=svc.id,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+        metadata={"name": svc.name, "slug": target_slug, "exposure_tier": svc.exposure},
+    )
+    await db.commit()
+    await db.refresh(svc)
+    return _serialize_service(svc)
+
+
+@router.patch("/services/{service_id}")
+async def update_service(
+    service_id: str,
+    req: ServicePatchRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.POLICIES_WRITE)),
+) -> dict[str, Any]:
+    svc = (
+        await db.execute(
+            select(Service).where(
+                Service.id == service_id,
+                Service.workspace_id == ctx.workspace_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if svc is None:
+        raise HTTPException(status_code=404, detail="Service not found")
+
+    updates = req.model_dump(exclude_unset=True)
+    if "name" in updates and updates["name"] is not None:
+        clean_name = updates["name"].strip()
+        target_slug = _slugify(clean_name)
+        others = (
+            await db.execute(
+                select(Service).where(
+                    Service.workspace_id == ctx.workspace_id,
+                    Service.id != service_id,
+                )
+            )
+        ).scalars().all()
+        for other in others:
+            if other.name.strip().lower() == clean_name.lower() or _slugify(other.name) == target_slug:
+                raise HTTPException(status_code=409, detail="Service with this name or slug already exists")
+        svc.name = clean_name
+    if "exposure_tier" in updates and updates["exposure_tier"] is not None:
+        svc.exposure = updates["exposure_tier"]
+    if "repo_url" in updates:
+        svc.repo_url = updates["repo_url"].strip() if updates["repo_url"] else None
+    if "default_branch" in updates and updates["default_branch"] is not None:
+        svc.default_branch = updates["default_branch"].strip() or "main"
+    if "owner_team" in updates:
+        svc.owner_team = updates["owner_team"].strip() if updates["owner_team"] else None
+
+    svc.updated_at = utcnow()
+    append_audit_log(
+        db,
+        workspace_id=ctx.workspace_id,
+        action="service_updated",
+        resource_type="service",
+        resource_id=svc.id,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+        metadata={"fields": sorted(updates.keys()), "exposure_tier": svc.exposure},
+    )
+    await db.commit()
+    await db.refresh(svc)
+    return _serialize_service(svc)

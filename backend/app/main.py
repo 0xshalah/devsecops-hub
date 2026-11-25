@@ -24,6 +24,7 @@ from app.routes.metrics import router as metrics_router
 from app.routes.notifiers import router as notifiers_router
 from app.routes.profile import router as profile_router
 from app.routes.sbom import router as sbom_router
+from app.routes.services import router as services_router
 from app.routes.settings_connectors import router as settings_connectors_router
 from app.routes.webhooks import router as webhooks_router
 from app.models.domain import Workspace
@@ -50,6 +51,7 @@ app.include_router(findings_router)
 app.include_router(metrics_router)
 app.include_router(governance_router)
 app.include_router(sbom_router)
+app.include_router(services_router)
 app.include_router(attestations_router)
 app.include_router(evidence_router)
 app.include_router(mcp_tokens_router)

@@ -425,6 +425,84 @@ class TestASVSRBACAndSoD:
             == 403
         )
 
+    def test_services_rbac_anti_idor_and_audit_trail(self, asvs_env: MultiTenantEnv) -> None:
+        client = TestClient(app)
+        # All 4 roles can read workspace services
+        for actor in (asvs_env.owner_a, asvs_env.appsec_a, asvs_env.dev_a, asvs_env.auditor_a):
+            res = client.get("/api/v1/services", headers=actor.bearer_headers)
+            assert res.status_code == 200
+            ids = [item["id"] for item in res.json()["items"]]
+            assert asvs_env.service_a_id in ids
+            assert asvs_env.service_b_id not in ids
+
+        # Developer and Auditor cannot create or patch services (403)
+        for actor in (asvs_env.dev_a, asvs_env.auditor_a):
+            assert (
+                client.post(
+                    "/api/v1/services",
+                    headers=actor.bearer_headers,
+                    json={"name": "unauthorized-svc", "exposure_tier": "staging"},
+                ).status_code
+                == 403
+            )
+            assert (
+                client.patch(
+                    f"/api/v1/services/{asvs_env.service_a_id}",
+                    headers=actor.bearer_headers,
+                    json={"exposure_tier": "dev"},
+                ).status_code
+                == 403
+            )
+
+        # Invalid exposure_tier rejected with 422
+        assert (
+            client.post(
+                "/api/v1/services",
+                headers=asvs_env.appsec_a.bearer_headers,
+                json={"name": "bad-tier-svc", "exposure_tier": "public_wild"},
+            ).status_code
+            == 422
+        )
+
+        # AppSec can create, Owner can patch, duplicate returns 409
+        created = client.post(
+            "/api/v1/services",
+            headers=asvs_env.appsec_a.bearer_headers,
+            json={"name": "Checkout Gateway", "exposure_tier": "internet_facing_prod", "repo_url": "https://github.com/org/checkout"},
+        )
+        assert created.status_code == 201
+        new_svc_id = created.json()["id"]
+        assert created.json()["slug"] == "checkout-gateway"
+
+        dup = client.post(
+            "/api/v1/services",
+            headers=asvs_env.owner_a.bearer_headers,
+            json={"name": "checkout-gateway", "exposure_tier": "staging"},
+        )
+        assert dup.status_code == 409
+
+        patched = client.patch(
+            f"/api/v1/services/{new_svc_id}",
+            headers=asvs_env.owner_a.bearer_headers,
+            json={"exposure_tier": "internal_prod"},
+        )
+        assert patched.status_code == 200
+        assert patched.json()["exposure_tier"] == "internal_prod"
+
+        # Cross-tenant PATCH returns 404 (anti-IDOR)
+        cross = client.patch(
+            f"/api/v1/services/{asvs_env.service_b_id}",
+            headers=asvs_env.owner_a.bearer_headers,
+            json={"exposure_tier": "dev"},
+        )
+        assert cross.status_code == 404
+
+        # Audit logs recorded both service_created and service_updated
+        logs = client.get("/api/v1/audit-logs", headers=asvs_env.owner_a.bearer_headers).json()["items"]
+        actions = {row["action"] for row in logs}
+        assert "service_created" in actions
+        assert "service_updated" in actions
+
     def test_segregation_of_duties_on_finding_triage(self, asvs_env: MultiTenantEnv) -> None:
         client = TestClient(app)
         fid = asvs_env.finding_a_id

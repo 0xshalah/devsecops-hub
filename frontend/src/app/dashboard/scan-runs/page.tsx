@@ -1,10 +1,23 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { IconPlayerPlay } from '@tabler/icons-react';
+import { toast } from 'sonner';
+import { AccessRestricted } from '@/components/access-restricted';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Table,
   TableBody,
@@ -33,21 +46,49 @@ interface ScanRunItem {
   started_at?: string | null;
 }
 
+interface ServiceChoice {
+  id: string;
+  name: string;
+  default_branch?: string;
+}
+
 export default function ScanRunsPage() {
-  const { me } = usePermissions();
+  const { me, can, loading: permLoading } = usePermissions();
+  const canRead = can('scans:read');
+  const canTrigger = can('scans:trigger');
   const workspaceId = me?.active_workspace?.id ?? null;
+
   const [runs, setRuns] = useState<ScanRunItem[]>([]);
+  const [services, setServices] = useState<ServiceChoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Trigger scan modal state
+  const [triggerOpen, setTriggerOpen] = useState(false);
+  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [branch, setBranch] = useState('main');
+  const [triggering, setTriggering] = useState(false);
+
   const fetchRuns = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/v1/scan-runs');
-      if (res.ok) {
-        const data = await res.json();
+      const [runsRes, svcRes] = await Promise.all([
+        apiFetch('/api/v1/scan-runs').catch(() => null),
+        apiFetch('/api/v1/services').catch(() => null)
+      ]);
+      if (runsRes?.ok) {
+        const data = await runsRes.json();
         setRuns(data.items ?? []);
+      }
+      if (svcRes?.ok) {
+        const d = await svcRes.json();
+        const list: ServiceChoice[] = Array.isArray(d.items) ? d.items : [];
+        setServices(list);
+        if (list.length > 0) {
+          setSelectedServiceId((cur) => cur || list[0].id);
+          setBranch((cur) => cur || list[0].default_branch || 'main');
+        }
       }
     } finally {
       setLoading(false);
@@ -55,8 +96,34 @@ export default function ScanRunsPage() {
   }, []);
 
   useEffect(() => {
-    void fetchRuns();
-  }, [fetchRuns, workspaceId]);
+    if (permLoading || !canRead) return;
+    let active = true;
+    void Promise.all([
+      apiFetch('/api/v1/scan-runs').catch(() => null),
+      apiFetch('/api/v1/services').catch(() => null)
+    ]).then(async ([runsRes, svcRes]) => {
+      if (!active) return;
+      if (runsRes?.ok) {
+        const data = await runsRes.json();
+        if (active) setRuns(data.items ?? []);
+      }
+      if (svcRes?.ok) {
+        const d = await svcRes.json();
+        const list: ServiceChoice[] = Array.isArray(d.items) ? d.items : [];
+        if (active) {
+          setServices(list);
+          if (list.length > 0) {
+            setSelectedServiceId((cur) => cur || list[0].id);
+            setBranch((cur) => cur || list[0].default_branch || 'main');
+          }
+        }
+      }
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead]);
 
   const handleRealtimeEvent = useCallback(
     (_eventType: 'insert_scan_run' | 'update_scan_run', payload: ScanRunRealtimePayload) => {
@@ -92,6 +159,36 @@ export default function ScanRunsPage() {
     onEvent: handleRealtimeEvent
   });
 
+  if (permLoading) {
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+  }
+  if (!canRead) {
+    return <AccessRestricted requiredPermission='scans:read' />;
+  }
+
+  async function handleTriggerScan(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canTrigger || !selectedServiceId.trim()) return;
+    setTriggering(true);
+    const res = await apiFetch('/api/v1/scan-runs/trigger', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        service_id: selectedServiceId.trim(),
+        branch: branch.trim() || 'main'
+      })
+    }).catch(() => null);
+    setTriggering(false);
+    if (!res?.ok) {
+      const body = res ? await res.json().catch(() => ({})) : {};
+      toast.error(body.detail || 'Failed to trigger scan run.');
+      return;
+    }
+    toast.success('Scan run queued and recorded in audit log.');
+    setTriggerOpen(false);
+    void fetchRuns();
+  }
+
   async function handleDownloadSarif(run: ScanRunItem) {
     setDownloadingId(run.id);
     setNotice(null);
@@ -125,7 +222,7 @@ export default function ScanRunsPage() {
               Live CI/CD security pipeline executions, Policy Gate verdicts, and archived SARIF bundles.
             </p>
           </div>
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             <Badge
               variant='outline'
               className={
@@ -149,6 +246,12 @@ export default function ScanRunsPage() {
             <Button size='sm' variant='outline' onClick={() => void fetchRuns()} disabled={loading}>
               Refresh
             </Button>
+            {canTrigger && (
+              <Button size='sm' onClick={() => setTriggerOpen(true)}>
+                <IconPlayerPlay className='mr-1.5 h-4 w-4' />
+                Run Scan
+              </Button>
+            )}
           </div>
         </div>
 
@@ -157,7 +260,7 @@ export default function ScanRunsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Recent Pipeline Runs</CardTitle>
-            <CardDescription>Updates stream automatically via read-only InsForge Realtime.</CardDescription>
+            <CardDescription>Updates stream automatically via read-only live channel.</CardDescription>
           </CardHeader>
           <CardContent>
             {loading && runs.length === 0 ? (
@@ -182,7 +285,7 @@ export default function ScanRunsPage() {
                       <TableCell className='font-medium'>{run.service_name}</TableCell>
                       <TableCell className='uppercase text-xs'>{run.scanner_name}</TableCell>
                       <TableCell className='font-mono text-xs'>
-                        {run.branch} · {(run.git_sha || '—').slice(0, 7)}
+                        {run.branch} {'\u00B7'} {(run.git_sha || '-').slice(0, 7)}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -223,6 +326,65 @@ export default function ScanRunsPage() {
             )}
           </CardContent>
         </Card>
+
+        <Dialog open={triggerOpen} onOpenChange={setTriggerOpen}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>Trigger Scan-Only Run</DialogTitle>
+              <DialogDescription>
+                Queue a non-deploying security scan for a tracked service and branch.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleTriggerScan} className='space-y-4'>
+              <div className='space-y-1.5'>
+                <Label htmlFor='trig-svc'>Service</Label>
+                {services.length > 0 ? (
+                  <select
+                    id='trig-svc'
+                    value={selectedServiceId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setSelectedServiceId(id);
+                      const found = services.find((s) => s.id === id);
+                      if (found?.default_branch) setBranch(found.default_branch);
+                    }}
+                    className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                  >
+                    {services.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    id='trig-svc'
+                    required
+                    placeholder='Service ID or name'
+                    value={selectedServiceId}
+                    onChange={(e) => setSelectedServiceId(e.target.value)}
+                  />
+                )}
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='trig-branch'>Branch / Git Ref</Label>
+                <Input
+                  id='trig-branch'
+                  required
+                  placeholder='main'
+                  value={branch}
+                  onChange={(e) => setBranch(e.target.value)}
+                />
+              </div>
+              <DialogFooter>
+                <Button type='button' variant='outline' onClick={() => setTriggerOpen(false)}>Cancel</Button>
+                <Button type='submit' disabled={triggering || !selectedServiceId.trim()}>
+                  {triggering ? 'Queueing...' : 'Trigger Scan'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </PageContainer>
   );
