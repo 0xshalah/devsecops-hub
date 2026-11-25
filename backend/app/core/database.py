@@ -139,8 +139,8 @@ async def _query_auth_user_profile(
             """
             SELECT
                 email,
-                COALESCE(profile->>'name', raw_user_meta_data->>'name', raw_user_meta_data->>'full_name') AS full_name,
-                COALESCE(profile->>'avatar_url', raw_user_meta_data->>'avatar_url') AS avatar_url
+                profile->>'name' AS full_name,
+                profile->>'avatar_url' AS avatar_url
             FROM auth.users
             WHERE id = CAST(:uid AS uuid)
             LIMIT 1
@@ -150,13 +150,14 @@ async def _query_auth_user_profile(
         if row:
             return row.email, row.full_name, row.avatar_url
     except Exception:
+        await session.rollback()
         try:
             stmt = text("SELECT email FROM auth.users WHERE id = CAST(:uid AS uuid) LIMIT 1")
             row = (await session.execute(stmt, {"uid": user_uuid})).first()
             if row:
                 return row.email, None, None
         except Exception:
-            pass
+            await session.rollback()
     return None, None, None
 
 
