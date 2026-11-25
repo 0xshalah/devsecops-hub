@@ -143,7 +143,7 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
           </div>
           <SheetTitle className='text-left text-base'>{finding.title}</SheetTitle>
           <SheetDescription className='text-left font-mono text-xs'>
-            {finding.service_name} ({finding.exposure}) Â· {finding.file_path}:{finding.start_line}
+            {finding.service_name} ({finding.exposure}) · {finding.file_path}:{finding.start_line}
           </SheetDescription>
         </SheetHeader>
 

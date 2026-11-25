@@ -145,7 +145,7 @@ function FindingsContent() {
           <div>
             <h1 className='text-2xl font-semibold tracking-tight'>Security Findings</h1>
             <p className='text-muted-foreground text-sm tabular-nums'>
-              Prioritized by RBVM Composite Risk Score Â· {total} findings matched
+              Prioritized by RBVM Composite Risk Score · {total} findings matched
             </p>
           </div>
         </div>
@@ -226,7 +226,7 @@ function FindingsContent() {
                     <TableCell>
                       <div className='font-medium'>{item.title}</div>
                       <div className='text-muted-foreground font-mono text-xs'>
-                        {item.cve_id ? `${item.cve_id} Â· ` : ''}{item.rule_id} ({item.scanner_name})
+                        {item.cve_id ? `${item.cve_id} · ` : ''}{item.rule_id} ({item.scanner_name})
                       </div>
                     </TableCell>
                     <TableCell className='font-mono text-xs'>

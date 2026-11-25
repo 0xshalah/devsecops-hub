@@ -76,7 +76,7 @@ interface AttestationItem {
 }
 
 function shortDigest(d: string) {
-  if (!d) return 'â€”';
+  if (!d) return '—';
   return d.length > 22 ? `${d.slice(0, 19)}...` : d;
 }
 
@@ -260,7 +260,7 @@ export default function SupplyChainPage() {
                                   {shortDigest(item.artifact_digest)}
                                   <Copy className='h-3 w-3' />
                                 </button>
-                              ) : 'â€”'}
+                              ) : '—'}
                             </td>
                             <td className='px-3 py-2.5'>
                               <div className='flex items-center gap-1.5'>
@@ -268,7 +268,7 @@ export default function SupplyChainPage() {
                                 {item.epss_score > 0 && (
                                   <Badge variant='secondary' className='font-mono text-xs'>EPSS {(item.epss_score * 100).toFixed(1)}%</Badge>
                                 )}
-                                {!item.in_kev && item.epss_score === 0 && <span className='text-muted-foreground text-xs'>â€”</span>}
+                                {!item.in_kev && item.epss_score === 0 && <span className='text-muted-foreground text-xs'>—</span>}
                               </div>
                             </td>
                             <td className='px-3 py-2.5 text-right'>
@@ -318,17 +318,17 @@ export default function SupplyChainPage() {
                             <td className='px-3 py-2.5'>
                               <Badge variant='outline' className='uppercase'>{doc.format} {doc.spec_version}</Badge>
                             </td>
-                            <td className='text-muted-foreground px-3 py-2.5 text-xs'>{doc.tool_name || 'â€”'} {doc.tool_version}</td>
+                            <td className='text-muted-foreground px-3 py-2.5 text-xs'>{doc.tool_name || '—'} {doc.tool_version}</td>
                             <td className='px-3 py-2.5 font-mono text-xs'>{doc.component_count}</td>
                             <td className='px-3 py-2.5 font-mono text-xs' onClick={(e) => e.stopPropagation()}>
                               {doc.artifact_digest ? (
                                 <button type='button' onClick={() => copyText(doc.artifact_digest, 'artifact digest')} className='hover:text-foreground text-muted-foreground inline-flex items-center gap-1'>
                                   {shortDigest(doc.artifact_digest)} <Copy className='h-3 w-3' />
                                 </button>
-                              ) : 'â€”'}
+                              ) : '—'}
                             </td>
                             <td className='text-muted-foreground px-3 py-2.5 text-xs'>
-                              {doc.created_at ? doc.created_at.slice(0, 16).replace('T', ' ') : 'â€”'}
+                              {doc.created_at ? doc.created_at.slice(0, 16).replace('T', ' ') : '—'}
                             </td>
                           </tr>
                         ))
@@ -383,8 +383,8 @@ export default function SupplyChainPage() {
                         )}
                       </div>
                       <div className='text-muted-foreground grid gap-1 text-xs sm:grid-cols-2'>
-                        <div><span className='font-medium'>Signer:</span> {att.signer_identity || 'â€”'}</div>
-                        <div><span className='font-medium'>OIDC Issuer:</span> {att.oidc_issuer || 'â€”'}</div>
+                        <div><span className='font-medium'>Signer:</span> {att.signer_identity || '—'}</div>
+                        <div><span className='font-medium'>OIDC Issuer:</span> {att.oidc_issuer || '—'}</div>
                       </div>
                       {att.predicate_types.length > 0 && (
                         <div className='flex flex-wrap gap-1.5 pt-1'>
@@ -412,7 +412,7 @@ export default function SupplyChainPage() {
                 {selectedDoc ? `${selectedDoc.service_name} (${selectedDoc.format.toUpperCase()} ${selectedDoc.spec_version})` : 'Loading SBOM...'}
               </SheetTitle>
               <SheetDescription>
-                {selectedDoc ? `${selectedDoc.component_count} components Â· Digest: ${shortDigest(selectedDoc.artifact_digest)}` : 'Fetching component list...'}
+                {selectedDoc ? `${selectedDoc.component_count} components · Digest: ${shortDigest(selectedDoc.artifact_digest)}` : 'Fetching component list...'}
               </SheetDescription>
             </SheetHeader>
             {selectedDoc && (

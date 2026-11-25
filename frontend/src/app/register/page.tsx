@@ -4,8 +4,8 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type AuthActionResult, signUpAction } from '@/app/actions/auth';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { AuthShell } from '@/components/landing/auth-shell';
+import { SpecularButton } from '@/components/landing/glass-primitives';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -31,7 +31,7 @@ export default function RegisterPage() {
       password
     }).catch((): AuthActionResult => ({
       ok: false,
-      error: 'Unable to reach InsForge authentication service.'
+      error: 'Unable to reach authentication service.'
     }));
 
     if (!result.ok) {
@@ -51,53 +51,119 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className='bg-background flex min-h-screen items-center justify-center p-4'>
-      <Card className='w-full max-w-md'>
-        <CardHeader>
-          <CardTitle>Create Account</CardTitle>
-          <CardDescription>Self-registration availability is controlled by workspace policy.</CardDescription>
-        </CardHeader>
-        <CardContent className='space-y-4'>
-          {!ALLOW_SELF_SIGNUP ? (
-            <div className='space-y-3 text-sm'>
-              <p className='text-muted-foreground'>
-                This DevSecOps Hub instance is currently <strong>invite-only</strong>. Ask your workspace Owner to invite you or sign in with an existing account.
-              </p>
-              <Button className='w-full' render={<Link href='/login' />}>
-                Back to Sign In
-              </Button>
+    <AuthShell
+      eyebrow='WORKSPACE ACCESS POLICY'
+      title='Create Account'
+      description='Self-registration availability is controlled by workspace governance policy.'
+      tone={error ? 'rose' : pendingVerification ? 'emerald' : 'neutral'}
+      footer={
+        <p className='text-center text-xs text-zinc-400'>
+          Already have credentials?{' '}
+          <Link
+            href='/login'
+            className='rounded text-amber-200 underline decoration-amber-300/40 underline-offset-4 transition-colors hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
+          >
+            Sign in to console
+          </Link>
+        </p>
+      }
+    >
+      {!ALLOW_SELF_SIGNUP ? (
+        <div className='space-y-5'>
+          <div className='rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-4 text-xs leading-relaxed text-zinc-200'>
+            This DevSecOps Hub instance is currently{' '}
+            <strong className='font-semibold text-amber-200'>invite-only</strong>.
+            Ask your workspace Owner to issue an invitation or sign in with an existing account.
+          </div>
+          <SpecularButton href='/login' className='w-full text-sm'>
+            Back to Sign In
+          </SpecularButton>
+        </div>
+      ) : pendingVerification ? (
+        <div className='space-y-5'>
+          <div className='rounded-xl border border-emerald-500/30 bg-emerald-500/[0.08] p-4 text-xs leading-relaxed text-emerald-100'>
+            Account created. Check your inbox to verify your email address before signing in.
+          </div>
+          <SpecularButton href='/login' className='w-full text-sm'>
+            Go to Sign In
+          </SpecularButton>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className='space-y-4'>
+          <div className='space-y-1.5'>
+            <Label
+              htmlFor='reg-name'
+              className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-zinc-300 uppercase'
+            >
+              Full Name
+            </Label>
+            <Input
+              id='reg-name'
+              autoComplete='name'
+              placeholder='Alex Rivera'
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className='min-h-[44px] border-white/[0.12] bg-black/45 text-zinc-100 placeholder:text-zinc-500 focus-visible:border-amber-300/60 focus-visible:ring-amber-300/40'
+            />
+          </div>
+          <div className='space-y-1.5'>
+            <Label
+              htmlFor='reg-email'
+              className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-zinc-300 uppercase'
+            >
+              Email
+            </Label>
+            <Input
+              id='reg-email'
+              type='email'
+              autoComplete='email'
+              placeholder='secops@company.com'
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className='min-h-[44px] border-white/[0.12] bg-black/45 text-zinc-100 placeholder:text-zinc-500 focus-visible:border-amber-300/60 focus-visible:ring-amber-300/40'
+            />
+          </div>
+          <div className='space-y-1.5'>
+            <Label
+              htmlFor='reg-pw'
+              className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-zinc-300 uppercase'
+            >
+              Password (min. 12 characters)
+            </Label>
+            <Input
+              id='reg-pw'
+              type='password'
+              autoComplete='new-password'
+              placeholder='At least 12 characters'
+              required
+              minLength={12}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className='min-h-[44px] border-white/[0.12] bg-black/45 text-zinc-100 placeholder:text-zinc-500 focus-visible:border-amber-300/60 focus-visible:ring-amber-300/40'
+            />
+          </div>
+          {error && (
+            <div
+              role='alert'
+              className='rounded-xl border border-rose-500/35 bg-rose-500/[0.08] px-3.5 py-2.5 text-xs text-rose-200'
+            >
+              {error}
             </div>
-          ) : pendingVerification ? (
-            <div className='space-y-3 text-sm'>
-              <p className='text-muted-foreground'>
-                Account created. Check your inbox to verify your email address before signing in.
-              </p>
-              <Button className='w-full' render={<Link href='/login' />}>
-                Go to Sign In
-              </Button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className='space-y-4'>
-              <div className='space-y-1.5'>
-                <Label htmlFor='reg-name'>Full Name</Label>
-                <Input id='reg-name' required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-              </div>
-              <div className='space-y-1.5'>
-                <Label htmlFor='reg-email'>Email</Label>
-                <Input id='reg-email' type='email' required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              <div className='space-y-1.5'>
-                <Label htmlFor='reg-pw'>Password (min. 12 characters)</Label>
-                <Input id='reg-pw' type='password' required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} />
-              </div>
-              {error && <p className='text-destructive text-xs'>{error}</p>}
-              <Button type='submit' className='w-full' disabled={submitting}>
-                {submitting ? 'Creating Account...' : 'Create Account'}
-              </Button>
-            </form>
           )}
-        </CardContent>
-      </Card>
-    </main>
+          <div className='pt-1'>
+            <SpecularButton
+              asButton
+              type='submit'
+              disabled={submitting}
+              className='w-full text-sm'
+            >
+              {submitting ? 'Creating Account...' : 'Create Account'}
+            </SpecularButton>
+          </div>
+        </form>
+      )}
+    </AuthShell>
   );
 }

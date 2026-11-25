@@ -182,7 +182,7 @@ export default function ScanRunsPage() {
                       <TableCell className='font-medium'>{run.service_name}</TableCell>
                       <TableCell className='uppercase text-xs'>{run.scanner_name}</TableCell>
                       <TableCell className='font-mono text-xs'>
-                        {run.branch} Â· {(run.git_sha || 'â€”').slice(0, 7)}
+                        {run.branch} · {(run.git_sha || '—').slice(0, 7)}
                       </TableCell>
                       <TableCell>
                         <Badge

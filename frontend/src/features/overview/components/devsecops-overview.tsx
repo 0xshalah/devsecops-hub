@@ -201,10 +201,10 @@ export function DevSecOpsOverview() {
           <Card className='cursor-pointer transition hover:border-primary/50' onClick={() => router.push('/dashboard/findings?status=open&kev_only=true')}>
             <CardHeader className='pb-2'>
               <CardDescription>Open KEV &amp; Active Backlog</CardDescription>
-              <CardTitle className='text-3xl tabular-nums'>{data ? data.summary.open_kev_count : 'â€”'}</CardTitle>
+              <CardTitle className='text-3xl tabular-nums'>{data ? data.summary.open_kev_count : '—'}</CardTitle>
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
-              {data ? `${data.summary.open_total} total open Â· ${data.summary.risk_accepted_active_count} risk accepted` : 'Click to inspect open KEV'}
+              {data ? `${data.summary.open_total} total open · ${data.summary.risk_accepted_active_count} risk accepted` : 'Click to inspect open KEV'}
             </CardContent>
           </Card>
 
@@ -213,7 +213,7 @@ export function DevSecOpsOverview() {
               <CardDescription>MTTR vs SLA Target (KEV/Crit)</CardDescription>
               <div className='flex items-center gap-2'>
                 <CardTitle className='text-3xl tabular-nums'>
-                  {primaryMttr && primaryMttr.mean_days !== null ? `${primaryMttr.mean_days}d` : 'â€”'}
+                  {primaryMttr && primaryMttr.mean_days !== null ? `${primaryMttr.mean_days}d` : '—'}
                 </CardTitle>
                 {primaryMttr && primaryMttr.sla_met !== null && (
                   <Badge variant={primaryMttr.sla_met ? 'default' : 'destructive'}>
@@ -224,7 +224,7 @@ export function DevSecOpsOverview() {
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
               {primaryMttr && primaryMttr.median_days !== null
-                ? `P50 ${primaryMttr.median_days}d Â· P90 ${primaryMttr.p90_days}d (target <=${primaryMttr.sla_target_days}d)`
+                ? `P50 ${primaryMttr.median_days}d · P90 ${primaryMttr.p90_days}d (target <=${primaryMttr.sla_target_days}d)`
                 : 'Excludes false positives & accepted risk'}
             </CardContent>
           </Card>
@@ -234,7 +234,7 @@ export function DevSecOpsOverview() {
               <CardDescription>Policy Gate Pass Rate</CardDescription>
               <div className='flex items-center gap-2'>
                 <CardTitle className='text-3xl tabular-nums'>
-                  {data?.policy_gate.pass_pct !== null && data?.policy_gate.pass_pct !== undefined ? `${data.policy_gate.pass_pct}%` : 'â€”'}
+                  {data?.policy_gate.pass_pct !== null && data?.policy_gate.pass_pct !== undefined ? `${data.policy_gate.pass_pct}%` : '—'}
                 </CardTitle>
                 {data?.policy_gate.pass_rate_delta_pct !== null && data?.policy_gate.pass_rate_delta_pct !== undefined && (
                   <Badge variant={data.policy_gate.pass_rate_delta_pct >= 0 ? 'secondary' : 'destructive'} className='tabular-nums'>
@@ -251,7 +251,7 @@ export function DevSecOpsOverview() {
           <Card className='cursor-pointer transition hover:border-primary/50' onClick={() => router.push('/dashboard/findings?status=open&sla_overdue=true')}>
             <CardHeader className='pb-2'>
               <CardDescription>SLA Overdue Backlog</CardDescription>
-              <CardTitle className='text-destructive text-3xl tabular-nums'>{data ? data.summary.sla_overdue_count : 'â€”'}</CardTitle>
+              <CardTitle className='text-destructive text-3xl tabular-nums'>{data ? data.summary.sla_overdue_count : '—'}</CardTitle>
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
               {data ? `${data.summary.risk_accepted_expiring_soon_count} risk acceptances expiring <=7d` : 'Click to triage overdue'}

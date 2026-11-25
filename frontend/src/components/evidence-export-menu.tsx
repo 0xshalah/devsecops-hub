@@ -48,7 +48,7 @@ export async function downloadEvidenceReport(
 
   toast.success(
     sha256
-      ? `Evidence exported (${filename}) Â· SHA-256: ${sha256.slice(0, 12)}...`
+      ? `Evidence exported (${filename}) · SHA-256: ${sha256.slice(0, 12)}...`
       : `Evidence exported (${filename})`
   );
 }

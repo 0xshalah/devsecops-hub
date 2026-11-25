@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { API_BASE } from '@/lib/auth-client';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { AuthShell } from '@/components/landing/auth-shell';
+import { SpecularButton } from '@/components/landing/glass-primitives';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { API_BASE } from '@/lib/auth-client';
+import { cn } from '@/lib/utils';
 
 export default function SetupPage() {
   const router = useRouter();
@@ -40,7 +42,7 @@ export default function SetupPage() {
     }).catch(() => null);
 
     if (!res) {
-      setError('Unable to reach backend API.');
+      setError('Unable to reach control plane API.');
       setSubmitting(false);
       return;
     }
@@ -54,44 +56,142 @@ export default function SetupPage() {
   }
 
   return (
-    <main className='bg-background flex min-h-screen items-center justify-center p-4'>
-      <Card className='w-full max-w-md'>
-        <CardHeader>
-          <CardTitle>Initialize DevSecOps Hub</CardTitle>
-          <CardDescription>Create the first Owner account and default workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className='space-y-4'>
-            <div className='space-y-1.5'>
-              <Label htmlFor='setup-name'>Full Name</Label>
-              <Input id='setup-name' required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-            </div>
-            <div className='space-y-1.5'>
-              <Label htmlFor='setup-email'>Email</Label>
-              <Input id='setup-email' type='email' required value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div className='space-y-1.5'>
-              <Label htmlFor='setup-pw'>Password (min. 12 characters)</Label>
-              <Input id='setup-pw' type='password' required minLength={12} value={password} onChange={(e) => setPassword(e.target.value)} />
-            </div>
-            <div className='space-y-1.5'>
-              <Label htmlFor='setup-ws'>Workspace Name</Label>
-              <Input id='setup-ws' required value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} />
-            </div>
-            <div className='space-y-1.5'>
-              <Label>Mode</Label>
-              <div className='flex gap-2'>
-                <Button type='button' size='sm' variant={mode === 'personal' ? 'default' : 'outline'} onClick={() => setMode('personal')}>Personal</Button>
-                <Button type='button' size='sm' variant={mode === 'team' ? 'default' : 'outline'} onClick={() => setMode('team')}>Team</Button>
-              </div>
-            </div>
-            {error && <p className='text-destructive text-xs'>{error}</p>}
-            <Button type='submit' className='w-full' disabled={submitting}>
-              {submitting ? 'Creating Owner Account...' : 'Complete Initial Setup'}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </main>
+    <AuthShell
+      eyebrow='INITIAL BOOTSTRAP'
+      title='Initialize DevSecOps Hub'
+      description='Create the first Owner account and configure your default security workspace.'
+      maxWidthClassName='max-w-lg'
+      tone={error ? 'rose' : 'neutral'}
+      footer={
+        <p className='text-center text-xs text-zinc-400'>
+          Already initialized?{' '}
+          <Link
+            href='/login'
+            className='rounded text-amber-200 underline decoration-amber-300/40 underline-offset-4 transition-colors hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
+          >
+            Sign in to console
+          </Link>
+        </p>
+      }
+    >
+      <form onSubmit={handleSubmit} className='space-y-4'>
+        <div className='space-y-1.5'>
+          <Label
+            htmlFor='setup-name'
+            className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-zinc-300 uppercase'
+          >
+            Full Name
+          </Label>
+          <Input
+            id='setup-name'
+            autoComplete='name'
+            placeholder='Alex Rivera'
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            className='min-h-[44px] border-white/[0.12] bg-black/45 text-zinc-100 placeholder:text-zinc-500 focus-visible:border-amber-300/60 focus-visible:ring-amber-300/40'
+          />
+        </div>
+
+        <div className='space-y-1.5'>
+          <Label
+            htmlFor='setup-email'
+            className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-zinc-300 uppercase'
+          >
+            Email
+          </Label>
+          <Input
+            id='setup-email'
+            type='email'
+            autoComplete='email'
+            placeholder='owner@company.com'
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className='min-h-[44px] border-white/[0.12] bg-black/45 text-zinc-100 placeholder:text-zinc-500 focus-visible:border-amber-300/60 focus-visible:ring-amber-300/40'
+          />
+        </div>
+
+        <div className='space-y-1.5'>
+          <Label
+            htmlFor='setup-pw'
+            className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-zinc-300 uppercase'
+          >
+            Password (min. 12 characters)
+          </Label>
+          <Input
+            id='setup-pw'
+            type='password'
+            autoComplete='new-password'
+            placeholder='At least 12 characters'
+            required
+            minLength={12}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className='min-h-[44px] border-white/[0.12] bg-black/45 text-zinc-100 placeholder:text-zinc-500 focus-visible:border-amber-300/60 focus-visible:ring-amber-300/40'
+          />
+        </div>
+
+        <div className='space-y-1.5'>
+          <Label
+            htmlFor='setup-ws'
+            className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-zinc-300 uppercase'
+          >
+            Workspace Name
+          </Label>
+          <Input
+            id='setup-ws'
+            required
+            value={workspaceName}
+            onChange={(e) => setWorkspaceName(e.target.value)}
+            className='min-h-[44px] border-white/[0.12] bg-black/45 text-zinc-100 placeholder:text-zinc-500 focus-visible:border-amber-300/60 focus-visible:ring-amber-300/40'
+          />
+        </div>
+
+        <div className='space-y-1.5'>
+          <span className='block font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-zinc-300 uppercase'>
+            Deployment Mode
+          </span>
+          <div className='grid grid-cols-2 gap-2'>
+            {(['personal', 'team'] as const).map((m) => (
+              <button
+                key={m}
+                type='button'
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+                className={cn(
+                  'min-h-[44px] cursor-pointer rounded-xl border px-4 text-xs font-medium capitalize transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80',
+                  mode === m
+                    ? 'border-amber-300/45 bg-amber-300/[0.14] text-amber-100'
+                    : 'border-white/[0.1] bg-black/35 text-zinc-300 hover:border-white/[0.2]'
+                )}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error && (
+          <div
+            role='alert'
+            className='rounded-xl border border-rose-500/35 bg-rose-500/[0.08] px-3.5 py-2.5 text-xs text-rose-200'
+          >
+            {error}
+          </div>
+        )}
+
+        <div className='pt-1'>
+          <SpecularButton
+            asButton
+            type='submit'
+            disabled={submitting}
+            className='w-full text-sm'
+          >
+            {submitting ? 'Creating Owner Account...' : 'Complete Initial Setup'}
+          </SpecularButton>
+        </div>
+      </form>
+    </AuthShell>
   );
 }

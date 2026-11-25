@@ -218,7 +218,7 @@ function ProfileContent() {
                             {s.is_current && <Badge>Current Session</Badge>}
                           </div>
                           <div className='text-muted-foreground text-xs tabular-nums'>
-                            IP {s.ip_address} Â· Last seen {s.last_seen_at.slice(0, 19).replace('T', ' ')}
+                            IP {s.ip_address} · Last seen {s.last_seen_at.slice(0, 19).replace('T', ' ')}
                           </div>
                         </div>
                         {!s.is_current && (

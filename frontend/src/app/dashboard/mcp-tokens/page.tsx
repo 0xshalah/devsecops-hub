@@ -88,7 +88,7 @@ export default function MCPTokensPage() {
     }
     const body = await res.json();
     setCreatedToken(body.token ?? null);
-    toast.success('Scoped MCP token created. Copy it now â€” it will not be shown again.');
+    toast.success('Scoped MCP token created. Copy it now — it will not be shown again.');
     void loadTokens();
   }
 

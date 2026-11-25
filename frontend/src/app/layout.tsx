@@ -20,32 +20,23 @@ export const metadata: Metadata = {
     ? { metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL) }
     : {}),
   title: {
-    default: 'Shadcn Dashboard - Next.js Admin Dashboard Template',
-    template: '%s | Shadcn Dashboard'
+    default: 'DevSecOps Hub — Risk-Based Security Control Plane',
+    template: '%s | DevSecOps Hub'
   },
   description:
-    'Free, open source admin dashboard starter built with Next.js 16, shadcn/ui, Tailwind CSS, and TypeScript.',
+    'Fail-closed DevSecOps control plane unifying SARIF 2.1.0, FIRST EPSS + CISA KEV RBVM scoring, CycloneDX/SPDX SBOM correlation, Cosign v3 digests, and scoped MCP agents.',
   openGraph: {
-    title: 'Shadcn Dashboard - Next.js Admin Dashboard Template',
+    title: 'DevSecOps Hub — Risk-Based Security Control Plane',
     description:
-      'Free, open source admin dashboard starter built with Next.js 16, shadcn/ui, Tailwind CSS, and TypeScript.',
-    siteName: 'Shadcn Dashboard',
-    type: 'website',
-    images: [
-      {
-        url: '/shadcn-dashboard.png',
-        width: 3200,
-        height: 1600,
-        alt: 'Shadcn Dashboard overview page'
-      }
-    ]
+      'Fail-closed Policy Gates, Zero-Noise RBVM Triage, Cross-Service SBOM & Cosign Attestation, and OWASP ASVS v5.0 security guardrails.',
+    siteName: 'DevSecOps Hub',
+    type: 'website'
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Shadcn Dashboard - Next.js Admin Dashboard Template',
+    title: 'DevSecOps Hub — Risk-Based Security Control Plane',
     description:
-      'Free, open source admin dashboard starter built with Next.js 16, shadcn/ui, Tailwind CSS, and TypeScript.',
-    images: ['/shadcn-dashboard.png']
+      'Fail-closed Policy Gates, Zero-Noise RBVM Triage, Cross-Service SBOM & Cosign Attestation, and OWASP ASVS v5.0 security guardrails.'
   }
 };
 
