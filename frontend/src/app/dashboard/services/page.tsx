@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   IconArrowUpRight,
@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
 import { apiFetch } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
@@ -52,10 +53,13 @@ const EXPOSURE_LABELS: Record<ExposureTier, string> = {
 };
 
 export default function ServicesPage() {
-  const { can, loading: permLoading } = usePermissions();
+  const { me, can, loading: permLoading } = usePermissions();
   const canRead = can('metrics:read');
   const canWrite = can('policies:write');
   const canTrigger = can('scans:trigger');
+  const workspaceId = me?.active_workspace?.id ?? null;
+  const inFlightRef = useRef(false);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [items, setItems] = useState<ServiceItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,6 +78,20 @@ export default function ServicesPage() {
   const [scanTarget, setScanTarget] = useState<ServiceItem | null>(null);
   const [scanBranch, setScanBranch] = useState('main');
   const [triggering, setTriggering] = useState(false);
+
+  const loadServicesSilent = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    try {
+      const res = await apiFetch('/api/v1/services').catch(() => null);
+      if (res?.ok) {
+        const d = await res.json();
+        setItems(Array.isArray(d.items) ? d.items : []);
+      }
+    } finally {
+      inFlightRef.current = false;
+    }
+  }, []);
 
   const loadServices = useCallback(async () => {
     setLoading(true);
@@ -114,6 +132,24 @@ export default function ServicesPage() {
       active = false;
     };
   }, [permLoading, canRead]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, []);
+
+  const handleRealtimeEvent = useCallback(() => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      void loadServicesSilent();
+    }, 1000);
+  }, [loadServicesSilent]);
+
+  const { status: rtStatus, reconnect } = useScanRunsRealtime({
+    workspaceId: canRead ? workspaceId : null,
+    onEvent: handleRealtimeEvent
+  });
 
   if (permLoading) {
     return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
@@ -200,12 +236,34 @@ export default function ServicesPage() {
               Tracked microservices, RBVM exposure tiers, open KEV backlog, and on-demand scan triggers.
             </p>
           </div>
-          {canWrite && (
-            <Button onClick={openAdd}>
-              <IconPlus className='mr-1.5 h-4 w-4' />
-              Add Service
-            </Button>
-          )}
+          <div className='flex flex-wrap items-center gap-2'>
+            <Badge
+              variant='outline'
+              className={
+                rtStatus === 'live'
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+              }
+            >
+              <span
+                className={`mr-1.5 inline-block size-2 rounded-full ${
+                  rtStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              {rtStatus === 'live' ? 'Live' : 'Reconnecting'}
+            </Badge>
+            {rtStatus !== 'live' && (
+              <Button size='sm' variant='outline' onClick={reconnect}>
+                Reconnect
+              </Button>
+            )}
+            {canWrite && (
+              <Button onClick={openAdd}>
+                <IconPlus className='mr-1.5 h-4 w-4' />
+                Add Service
+              </Button>
+            )}
+          </div>
         </div>
 
         {error && (

@@ -35,6 +35,7 @@ interface MemberItem {
 export default function SettingsPage() {
   const { can, canAny, loading: permLoading } = usePermissions();
   const canReadSettings = can('settings:read');
+  const canWritePolicy = can('settings:write_policy');
   const canWriteSecurity = can('settings:write_security');
   const canReadMembers = can('members:read');
   const canWriteMembers = can('members:write');
@@ -48,7 +49,23 @@ export default function SettingsPage() {
   const [routeGateFail, setRouteGateFail] = useState(true);
   const [routeKev, setRouteKev] = useState(true);
   const [routeP1, setRouteP1] = useState(false);
+  const [slaTargets, setSlaTargets] = useState<Record<string, number>>({
+    kev: 7,
+    P0_CRITICAL: 7,
+    P1_HIGH: 14,
+    P2_MEDIUM: 30,
+    P3_LOW: 90
+  });
+  const [riskWeights, setRiskWeights] = useState<Record<string, number>>({
+    cvss: 0.35,
+    epss: 0.3,
+    kev: 0.25,
+    exposure: 0.15
+  });
+  const [encryptionKeyVersion, setEncryptionKeyVersion] = useState<string>('-');
+  const [webhookSecretMasked, setWebhookSecretMasked] = useState<string>('');
   const [cachedCves, setCachedCves] = useState(0);
+  const [lastThreatSyncAt, setLastThreatSyncAt] = useState<string | null>(null);
   const [syncingFeeds, setSyncingFeeds] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -86,8 +103,21 @@ export default function SettingsPage() {
       setRouteKev(Boolean(d.notification_routing.on_kev));
       setRouteP1(Boolean(d.notification_routing.on_p1_high));
     }
-    if (typeof d.threat_intel_cached_cves === 'number') {
-      setCachedCves(d.threat_intel_cached_cves);
+    if (d.sla_targets_days && typeof d.sla_targets_days === 'object') {
+      setSlaTargets((prev) => ({ ...prev, ...d.sla_targets_days }));
+    }
+    if (d.composite_risk_weights && typeof d.composite_risk_weights === 'object') {
+      setRiskWeights((prev) => ({ ...prev, ...d.composite_risk_weights }));
+    }
+    if (d.encryption_key_version) {
+      setEncryptionKeyVersion(String(d.encryption_key_version));
+    }
+    if (typeof d.webhook_signing_secret_masked === 'string') {
+      setWebhookSecretMasked(d.webhook_signing_secret_masked);
+    }
+    if (d.threat_intel_cache && typeof d.threat_intel_cache === 'object') {
+      setCachedCves(Number(d.threat_intel_cache.cve_count ?? 0));
+      setLastThreatSyncAt(d.threat_intel_cache.last_synced_at ? String(d.threat_intel_cache.last_synced_at) : null);
     }
   }, []);
 
@@ -122,8 +152,21 @@ export default function SettingsPage() {
           setRouteKev(Boolean(d.notification_routing.on_kev));
           setRouteP1(Boolean(d.notification_routing.on_p1_high));
         }
-        if (typeof d.threat_intel_cached_cves === 'number') {
-          setCachedCves(d.threat_intel_cached_cves);
+        if (d.sla_targets_days && typeof d.sla_targets_days === 'object') {
+          setSlaTargets((prev) => ({ ...prev, ...d.sla_targets_days }));
+        }
+        if (d.composite_risk_weights && typeof d.composite_risk_weights === 'object') {
+          setRiskWeights((prev) => ({ ...prev, ...d.composite_risk_weights }));
+        }
+        if (d.encryption_key_version) {
+          setEncryptionKeyVersion(String(d.encryption_key_version));
+        }
+        if (typeof d.webhook_signing_secret_masked === 'string') {
+          setWebhookSecretMasked(d.webhook_signing_secret_masked);
+        }
+        if (d.threat_intel_cache && typeof d.threat_intel_cache === 'object') {
+          setCachedCves(Number(d.threat_intel_cache.cve_count ?? 0));
+          setLastThreatSyncAt(d.threat_intel_cache.last_synced_at ? String(d.threat_intel_cache.last_synced_at) : null);
         }
       })
       .catch(() => null);
@@ -151,14 +194,22 @@ export default function SettingsPage() {
   async function handleSaveSettings() {
     setStatusMessage('Saving settings...');
     const hosts = allowlist.split(',').map((h) => h.trim()).filter(Boolean);
-    const payload: Record<string, unknown> = {
-      timezone,
-      max_risk_acceptance_days: maxAcceptanceDays,
-      notification_routing: { on_gate_fail: routeGateFail, on_kev: routeKev, on_p1_high: routeP1 }
-    };
+    const payload: Record<string, unknown> = {};
+    if (canWritePolicy) {
+      payload.sla_targets_days = {
+        kev: Math.max(1, Number(slaTargets.kev) || 7),
+        P0_CRITICAL: Math.max(1, Number(slaTargets.P0_CRITICAL) || 7),
+        P1_HIGH: Math.max(1, Number(slaTargets.P1_HIGH) || 14),
+        P2_MEDIUM: Math.max(1, Number(slaTargets.P2_MEDIUM) || 30),
+        P3_LOW: Math.max(1, Number(slaTargets.P3_LOW) || 90)
+      };
+      payload.max_risk_acceptance_days = Math.max(1, Number(maxAcceptanceDays) || 90);
+      payload.notification_routing = { on_gate_fail: routeGateFail, on_kev: routeKev, on_p1_high: routeP1 };
+    }
     if (canWriteSecurity) {
       payload.mode = mode;
-      payload.raw_sarif_retention_days = retentionDays;
+      payload.timezone = timezone.trim() || 'Asia/Jakarta';
+      payload.raw_sarif_retention_days = Math.max(7, Number(retentionDays) || 90);
       payload.allow_private_connector_hosts = hosts;
     }
     const res = await apiFetch('/api/v1/settings', {
@@ -319,7 +370,7 @@ export default function SettingsPage() {
                   </div>
                   <div className='space-y-2'>
                     <Label htmlFor='tz'>Timezone</Label>
-                    <Input id='tz' disabled={isReadOnly} value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+                    <Input id='tz' disabled={!canWriteSecurity} value={timezone} onChange={(e) => setTimezone(e.target.value)} />
                   </div>
                   <div className='space-y-2'>
                     <Label htmlFor='retention'>Raw SARIF Retention (days)</Label>
@@ -340,21 +391,48 @@ export default function SettingsPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>RBVM &amp; SLA Policy</CardTitle>
-                  <CardDescription>Composite risk weights (CVSS 35%, EPSS 30%, KEV 25%, Exposure 15%) and MTTR SLA targets.</CardDescription>
+                  <CardDescription>
+                    Composite risk weights (CVSS {Math.round((riskWeights.cvss ?? 0.35) * 100)}%, EPSS {Math.round((riskWeights.epss ?? 0.3) * 100)}%, KEV {Math.round((riskWeights.kev ?? 0.25) * 100)}%, Exposure {Math.round((riskWeights.exposure ?? 0.15) * 100)}%) and editable MTTR SLA targets.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-4'>
                   <div className='grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4'>
-                    <div className='rounded-md border p-3'><div className='text-muted-foreground'>KEV / P0 SLA</div><div className='font-semibold'>7 days</div></div>
-                    <div className='rounded-md border p-3'><div className='text-muted-foreground'>P1 High SLA</div><div className='font-semibold'>14 days</div></div>
-                    <div className='rounded-md border p-3'><div className='text-muted-foreground'>P2 Medium SLA</div><div className='font-semibold'>30 days</div></div>
-                    <div className='rounded-md border p-3'><div className='text-muted-foreground'>P3 Low SLA</div><div className='font-semibold'>90 days</div></div>
+                    {([
+                      { key: 'P0_CRITICAL', label: 'KEV / P0 SLA (days)' },
+                      { key: 'P1_HIGH', label: 'P1 High SLA (days)' },
+                      { key: 'P2_MEDIUM', label: 'P2 Medium SLA (days)' },
+                      { key: 'P3_LOW', label: 'P3 Low SLA (days)' }
+                    ] as const).map((tier) => (
+                      <div key={tier.key} className='space-y-1.5 rounded-md border p-3'>
+                        <Label htmlFor={`sla-${tier.key}`} className='text-xs text-muted-foreground'>
+                          {tier.label}
+                        </Label>
+                        <Input
+                          id={`sla-${tier.key}`}
+                          type='number'
+                          min={1}
+                          disabled={!canWritePolicy}
+                          className='h-8 tabular-nums'
+                          value={slaTargets[tier.key] ?? 7}
+                          onChange={(e) => {
+                            const val = Math.max(1, Number(e.target.value) || 1);
+                            setSlaTargets((prev) => ({
+                              ...prev,
+                              [tier.key]: val,
+                              ...(tier.key === 'P0_CRITICAL' ? { kev: val } : {})
+                            }));
+                          }}
+                        />
+                      </div>
+                    ))}
                   </div>
                   <div className='max-w-xs space-y-2'>
                     <Label htmlFor='max-accept'>Max Risk Acceptance Duration (days)</Label>
                     <Input
                       id='max-accept'
                       type='number'
-                      disabled={isReadOnly}
+                      min={1}
+                      disabled={!canWritePolicy}
                       className='tabular-nums'
                       value={maxAcceptanceDays}
                       onChange={(e) => setMaxAcceptanceDays(Number(e.target.value))}
@@ -373,7 +451,12 @@ export default function SettingsPage() {
                 <CardContent className='flex flex-wrap items-center justify-between gap-4'>
                   <div className='space-y-1 text-sm tabular-nums'>
                     <div>Cached CVEs: <span className='font-semibold'>{cachedCves}</span></div>
-                    <div className='text-muted-foreground'>Refreshed automatically on ingest or on-demand.</div>
+                    <div className='text-muted-foreground text-xs'>
+                      Last EPSS / KEV Sync:{' '}
+                      <span className='font-mono'>
+                        {lastThreatSyncAt ? new Date(lastThreatSyncAt).toLocaleString() : 'Not synced yet'}
+                      </span>
+                    </div>
                   </div>
                   <Button onClick={() => void handleSyncFeeds()} disabled={syncingFeeds || !can('intel:sync')}>
                     {syncingFeeds ? 'Syncing Feeds...' : 'Sync Feeds Now'}
@@ -392,9 +475,15 @@ export default function SettingsPage() {
                   <CardDescription>SSRF allowlist, AES-256-GCM key status, and masked webhook signing secret.</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-4'>
-                  <div className='flex items-center gap-2 text-sm'>
+                  <div className='flex flex-wrap items-center gap-2 text-sm'>
                     <span>Active Encryption Key:</span>
-                    <Badge variant='secondary' className='font-mono'>v1 (AES-256-GCM + AAD)</Badge>
+                    <Badge variant='secondary' className='font-mono'>{encryptionKeyVersion} (AES-256-GCM + AAD)</Badge>
+                  </div>
+                  <div className='space-y-1 text-sm'>
+                    <div className='text-xs font-medium text-muted-foreground'>Webhook Signing Secret (Masked)</div>
+                    <div className='bg-muted rounded-md px-3 py-2 font-mono text-xs'>
+                      {webhookSecretMasked || 'Not configured (using default environment HMAC key)'}
+                    </div>
                   </div>
                   <div className='space-y-2'>
                     <Label htmlFor='ssrf'>Private Connector Allowlist (comma-separated hosts/CIDRs)</Label>

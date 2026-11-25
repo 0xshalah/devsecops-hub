@@ -25,11 +25,12 @@ import {
   SidebarRail,
   useSidebar
 } from '@/components/ui/sidebar';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTheme } from 'next-themes';
 import { useKBar } from 'kbar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { navGroups } from '@/config/nav-config';
 import { useFilteredNavGroups } from '@/hooks/use-nav';
 import { apiFetch, AuthMeResponse, logoutClient } from '@/lib/auth-client';
@@ -238,27 +239,15 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
   );
 }
 
-const FALLBACK_ME: AuthMeResponse = {
-  user: { id: 'usr_local', email: 'owner@devsecops.local', full_name: 'Workspace Owner', avatar_url: null },
-  active_workspace: { id: 'ws_default', name: 'Primary SecOps', slug: 'primary-secops', mode: 'personal', role: 'owner' },
-  workspaces: [{ id: 'ws_default', name: 'Primary SecOps', slug: 'primary-secops', mode: 'personal', role: 'owner' }],
-  role: 'owner',
-  permissions: []
-};
-
 function NavUser() {
   const router = useRouter();
   const { setTheme } = useTheme();
   const { query: kbarQuery } = useKBar();
   const { isMobile, state } = useSidebar();
   const railMenu = state === 'collapsed' && !isMobile;
-  const { me: ctxMe, refreshPermissions } = usePermissions();
-  const [localMe, setLocalMe] = useState<AuthMeResponse>(FALLBACK_ME);
-  const me = ctxMe ?? localMe;
-
-  useEffect(() => {
-    if (ctxMe) setLocalMe(ctxMe);
-  }, [ctxMe]);
+  const { me: ctxMe, loading: permLoading, refreshPermissions } = usePermissions();
+  const [switchedMe, setSwitchedMe] = useState<AuthMeResponse | null>(null);
+  const me = switchedMe ?? ctxMe;
 
   async function handleSwitchWorkspace(workspaceId: string) {
     const res = await apiFetch('/api/v1/auth/switch-workspace', {
@@ -267,13 +256,34 @@ function NavUser() {
       body: JSON.stringify({ workspace_id: workspaceId })
     }).catch(() => null);
     if (res?.ok) {
-      setLocalMe(await res.json());
+      setSwitchedMe(await res.json());
       await refreshPermissions();
       router.refresh();
     }
   }
 
-  const initials = me.user.full_name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+  if (permLoading || !me) {
+    return (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton size='lg' disabled className='pointer-events-none'>
+            <Skeleton className='size-8 shrink-0 rounded-lg' />
+            <div className='grid flex-1 gap-1.5 text-left'>
+              <Skeleton className='h-3 w-24' />
+              <Skeleton className='h-2.5 w-14' />
+            </div>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    );
+  }
+
+  const initials = (me.user.full_name || me.user.email || 'U')
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <SidebarMenu>

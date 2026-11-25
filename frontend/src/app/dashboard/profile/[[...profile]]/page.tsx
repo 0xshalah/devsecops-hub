@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { signOutAction } from '@/app/actions/auth';
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiFetch, type AuthMeResponse } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
@@ -31,10 +33,21 @@ interface SessionItem {
   is_current: boolean;
 }
 
+interface MCPTokenRow {
+  id: string;
+  name: string;
+  token_prefix: string;
+  scopes: string[];
+  status: 'active' | 'revoked' | 'expired';
+  expires_at: string;
+  last_used_at: string | null;
+}
+
 function ProfileContent() {
   const searchParams = useSearchParams();
-  const { can } = usePermissions();
+  const { can, loading: permLoading } = usePermissions();
   const canManageSession = can('auth:session');
+  const canManageMcpTokens = can('connectors:write');
   const tabParam = searchParams.get('tab');
   const [tab, setTab] = useState(tabParam ?? 'account');
   const [me, setMe] = useState<AuthMeResponse | null>(null);
@@ -43,6 +56,8 @@ function ProfileContent() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [mcpTokens, setMcpTokens] = useState<MCPTokenRow[]>([]);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [revokeAllOpen, setRevokeAllOpen] = useState(false);
   const [revokingAll, setRevokingAll] = useState(false);
@@ -83,11 +98,27 @@ function ProfileContent() {
         const data = await sesRes.json();
         if (active) setSessions(data.items ?? []);
       }
+      if (active) setProfileLoading(false);
     });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (permLoading || !canManageMcpTokens) return;
+    let active = true;
+    void apiFetch('/api/v1/mcp-tokens')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const data = await res.json();
+        if (active) setMcpTokens(Array.isArray(data.items) ? data.items : []);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canManageMcpTokens]);
 
   async function handleSaveAccount(e: React.FormEvent) {
     e.preventDefault();
@@ -146,7 +177,7 @@ function ProfileContent() {
     window.location.assign('/login');
   }
 
-  const initials = (fullName || 'OW').slice(0, 2).toUpperCase();
+  const initials = (fullName || me?.user.email || 'U').slice(0, 2).toUpperCase();
 
   return (
     <PageContainer>
@@ -182,8 +213,17 @@ function ProfileContent() {
                         <AvatarFallback>{initials}</AvatarFallback>
                       </Avatar>
                       <div className='text-sm'>
-                        <div className='font-medium'>{me?.user.email ?? 'owner@devsecops.local'}</div>
-                        <Badge variant='secondary' className='mt-1 capitalize'>{me?.role ?? 'owner'}</Badge>
+                        {profileLoading || !me ? (
+                          <div className='space-y-1.5'>
+                            <Skeleton className='h-4 w-44' />
+                            <Skeleton className='h-5 w-16' />
+                          </div>
+                        ) : (
+                          <>
+                            <div className='font-medium'>{me.user.email}</div>
+                            <Badge variant='secondary' className='mt-1 capitalize'>{me.role}</Badge>
+                          </>
+                        )}
                       </div>
                     </div>
                     <div className='grid gap-4 sm:grid-cols-2'>
@@ -287,15 +327,51 @@ function ProfileContent() {
 
             <TabsContent value='cli-tokens' className='mt-0'>
               <Card>
-                <CardHeader>
-                  <CardTitle>Personal CLI &amp; MCP Tokens</CardTitle>
-                  <CardDescription>Personal tokens scoped to your user identity (strictly separate from Workspace CI API keys).</CardDescription>
+                <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2'>
+                  <div>
+                    <CardTitle>Workspace CLI &amp; MCP Tokens</CardTitle>
+                    <CardDescription>Least-privilege tokens for AI coding agents and CLI automation.</CardDescription>
+                  </div>
+                  {canManageMcpTokens && (
+                    <Button size='sm' variant='outline' render={<Link href='/dashboard/mcp-tokens' aria-label='Manage MCP Tokens' />}>
+                      Manage MCP Tokens
+                    </Button>
+                  )}
                 </CardHeader>
                 <CardContent className='space-y-3 text-sm'>
-                  <div className='flex items-center justify-between rounded-md border p-3 font-mono text-xs'>
-                    <span>dsh_pat_****7c1a</span>
-                    <Badge variant='outline'>mcp:read</Badge>
-                  </div>
+                  {!canManageMcpTokens ? (
+                    <div className='rounded-md border bg-muted/30 p-4 text-xs text-muted-foreground'>
+                      Issuing and viewing scoped MCP tokens requires Owner or AppSec permissions in this workspace.
+                    </div>
+                  ) : mcpTokens.length === 0 ? (
+                    <div className='rounded-md border bg-muted/30 p-4 text-xs text-muted-foreground'>
+                      No MCP tokens have been created for this workspace yet. Use Manage MCP Tokens to issue a scoped token.
+                    </div>
+                  ) : (
+                    mcpTokens.map((tok) => (
+                      <div key={tok.id} className='flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-xs'>
+                        <div className='min-w-0 space-y-1'>
+                          <div className='flex flex-wrap items-center gap-2'>
+                            <span className='font-medium text-foreground'>{tok.name}</span>
+                            <span className='font-mono text-muted-foreground'>{tok.token_prefix}****</span>
+                            <Badge variant={tok.status === 'active' ? 'default' : 'secondary'} className='capitalize'>
+                              {tok.status}
+                            </Badge>
+                          </div>
+                          <div className='font-mono text-[11px] text-muted-foreground tabular-nums'>
+                            Expires {tok.expires_at.slice(0, 10)} {'\u00B7'} Last used {tok.last_used_at ? tok.last_used_at.slice(0, 16).replace('T', ' ') : 'Never'}
+                          </div>
+                        </div>
+                        <div className='flex flex-wrap gap-1'>
+                          {tok.scopes.map((sc) => (
+                            <Badge key={sc} variant='outline' className='font-mono text-[10px]'>
+                              {sc}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>

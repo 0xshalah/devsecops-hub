@@ -1,15 +1,17 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { AccessRestricted } from '@/components/access-restricted';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { FindingDetailDrawer, FindingItem, FindingStatus } from '@/features/findings/finding-detail-drawer';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
+import { FindingDetailDrawer, type FindingItem, type FindingStatus } from '@/features/findings/finding-detail-drawer';
+import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
+import { apiFetch } from '@/lib/auth-client';
+import { usePermissions } from '@/lib/permissions';
 
 type FilterPreset = 'all_open' | 'kev' | 'high_epss' | 'sla_overdue' | 'risk_accepted';
 
@@ -21,25 +23,35 @@ const QUICK_CHIPS: { id: FilterPreset; label: string }[] = [
   { id: 'risk_accepted', label: 'Risk Accepted' }
 ];
 
-function formatSlaLabel(item: FindingItem): string {
+function formatSlaLabel(item: FindingItem, nowMs: number): string {
   if (item.status === 'resolved') return 'Resolved';
   if (item.status === 'false_positive') return 'False Positive';
-  if (item.status === 'risk_accepted') return item.risk_accepted_until ? `Accepted until ${item.risk_accepted_until.slice(0, 10)}` : 'Risk Accepted';
-  if (!item.sla_due_at) return 'No SLA';
-  const diffDays = Math.ceil((new Date(item.sla_due_at).getTime() - Date.now()) / 86_400_000);
+  if (item.status === 'risk_accepted') {
+    return item.risk_accepted_until ? `Accepted until ${item.risk_accepted_until.slice(0, 10)}` : 'Risk Accepted';
+  }
+  if (!item.sla_due_at || nowMs <= 0) return 'No SLA';
+  const diffDays = Math.ceil((new Date(item.sla_due_at).getTime() - nowMs) / 86_400_000);
   return diffDays < 0 ? `${Math.abs(diffDays)}d overdue` : `${diffDays}d left`;
 }
 
 function FindingsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { me, can, loading: permLoading } = usePermissions();
+  const canRead = can('findings:read');
+  const workspaceId = me?.active_workspace?.id ?? null;
 
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [items, setItems] = useState<FindingItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<FindingItem | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number>(0);
 
+  const inFlightRef = useRef(false);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const qParam = searchParams.get('q');
   const kevParam = searchParams.get('kev_only') === 'true' || searchParams.get('kev') === 'true';
   const overdueParam = searchParams.get('sla_overdue') === 'true';
   const minEpssParam = searchParams.get('min_epss');
@@ -55,11 +67,9 @@ function FindingsContent() {
     : statusParam === 'risk_accepted' ? 'risk_accepted'
     : 'all_open';
 
-  const loadFindings = useCallback(async () => {
-    setLoading(true);
+  const queryString = useMemo(() => {
     const params = new URLSearchParams();
-    const qVal = searchParams.get('q');
-    if (qVal) params.set('q', qVal);
+    if (qParam) params.set('q', qParam);
     if (statusParam) params.set('status', statusParam);
     if (kevParam) params.set('kev_only', 'true');
     if (overdueParam) params.set('sla_overdue', 'true');
@@ -67,25 +77,79 @@ function FindingsContent() {
     if (ageBucketParam) params.set('age_bucket', ageBucketParam);
     if (severityParam) params.set('severity', severityParam);
     if (serviceParam) params.set('service_id', serviceParam);
+    return params.toString();
+  }, [ageBucketParam, kevParam, minEpssParam, overdueParam, qParam, serviceParam, severityParam, statusParam]);
 
-    const res = await fetch(`${API_BASE}/api/v1/findings?${params.toString()}`).catch(() => null);
-    if (res?.ok) {
-      const data = await res.json();
-      setItems(data.items ?? []);
-      setTotal(data.total ?? 0);
+  const fetchFindingsSilent = useCallback(async (qs: string) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    try {
+      const res = await apiFetch(`/api/v1/findings?${qs}`).catch(() => null);
+      if (res?.ok) {
+        const data = await res.json();
+        setItems(data.items ?? []);
+        setTotal(data.total ?? 0);
+        setLastSyncedAt(Date.now());
+      }
+    } finally {
+      inFlightRef.current = false;
     }
-    setLoading(false);
-  }, [ageBucketParam, kevParam, minEpssParam, overdueParam, searchParams, serviceParam, severityParam, statusParam]);
+  }, []);
+
+  useEffect(() => {
+    if (permLoading || !canRead) return;
+    let active = true;
+    void apiFetch(`/api/v1/findings?${queryString}`)
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json();
+          if (active) {
+            setItems(data.items ?? []);
+            setTotal(data.total ?? 0);
+            setLastSyncedAt(Date.now());
+          }
+        }
+        if (active) setLoading(false);
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead, queryString]);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, []);
+
+  const handleRealtimeScanEvent = useCallback(() => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      void fetchFindingsSilent(queryString);
+    }, 1000);
+  }, [fetchFindingsSilent, queryString]);
+
+  const { status: rtStatus, reconnect } = useScanRunsRealtime({
+    workspaceId: canRead ? workspaceId : null,
+    onEvent: handleRealtimeScanEvent
+  });
+
+  if (permLoading) {
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+  }
+  if (!canRead) {
+    return <AccessRestricted requiredPermission='findings:read' />;
+  }
 
   function removeParam(key: string) {
     const next = new URLSearchParams(searchParams.toString());
     next.delete(key);
     router.replace(`/dashboard/findings?${next.toString()}`);
   }
-
-  useEffect(() => {
-    loadFindings();
-  }, [loadFindings]);
 
   function applyChip(chip: FilterPreset) {
     const next = new URLSearchParams();
@@ -114,7 +178,7 @@ function FindingsContent() {
 
   async function handleSelectRow(item: FindingItem) {
     setSelected(item);
-    const res = await fetch(`${API_BASE}/api/v1/findings/${item.id}`).catch(() => null);
+    const res = await apiFetch(`/api/v1/findings/${item.id}`).catch(() => null);
     if (res?.ok) {
       setSelected(await res.json());
     }
@@ -124,7 +188,7 @@ function FindingsContent() {
     findingId: string,
     payload: { status: FindingStatus; triage_reason: string; risk_accepted_until?: string }
   ) {
-    const res = await fetch(`${API_BASE}/api/v1/findings/${findingId}/triage`, {
+    const res = await apiFetch(`/api/v1/findings/${findingId}/triage`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -145,8 +209,34 @@ function FindingsContent() {
           <div>
             <h1 className='text-2xl font-semibold tracking-tight'>Security Findings</h1>
             <p className='text-muted-foreground text-sm tabular-nums'>
-              Prioritized by RBVM Composite Risk Score · {total} findings matched
+              Prioritized by RBVM Composite Risk Score {'\u00B7'} {total} findings matched
+              {lastSyncedAt > 0 ? ` \u00B7 Last synced ${new Date(lastSyncedAt).toLocaleTimeString()}` : ''}
             </p>
+          </div>
+          <div className='flex items-center gap-2'>
+            <Badge
+              variant='outline'
+              className={
+                rtStatus === 'live'
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+              }
+            >
+              <span
+                className={`mr-1.5 inline-block size-2 rounded-full ${
+                  rtStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              {rtStatus === 'live' ? 'Live' : 'Reconnecting'}
+            </Badge>
+            {rtStatus !== 'live' && (
+              <Button size='sm' variant='outline' onClick={reconnect}>
+                Reconnect
+              </Button>
+            )}
+            <Button size='sm' variant='outline' onClick={() => void fetchFindingsSilent(queryString)}>
+              Refresh
+            </Button>
           </div>
         </div>
 
@@ -199,10 +289,10 @@ function FindingsContent() {
             <TableHeader>
               <TableRow>
                 <TableHead className='w-28'>Risk Score</TableHead>
-                <TableHead>Finding / CVE & Rule ID</TableHead>
-                <TableHead>Service & File</TableHead>
+                <TableHead>Finding / CVE &amp; Rule ID</TableHead>
+                <TableHead>Service &amp; File</TableHead>
                 <TableHead>Threat Signals</TableHead>
-                <TableHead className='w-40'>Status & SLA</TableHead>
+                <TableHead className='w-40'>Status &amp; SLA</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -215,7 +305,7 @@ function FindingsContent() {
                   <TableRow
                     key={item.id}
                     className='cursor-pointer'
-                    onClick={() => handleSelectRow(item)}
+                    onClick={() => void handleSelectRow(item)}
                   >
                     <TableCell className='tabular-nums'>
                       <div className='font-mono text-sm font-semibold'>{item.composite_risk_score.toFixed(1)}</div>
@@ -226,7 +316,7 @@ function FindingsContent() {
                     <TableCell>
                       <div className='font-medium'>{item.title}</div>
                       <div className='text-muted-foreground font-mono text-xs'>
-                        {item.cve_id ? `${item.cve_id} · ` : ''}{item.rule_id} ({item.scanner_name})
+                        {item.cve_id ? `${item.cve_id} \u00B7 ` : ''}{item.rule_id} ({item.scanner_name})
                       </div>
                     </TableCell>
                     <TableCell className='font-mono text-xs'>
@@ -243,7 +333,7 @@ function FindingsContent() {
                     <TableCell className='tabular-nums'>
                       <Badge variant='secondary'>{item.status}</Badge>
                       <div className={item.sla_overdue ? 'text-destructive mt-1 text-xs font-medium' : 'text-muted-foreground mt-1 text-xs'}>
-                        {formatSlaLabel(item)}
+                        {formatSlaLabel(item, lastSyncedAt)}
                       </div>
                     </TableCell>
                   </TableRow>

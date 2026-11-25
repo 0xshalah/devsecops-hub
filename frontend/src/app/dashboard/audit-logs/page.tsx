@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   IconChevronDown,
   IconChevronRight,
@@ -14,6 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { apiFetch } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
@@ -64,6 +66,23 @@ export default function AuditLogsPage() {
   const [windowFilter, setWindowFilter] = useState<'all' | '24h' | '7d' | '30d'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [fetchedAt, setFetchedAt] = useState<number>(0);
+  const [liveTail, setLiveTail] = useState<boolean>(false);
+  const inFlightRef = useRef<boolean>(false);
+
+  const loadLogsSilent = useCallback(async (pageOffset: number) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    try {
+      const res = await apiFetch(`/api/v1/audit-logs?limit=${limit}&offset=${pageOffset}`).catch(() => null);
+      if (res?.ok) {
+        const data = await res.json();
+        setItems(Array.isArray(data.items) ? data.items : []);
+        setFetchedAt(Date.now());
+      }
+    } finally {
+      inFlightRef.current = false;
+    }
+  }, []);
 
   const loadLogs = useCallback(async (pageOffset: number) => {
     setLoading(true);
@@ -106,6 +125,24 @@ export default function AuditLogsPage() {
       active = false;
     };
   }, [permLoading, canRead, offset]);
+
+  useEffect(() => {
+    if (!liveTail || permLoading || !canRead) return;
+    const intervalId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void loadLogsSilent(offset);
+    }, 15_000);
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        void loadLogsSilent(offset);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [liveTail, permLoading, canRead, offset, loadLogsSilent]);
 
   const filtered = useMemo(() => {
     const now = fetchedAt;
@@ -180,6 +217,12 @@ export default function AuditLogsPage() {
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
+            <div className='flex items-center gap-2 rounded-md border px-2.5 py-1'>
+              <Switch id='audit-live-tail' checked={liveTail} onCheckedChange={setLiveTail} />
+              <Label htmlFor='audit-live-tail' className='cursor-pointer text-xs'>
+                Live Tail (15s)
+              </Label>
+            </div>
             <Button variant='outline' size='sm' onClick={() => void loadLogs(offset)}>
               <IconRefresh className='mr-1.5 h-4 w-4' />
               Refresh
@@ -198,8 +241,9 @@ export default function AuditLogsPage() {
         <Card>
           <CardHeader className='pb-3'>
             <CardTitle className='text-sm'>Filter Events</CardTitle>
-            <CardDescription className='text-xs'>
-              Showing {filtered.length} of {items.length} loaded events (page offset {offset}).
+            <CardDescription className='text-xs tabular-nums'>
+              Showing {filtered.length} of {items.length} loaded events (page offset {offset})
+              {fetchedAt > 0 ? ` \u00B7 Last updated ${new Date(fetchedAt).toLocaleTimeString()}` : ''}.
             </CardDescription>
           </CardHeader>
           <CardContent className='grid gap-3 md:grid-cols-3'>
