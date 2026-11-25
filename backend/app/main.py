@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
+import hmac
 import re
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthContext
@@ -24,7 +26,9 @@ from app.routes.profile import router as profile_router
 from app.routes.sbom import router as sbom_router
 from app.routes.settings_connectors import router as settings_connectors_router
 from app.routes.webhooks import router as webhooks_router
+from app.models.domain import Workspace
 from app.services.ingest_service import ingest_sarif_run
+from app.services.retention_service import run_sarif_retention_cleanup
 from app.services.settings_service import get_credential_cipher, get_or_create_workspace_settings
 from app.services.storage_service import SarifPayloadTooLargeError
 
@@ -105,6 +109,31 @@ async def health_ready(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
             detail="Database connectivity check failed",
         )
     return {"status": "ok", "service": settings.app_name, "database": "connected"}
+
+
+@app.get("/api/v1/cron/retention")
+async def cron_sarif_retention(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    expected = settings.cron_secret.strip()
+    auth_header = request.headers.get("authorization", "").strip()
+    provided = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    if not expected or not provided or not hmac.compare_digest(provided, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized cron request")
+
+    ws_ids = list((await db.execute(select(Workspace.id))).scalars().all())
+    results: list[dict[str, Any]] = []
+    for ws_id in ws_ids:
+        summary = await run_sarif_retention_cleanup(
+            db,
+            workspace_id=str(ws_id),
+            actor_id="vercel-cron",
+            actor_email="cron@system.local",
+            actor_type="system",
+        )
+        results.append(summary)
+    return {"status": "ok", "workspaces_processed": len(results), "results": results}
 
 
 async def _resolve_webhook_secret(db: AsyncSession, workspace_id: str) -> str:

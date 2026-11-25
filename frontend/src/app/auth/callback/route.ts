@@ -12,8 +12,22 @@ const OAUTH_STATE_COOKIE = 'dsh_oauth_state';
 const OAUTH_VERIFIER_COOKIE = 'dsh_oauth_verifier';
 const OAUTH_NEXT_COOKIE = 'dsh_oauth_next';
 
-const FASTAPI_BASE =
-  process.env.FASTAPI_BACKEND_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
+function resolveBackendBase(request: NextRequest): string {
+  const configured = (
+    process.env.BACKEND_INTERNAL_URL ??
+    process.env.FASTAPI_BACKEND_URL ??
+    process.env.NEXT_PUBLIC_BACKEND_URL ??
+    process.env.NEXT_PUBLIC_API_URL ??
+    ''
+  ).trim();
+  if (!configured) {
+    return 'http://localhost:8000';
+  }
+  if (configured.startsWith('/')) {
+    return `${request.nextUrl.origin}${configured}`.replace(/\/$/, '');
+  }
+  return configured.replace(/\/$/, '');
+}
 
 function clearOAuthTempCookies(response: NextResponse): void {
   const clearOpts = {
@@ -87,7 +101,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const accessToken = successResponse.cookies.get(DEFAULT_ACCESS_TOKEN_COOKIE)?.value;
     if (accessToken) {
       const ensureRes = await fetch(
-        `${FASTAPI_BASE.replace(/\/$/, '')}/api/v1/auth/ensure-workspace`,
+        `${resolveBackendBase(request)}/api/v1/auth/ensure-workspace`,
         {
           method: 'POST',
           headers: {

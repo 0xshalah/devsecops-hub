@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import secrets
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -20,7 +21,9 @@ class Settings(BaseSettings):
     database_ssl_mode: str = "require"
     db_pooler_mode: bool = False
     db_pool_recycle: int = 1800
+    serverless_mode: bool = False
     use_in_memory_auth: bool = False
+    cron_secret: str = ""
 
     # InsForge Hybrid Auth, Managed Postgres & Private Storage
     insforge_url: str = ""
@@ -49,6 +52,14 @@ class Settings(BaseSettings):
     cisa_kev_url: str = (
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
     )
+
+    @property
+    def is_serverless(self) -> bool:
+        return self.serverless_mode or os.getenv("VERCEL") == "1"
+
+    @property
+    def is_cookie_secure(self) -> bool:
+        return True if self.is_serverless else self.cookie_secure
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -8,8 +8,22 @@ import {
 } from '@insforge/sdk/ssr';
 import { getInsforgeConfig } from '@/lib/insforge-server';
 
-const FASTAPI_BASE =
-  process.env.FASTAPI_BACKEND_URL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
+function resolveBackendBase(request: NextRequest): string {
+  const configured = (
+    process.env.BACKEND_INTERNAL_URL ??
+    process.env.FASTAPI_BACKEND_URL ??
+    process.env.NEXT_PUBLIC_BACKEND_URL ??
+    process.env.NEXT_PUBLIC_API_URL ??
+    ''
+  ).trim();
+  if (!configured) {
+    return 'http://localhost:8000';
+  }
+  if (configured.startsWith('/')) {
+    return `${request.nextUrl.origin}${configured}`.replace(/\/$/, '');
+  }
+  return configured.replace(/\/$/, '');
+}
 
 async function proxyRequest(
   request: NextRequest,
@@ -18,7 +32,8 @@ async function proxyRequest(
   const { path } = await context.params;
   const targetPath = `/${path.join('/')}`;
   const search = request.nextUrl.search;
-  const targetUrl = `${FASTAPI_BASE.replace(/\/$/, '')}${targetPath}${search}`;
+  const backendBase = resolveBackendBase(request);
+  const targetUrl = `${backendBase}${targetPath}${search}`;
 
   const cookieStore = await cookies();
   let accessToken = cookieStore.get(DEFAULT_ACCESS_TOKEN_COOKIE)?.value ?? null;

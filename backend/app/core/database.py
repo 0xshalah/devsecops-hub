@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 
@@ -34,9 +35,15 @@ def get_engine() -> AsyncEngine:
     global _engine, _session_factory
     if _engine is None:
         url = settings.async_database_url
-        engine_kwargs: dict[str, Any] = {"pool_pre_ping": True}
+        engine_kwargs: dict[str, Any] = {}
         if not url.startswith("sqlite"):
-            engine_kwargs["pool_recycle"] = settings.db_pool_recycle
+            if settings.is_serverless:
+                engine_kwargs["poolclass"] = NullPool
+            else:
+                engine_kwargs["pool_pre_ping"] = True
+                engine_kwargs["pool_recycle"] = settings.db_pool_recycle
+        else:
+            engine_kwargs["pool_pre_ping"] = True
         connect_args = _build_connect_args(url)
         if connect_args:
             engine_kwargs["connect_args"] = connect_args
