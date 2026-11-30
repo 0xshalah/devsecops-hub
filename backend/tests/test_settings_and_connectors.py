@@ -54,27 +54,6 @@ def _stub_outbound_threat_intel_sync(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings_connectors_route, "_sync_threat_intel_background", _noop)
 
 
-@pytest.fixture
-def sqlite_orm_update_sync_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep the cooldown check-and-set usable on SQLite.
-
-    ``request_connector_sync`` uses an ORM UPDATE with ``synchronize_session``
-    defaulting to "evaluate": SQLAlchemy then compares the in-session
-    ``CIConnection.last_sync_requested_at`` (naive on SQLite) against the aware
-    cutoff and raises ``TypeError`` before the 429 can be returned.  The SQL
-    WHERE clause still decides the claim, so disabling only the in-Python
-    identity-map synchronisation preserves the production (PostgreSQL, tz-aware)
-    behaviour.  This is an app-code robustness bug reported, not worked around in
-    ``app/``.
-    """
-    real_update = connectors_service.update
-
-    def _update_without_orm_evaluate(*args, **kwargs):
-        return real_update(*args, **kwargs).execution_options(synchronize_session=False)
-
-    monkeypatch.setattr(connectors_service, "update", _update_without_orm_evaluate)
-
-
 @pytest.mark.asyncio
 async def test_settings_patch_masks_secret_audits_and_blocks_metadata_cidr(owner_cookies):
     transport = httpx.ASGITransport(app=app)
@@ -129,7 +108,6 @@ async def test_connector_health_timeout_and_sanitized_errors():
 async def test_connector_sync_cooldown_is_enforced_and_read_only(
     owner_cookies,
     monkeypatch: pytest.MonkeyPatch,
-    sqlite_orm_update_sync_disabled,
 ):
     notifier = _RecordingNotifier()
     monkeypatch.setattr(

@@ -218,6 +218,10 @@ async def request_connector_sync(
         )
         .values(last_sync_requested_at=now, updated_at=now)
         .returning(CIConnection.id)
+        # The row may already sit in the identity map with a naive timestamp (SQLite and other
+        # drivers return naive datetimes), which makes the default "evaluate" sync raise TypeError
+        # before the 429 below is produced. The SQL WHERE clause alone decides the claim.
+        .execution_options(synchronize_session=False)
     )
     claimed = (await db.execute(stmt)).scalar_one_or_none()
     if claimed is None:
