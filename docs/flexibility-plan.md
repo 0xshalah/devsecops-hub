@@ -57,3 +57,24 @@ W1 backend → W1 frontend → W2 → W3 → W4 → W5 → W6 → W7 → W8.
 
 Catatan migrasi: `migrations/20261130210000_saved-views.sql` harus dijalankan sebelum UI
 "Simpan view" dipakai.
+
+
+## Sisa pekerjaan (belum 10)
+
+Urutan kerja dan kriteria selesai. Setiap item: edit, `tsc --noEmit`, `bun run lint`,
+`python -m pytest`, `bun run build`, commit, lalu picu Jenkins.
+
+| # | Halaman | Pekerjaan | Selesai kalau |
+|---|---|---|---|
+| 1 | Audit Logs | simpan view (pakai `/views?scope=audit_logs`) dan pilih kolom | kombinasi filter bisa disimpan, dipanggil, dan kolom bisa disembunyikan |
+| 2 | Supply Chain | sambungkan filter attestation: service, verification status, image digest | daftar attestation menyempit sesuai filter, tanpa reload penuh |
+| 3 | Evidence | filter aksi + paging pada riwayat ekspor | 100 ekspor terakhir bisa dicari dan dihalaman |
+| 4 | Overview | tombol unduh JSON dari payload metrik | file berisi window, service, dan angka yang sama dengan layar |
+| 5 | Notifikasi | filter jenis (gate fail, KEV, P1) dan tandai semua dibaca | filter bekerja di server, aksi massal mengubah unread_count |
+| 6 | Profile | preferensi tampilan (densitas tabel, halaman mendarat) | pilihan bertahan setelah reload |
+| 7 | Workspaces | ringkasan anggota dan peran per workspace | daftar anggota tampil tanpa pindah ke Settings |
+| 8 | Settings | tombol "kembalikan ke default" untuk SLA, bobot, retensi | nilai kembali ke default dan tercatat di audit |
+| 9 | Connectors | filter kesehatan + paging | hanya connector degraded yang tampil |
+| 10 | Policy Gates | filter berdasarkan keputusan (block/allow) | daftar menyempit sesuai keputusan terakhir |
+
+Migrasi yang sudah ada dan wajib dijalankan saat deploy: `migrations/20261130210000_saved-views.sql`.
