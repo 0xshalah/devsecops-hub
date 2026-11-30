@@ -372,7 +372,7 @@ export default function ConnectorsPage() {
                             ? t('pagesD.connectors.testing')
                             : t('pagesD.connectors.test')}
                         </Button>
-                        {item.provider === 'jenkins' && (
+                        {item.provider === 'jenkins' && can('connectors:operate') && (
                           <Button size='sm' disabled={triggering && triggerTarget?.id === item.id} onClick={() => openTriggerDialog(item)}>
                             <IconPlayerPlay className='mr-1.5 h-4 w-4' />
                             {t('pagesD.connectors.trigger.action')}
