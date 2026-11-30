@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Icons } from '@/components/icons';
 import { CreateWorkspaceDialog } from '@/components/workspaces/create-workspace-dialog';
 import { apiFetch, invalidateApiCache } from '@/lib/auth-client';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { usePermissions } from '@/lib/permissions';
 import {
   DropdownMenu,
@@ -28,6 +29,7 @@ export function OrgSwitcher() {
   const railMenu = state === 'collapsed' && !isMobile;
   const router = useRouter();
   const { me, loading, refreshPermissions } = usePermissions();
+  const { t } = useI18n();
   const [createOpen, setCreateOpen] = useState(false);
 
   const activeWorkspace = me?.active_workspace;
@@ -43,10 +45,10 @@ export function OrgSwitcher() {
     if (res?.ok) {
       invalidateApiCache();
       await refreshPermissions();
-      toast.success(`Switched to ${workspaceName}`);
+      toast.success(t('navUser.switchedTo', { name: workspaceName }));
       router.refresh();
     } else {
-      toast.error('Failed to switch workspace');
+      toast.error(t('navUser.switchFailed'));
     }
   }
 
@@ -97,7 +99,7 @@ export function OrgSwitcher() {
               sideOffset={isMobile ? 4 : railMenu ? 16 : 8}
             >
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('org.workspaces')}</DropdownMenuLabel>
                 {workspaces.map((ws) => {
                   const isActive = ws.id === activeWorkspace?.id;
                   return (
@@ -122,7 +124,7 @@ export function OrgSwitcher() {
               <DropdownMenuGroup>
                 <DropdownMenuItem onClick={() => setCreateOpen(true)} className='gap-2 p-2 font-medium'>
                   <Icons.add className='size-4' />
-                  <span>Create Workspace</span>
+                  <span>{t('org.create')}</span>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>

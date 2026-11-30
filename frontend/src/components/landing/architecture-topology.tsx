@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   IconCheck,
@@ -13,6 +13,8 @@ import {
 } from '@tabler/icons-react';
 import { StabiloHighlight } from './crayon-typography';
 import { GlassSurface } from './glass-primitives';
+import { useI18n } from '@/components/i18n/locale-provider';
+import type { Translator } from '@/lib/i18n/config';
 import { cn } from '@/lib/utils';
 
 const emptySubscribe = () => () => {};
@@ -23,140 +25,147 @@ function useIsHydrated() {
 type NodeId = 'ci' | 'control' | 'db' | 'mcp';
 type RoleId = 'owner' | 'appsec' | 'developer' | 'auditor';
 
-const TOPOLOGY_NODES: Record<
-  NodeId,
-  {
-    title: string;
-    short: string;
-    badge: string;
-    summary: string;
-    guarantees: string[];
-    icon: typeof IconShieldLock;
-  }
-> = {
-  ci: {
-    title: 'CI/CD Pipelines & Scanners',
-    short: 'CI / Scanners',
-    badge: 'HMAC-256 + Anti-Replay',
-    summary:
-      'GitHub Actions and Jenkins push SARIF 2.1.0, CycloneDX/SPDX SBOMs, and Cosign v3 bundles signed with cryptographic timestamps and delivery deduplication.',
-    guarantees: [
-      'Idempotent pipeline ingestion prevents duplicate findings on CI retries',
-      'Strict immutable sha256 digest enforcement (mutable :latest tags rejected)',
-      'Fail-closed gate halts release if the control plane is unreachable'
-    ],
-    icon: IconGitBranch
-  },
-  control: {
-    title: 'Audited Security Control Plane',
-    short: 'Security Control Plane',
-    badge: 'Zero-Trust Enforcement',
-    summary:
-      'Single enforcement boundary for every mutation and sensitive read: server-verified sessions, granular role policies, egress SSRF validation, and authenticated encryption.',
-    guarantees: [
-      'Strict cross-tenant isolation across every API resource',
-      'DNS-aware egress guard blocks private metadata networks & redirects',
-      'Atomic immutable audit entries recorded on every state transition'
-    ],
-    icon: IconShieldLock
-  },
-  db: {
-    title: 'Database RLS & Private Artifact Vault',
-    short: 'Database RLS + Vault',
-    badge: 'Zero Direct Client Writes',
-    summary:
-      'Database-enforced Row-Level Security across all tenant records, read-only live run streams, and private compressed SARIF/SBOM artifact storage.',
-    guarantees: [
-      'Direct client writes disabled at the database permission layer',
-      'Encrypted credentials & signing keys isolated strictly server-side',
-      'Hardened attachment download headers with SHA-256 integrity checks'
-    ],
-    icon: IconDatabase
-  },
-  mcp: {
-    title: 'Thin-Wrapper MCP AI Agents',
-    short: 'MCP AI Agents',
-    badge: 'Zero Data-Layer Bypass',
-    summary:
-      'Cursor, Claude Code, and OpenCode connect over Streamable HTTP or stdio using hashed, least-privilege scoped tokens routed strictly through the control plane.',
-    guarantees: [
-      'Zero direct database credentials or raw SQL access',
-      'Segregation of Duties prevents agents from approving risk waivers',
-      'Instant token revocation with full per-token audit attribution'
-    ],
-    icon: IconRobot
-  }
-};
+interface TopologyNode {
+  title: string;
+  short: string;
+  badge: string;
+  summary: string;
+  guarantees: string[];
+  icon: typeof IconShieldLock;
+}
 
-const ROLE_MATRIX: Record<
-  RoleId,
-  {
-    label: string;
-    scope: string;
-    checks: { action: string; allowed: boolean }[];
-  }
-> = {
-  owner: {
-    label: 'Owner',
-    scope: 'Full workspace governance, security guardrails & membership control',
-    checks: [
-      { action: 'Approve Risk Acceptance & False Positive', allowed: true },
-      { action: 'Modify Egress Allowlist & Retention', allowed: true },
-      { action: 'Export Audit Evidence (MD / PDF)', allowed: true },
-      { action: 'Issue & Revoke Scoped MCP Tokens', allowed: true }
-    ]
-  },
-  appsec: {
-    label: 'AppSec',
-    scope: 'Policy gates, risk triage, supply chain & alert routing',
-    checks: [
-      { action: 'Approve Risk Acceptance & False Positive', allowed: true },
-      { action: 'Modify Egress Allowlist & Retention', allowed: false },
-      { action: 'Export Audit Evidence (MD / PDF)', allowed: true },
-      { action: 'Issue & Revoke Scoped MCP Tokens', allowed: true }
-    ]
-  },
-  developer: {
-    label: 'Developer',
-    scope: 'Remediation workflow & scan-only pipeline triggers',
-    checks: [
-      { action: 'Move Finding to In Progress / Resolved', allowed: true },
-      { action: 'Approve Risk Acceptance (SoD Guard)', allowed: false },
-      { action: 'Export Audit Evidence (MD / PDF)', allowed: false },
-      { action: 'Manage Workspace Connectors & Logs', allowed: false }
-    ]
-  },
-  auditor: {
-    label: 'Auditor',
-    scope: 'Strict read-only inspection & compliance evidence export',
-    checks: [
-      { action: 'Read Findings, SBOMs, Cosign & Audit Logs', allowed: true },
-      { action: 'Export Audit Evidence (MD / PDF)', allowed: true },
-      { action: 'Triage Findings or Mutate Policies', allowed: false },
-      { action: 'Ingest Artifacts or Trigger CI Scans', allowed: false }
-    ]
-  }
-};
+function buildTopologyNodes(t: Translator): Record<NodeId, TopologyNode> {
+  return {
+    ci: {
+      title: t('landingExtras.architecture.node.ci.title'),
+      short: t('landingExtras.architecture.node.ci.short'),
+      badge: t('landingExtras.architecture.node.ci.badge'),
+      summary: t('landingExtras.architecture.node.ci.summary'),
+      guarantees: [
+        t('landingExtras.architecture.node.ci.g1'),
+        t('landingExtras.architecture.node.ci.g2'),
+        t('landingExtras.architecture.node.ci.g3')
+      ],
+      icon: IconGitBranch
+    },
+    control: {
+      title: t('landingExtras.architecture.node.control.title'),
+      short: t('landingExtras.architecture.node.control.short'),
+      badge: t('landingExtras.architecture.node.control.badge'),
+      summary: t('landingExtras.architecture.node.control.summary'),
+      guarantees: [
+        t('landingExtras.architecture.node.control.g1'),
+        t('landingExtras.architecture.node.control.g2'),
+        t('landingExtras.architecture.node.control.g3')
+      ],
+      icon: IconShieldLock
+    },
+    db: {
+      title: t('landingExtras.architecture.node.db.title'),
+      short: t('landingExtras.architecture.node.db.short'),
+      badge: t('landingExtras.architecture.node.db.badge'),
+      summary: t('landingExtras.architecture.node.db.summary'),
+      guarantees: [
+        t('landingExtras.architecture.node.db.g1'),
+        t('landingExtras.architecture.node.db.g2'),
+        t('landingExtras.architecture.node.db.g3')
+      ],
+      icon: IconDatabase
+    },
+    mcp: {
+      title: t('landingExtras.architecture.node.mcp.title'),
+      short: t('landingExtras.architecture.node.mcp.short'),
+      badge: t('landingExtras.architecture.node.mcp.badge'),
+      summary: t('landingExtras.architecture.node.mcp.summary'),
+      guarantees: [
+        t('landingExtras.architecture.node.mcp.g1'),
+        t('landingExtras.architecture.node.mcp.g2'),
+        t('landingExtras.architecture.node.mcp.g3')
+      ],
+      icon: IconRobot
+    }
+  };
+}
+
+interface RoleEntry {
+  label: string;
+  scope: string;
+  checks: { action: string; allowed: boolean }[];
+}
+
+function buildRoleMatrix(t: Translator): Record<RoleId, RoleEntry> {
+  return {
+    owner: {
+      label: 'Owner',
+      scope: t('landingExtras.architecture.rbac.scope.owner'),
+      checks: [
+        { action: t('landingExtras.architecture.rbac.action.approveRisk'), allowed: true },
+        { action: t('landingExtras.architecture.rbac.action.egress'), allowed: true },
+        { action: t('landingExtras.architecture.rbac.action.exportEvidence'), allowed: true },
+        { action: t('landingExtras.architecture.rbac.action.mcpTokens'), allowed: true }
+      ]
+    },
+    appsec: {
+      label: 'AppSec',
+      scope: t('landingExtras.architecture.rbac.scope.appsec'),
+      checks: [
+        { action: t('landingExtras.architecture.rbac.action.approveRisk'), allowed: true },
+        { action: t('landingExtras.architecture.rbac.action.egress'), allowed: false },
+        { action: t('landingExtras.architecture.rbac.action.exportEvidence'), allowed: true },
+        { action: t('landingExtras.architecture.rbac.action.mcpTokens'), allowed: true }
+      ]
+    },
+    developer: {
+      label: 'Developer',
+      scope: t('landingExtras.architecture.rbac.scope.developer'),
+      checks: [
+        { action: t('landingExtras.architecture.rbac.action.moveFinding'), allowed: true },
+        { action: t('landingExtras.architecture.rbac.action.approveRiskSod'), allowed: false },
+        { action: t('landingExtras.architecture.rbac.action.exportEvidence'), allowed: false },
+        { action: t('landingExtras.architecture.rbac.action.connectors'), allowed: false }
+      ]
+    },
+    auditor: {
+      label: 'Auditor',
+      scope: t('landingExtras.architecture.rbac.scope.auditor'),
+      checks: [
+        { action: t('landingExtras.architecture.rbac.action.readFindings'), allowed: true },
+        { action: t('landingExtras.architecture.rbac.action.exportEvidence'), allowed: true },
+        { action: t('landingExtras.architecture.rbac.action.triage'), allowed: false },
+        { action: t('landingExtras.architecture.rbac.action.ingest'), allowed: false }
+      ]
+    }
+  };
+}
 
 export function ArchitectureTopology() {
+  const { t } = useI18n();
   const [activeNode, setActiveNode] = useState<NodeId>('control');
   const [activeRole, setActiveRole] = useState<RoleId>('appsec');
   const reduced = useReducedMotion();
   const hydrated = useIsHydrated();
   const animateBeams = hydrated && !reduced;
 
-  const node = TOPOLOGY_NODES[activeNode];
-  const role = ROLE_MATRIX[activeRole];
+  const topologyNodes = useMemo(() => buildTopologyNodes(t), [t]);
+  const roleMatrix = useMemo(() => buildRoleMatrix(t), [t]);
+
+  const node = topologyNodes[activeNode];
+  const role = roleMatrix[activeRole];
   const ActiveIcon = node.icon;
 
   return (
     <div className='space-y-8'>
       <div className='max-w-2xl'>
         <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.22em] text-zinc-400 uppercase'>
-          <span className='text-amber-200/80'>03</span> {'\u2014'} SECURITY ARCHITECTURE
+          <span className='text-amber-200/80'>03</span> {t('landingExtras.separator')}{' '}
+          {t('landingExtras.architecture.kicker')}
         </div>
         <h2 className='mt-2 font-[family-name:var(--font-outfit)] text-[clamp(1.75rem,3vw,2.5rem)] font-semibold tracking-[-0.03em] text-zinc-50'>
-          Layered tenant isolation, <StabiloHighlight tone='emerald'>zero client bypass</StabiloHighlight>.
+          {t('landingExtras.architecture.title.before')}{' '}
+          <StabiloHighlight tone='emerald'>
+            {t('landingExtras.architecture.title.highlight')}
+          </StabiloHighlight>
+          .
         </h2>
       </div>
 
@@ -165,39 +174,40 @@ export function ArchitectureTopology() {
         <GlassSurface borderRadius={18} intensity={6} className='p-5'>
           <div className='flex items-center gap-2 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-amber-200/90'>
             <IconLock className='h-3.5 w-3.5 text-emerald-400' />
-            TRUST BOUNDARY 01
+            {t('landingExtras.architecture.boundary1.badge')}
           </div>
           <h3 className='mt-3 font-[family-name:var(--font-outfit)] text-base font-semibold text-zinc-100'>
-            Zero-Trust Tenant Isolation
+            {t('landingExtras.architecture.boundary1.title')}
           </h3>
           <p className='mt-2 text-xs leading-relaxed text-zinc-300'>
-            Server-managed HttpOnly sessions paired with database-enforced Row-Level Security. Direct client writes are disabled so every state change flows through an audited control plane.
+            {t('landingExtras.architecture.boundary1.body')}
           </p>
         </GlassSurface>
 
         <GlassSurface borderRadius={18} intensity={6} className='p-5'>
           <div className='flex items-center gap-2 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-amber-200/90'>
             <IconLock className='h-3.5 w-3.5 text-emerald-400' />
-            TRUST BOUNDARY 02
+            {t('landingExtras.architecture.boundary2.badge')}
           </div>
           <h3 className='mt-3 font-[family-name:var(--font-outfit)] text-base font-semibold text-zinc-100'>
-            Egress Guard &amp; <span className='whitespace-nowrap'>AES-256-GCM</span>
+            {t('landingExtras.architecture.boundary2.title')} &amp;{' '}
+            <span className='whitespace-nowrap'>AES-256-GCM</span>
           </h3>
           <p className='mt-2 text-xs leading-relaxed text-zinc-300'>
-            Every webhook and CI connector URL undergoes DNS-aware SSRF validation with strict redirect blocking. Credentials are encrypted at rest with authenticated AES-256-GCM and masked across all responses.
+            {t('landingExtras.architecture.boundary2.body')}
           </p>
         </GlassSurface>
 
         <GlassSurface borderRadius={18} intensity={6} className='p-5'>
           <div className='flex items-center gap-2 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-amber-200/90'>
             <IconLock className='h-3.5 w-3.5 text-emerald-400' />
-            TRUST BOUNDARY 03
+            {t('landingExtras.architecture.boundary3.badge')}
           </div>
           <h3 className='mt-3 font-[family-name:var(--font-outfit)] text-base font-semibold text-zinc-100'>
-            Continuous ASVS v5.0 Assurance
+            {t('landingExtras.architecture.boundary3.title')}
           </h3>
           <p className='mt-2 text-xs leading-relaxed text-zinc-300'>
-            Continuously verified against OWASP ASVS v5.0 controls{'\u2014'}enforcing Segregation of Duties, strict cross-tenant isolation, safe artifact handling, and immutable audit trails.
+            {t('landingExtras.architecture.boundary3.body')}
           </p>
         </GlassSurface>
       </div>
@@ -207,15 +217,15 @@ export function ArchitectureTopology() {
         <div className='flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4'>
           <div>
             <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-emerald-300 uppercase'>
-              Interactive Trust-Boundary Topology
+              {t('landingExtras.architecture.topology.kicker')}
             </div>
             <p className='mt-1 text-xs text-zinc-300'>
-              Select any node to inspect its cryptographic boundary and OWASP ASVS v5.0 enforcement.
+              {t('landingExtras.architecture.topology.help')}
             </p>
           </div>
           <span className='inline-flex items-center gap-1.5 font-[family-name:var(--font-jetbrains-mono)] text-[10px] tracking-[0.18em] text-zinc-400 uppercase'>
             <IconLock className='h-3 w-3 text-amber-200/80' />
-            ZERO CLIENT BYPASS
+            {t('landingExtras.architecture.topology.badge')}
           </span>
         </div>
 
@@ -253,7 +263,7 @@ export function ArchitectureTopology() {
 
           <div className='grid gap-3 md:-mt-20 md:grid-cols-4'>
             {(['ci', 'control', 'db', 'mcp'] as NodeId[]).map((id) => {
-              const n = TOPOLOGY_NODES[id];
+              const n = topologyNodes[id];
               const Icon = n.icon;
               const selected = activeNode === id;
               return (
@@ -282,7 +292,7 @@ export function ArchitectureTopology() {
                     </span>
                     {selected && (
                       <span className='rounded-[3px] border border-emerald-500/25 bg-emerald-500/[0.07] px-1.5 py-0.5 font-[family-name:var(--font-jetbrains-mono)] text-[9px] font-medium tracking-wider text-emerald-300 uppercase'>
-                        ACTIVE
+                        {t('landingExtras.architecture.topology.active')}
                       </span>
                     )}
                   </div>
@@ -307,7 +317,7 @@ export function ArchitectureTopology() {
           </div>
           <div className='space-y-2 md:col-span-3'>
             <div className='font-[family-name:var(--font-jetbrains-mono)] text-[10px] tracking-wider text-zinc-400 uppercase'>
-              Enforced Security Guarantees
+              {t('landingExtras.architecture.topology.guarantees')}
             </div>
             {node.guarantees.map((g) => (
               <div
@@ -327,13 +337,13 @@ export function ArchitectureTopology() {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
             <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-wider text-amber-300 uppercase'>
-              Role-Based Segregation of Duties
+              {t('landingExtras.architecture.rbac.kicker')}
             </div>
             <p className='mt-1 text-xs text-zinc-300'>{role.scope}</p>
           </div>
           <div
             role='tablist'
-            aria-label='Workspace RBAC roles'
+            aria-label={t('landingExtras.architecture.rbac.aria')}
             className='flex flex-wrap gap-1.5 rounded-full border border-white/[0.1] bg-black/40 p-1'
           >
             {(['owner', 'appsec', 'developer', 'auditor'] as RoleId[]).map((rid) => (
@@ -350,7 +360,7 @@ export function ArchitectureTopology() {
                     : 'text-zinc-300 hover:text-zinc-50'
                 )}
               >
-                {ROLE_MATRIX[rid].label}
+                {roleMatrix[rid].label}
               </button>
             ))}
           </div>
@@ -375,7 +385,9 @@ export function ArchitectureTopology() {
               <div>
                 <div className='font-medium'>{c.action}</div>
                 <div className='mt-0.5 font-[family-name:var(--font-jetbrains-mono)] text-[10px] opacity-80'>
-                  {c.allowed ? 'ALLOWED' : 'DENIED BY POLICY'}
+                  {c.allowed
+                    ? t('landingExtras.architecture.rbac.allowed')
+                    : t('landingExtras.architecture.rbac.denied')}
                 </div>
               </div>
             </div>

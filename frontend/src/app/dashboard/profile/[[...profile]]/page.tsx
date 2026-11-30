@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { signOutAction } from '@/app/actions/auth';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +45,7 @@ interface MCPTokenRow {
 }
 
 function ProfileContent() {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const { can, loading: permLoading } = usePermissions();
   const canManageSession = can('auth:session');
@@ -127,7 +129,7 @@ function ProfileContent() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ full_name: fullName.trim(), avatar_url: avatarUrl.trim() })
     }).catch(() => null);
-    setNotice(res?.ok ? 'Account profile updated.' : 'Failed to update profile.');
+    setNotice(res?.ok ? t('pagesD.profile.notice.accountSaved') : t('pagesD.profile.notice.accountFailed'));
     if (res?.ok) void loadProfile();
   }
 
@@ -139,13 +141,13 @@ function ProfileContent() {
       body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
     }).catch(() => null);
     if (!res?.ok) {
-      const err = await res?.json().catch(() => ({ detail: 'Password update failed' }));
-      setNotice(err?.detail ?? 'Password update failed.');
+      const err = await res?.json().catch(() => ({ detail: t('pagesD.profile.notice.passwordFailed') }));
+      setNotice(err?.detail ?? t('pagesD.profile.notice.passwordFailed'));
       return;
     }
     setCurrentPassword('');
     setNewPassword('');
-    setNotice('Password updated and other device sessions revoked.');
+    setNotice(t('pagesD.profile.notice.passwordUpdated'));
     void loadProfile();
   }
 
@@ -153,7 +155,7 @@ function ProfileContent() {
     const res = await apiFetch(`/api/v1/profile/sessions/${sessionId}`, { method: 'DELETE' }).catch(() => null);
     if (res?.ok) {
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      setNotice('Session revoked.');
+      setNotice(t('pagesD.profile.notice.sessionRevoked'));
     }
   }
 
@@ -161,7 +163,7 @@ function ProfileContent() {
     const others = sessions.filter((s) => !s.is_current);
     await Promise.all(others.map((s) => apiFetch(`/api/v1/profile/sessions/${s.id}`, { method: 'DELETE' }).catch(() => null)));
     setSessions((prev) => prev.filter((s) => s.is_current));
-    setNotice(`Revoked ${others.length} other device session(s).`);
+    setNotice(t('pagesD.profile.notice.othersRevoked', { count: others.length }));
   }
 
   async function handleRevokeAllSessions() {
@@ -173,7 +175,7 @@ function ProfileContent() {
     setSessions([]);
     setRevokeAllOpen(false);
     setRevokingAll(false);
-    toast.success('All device sessions revoked.');
+    toast.success(t('pagesD.profile.notice.allSessionsRevoked'));
     window.location.assign('/login');
   }
 
@@ -183,27 +185,27 @@ function ProfileContent() {
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-6'>
         <div>
-          <h1 className='text-2xl font-semibold tracking-tight'>Profile &amp; Security</h1>
+          <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesD.profile.title')}</h1>
           <p className='text-muted-foreground text-sm'>
-            Manage your personal account, password, active device sessions, and personal CLI tokens.
+            {t('pagesD.profile.subtitle')}
           </p>
         </div>
         {notice && <p className='text-muted-foreground rounded-md border px-3 py-2 text-sm'>{notice}</p>}
 
         <Tabs value={tab} onValueChange={setTab} orientation='vertical' className='flex flex-col gap-6 md:flex-row'>
           <TabsList className='flex h-auto w-full flex-row justify-start overflow-x-auto md:w-56 md:flex-col md:items-stretch'>
-            <TabsTrigger value='account' className='justify-start'>Account</TabsTrigger>
-            <TabsTrigger value='security' className='justify-start'>Security</TabsTrigger>
-            <TabsTrigger value='sessions' className='justify-start'>Active Sessions</TabsTrigger>
-            <TabsTrigger value='cli-tokens' className='justify-start'>Personal CLI Tokens</TabsTrigger>
+            <TabsTrigger value='account' className='justify-start'>{t('pagesD.profile.tab.account')}</TabsTrigger>
+            <TabsTrigger value='security' className='justify-start'>{t('pagesD.profile.tab.security')}</TabsTrigger>
+            <TabsTrigger value='sessions' className='justify-start'>{t('pagesD.profile.tab.sessions')}</TabsTrigger>
+            <TabsTrigger value='cli-tokens' className='justify-start'>{t('pagesD.profile.tab.tokens')}</TabsTrigger>
           </TabsList>
 
           <div className='flex-1'>
             <TabsContent value='account' className='mt-0'>
               <Card>
                 <CardHeader>
-                  <CardTitle>Account Identity</CardTitle>
-                  <CardDescription>Personal profile details and workspace memberships.</CardDescription>
+                  <CardTitle>{t('pagesD.profile.account.title')}</CardTitle>
+                  <CardDescription>{t('pagesD.profile.account.description')}</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-6'>
                   <form onSubmit={handleSaveAccount} className='space-y-4'>
@@ -228,18 +230,18 @@ function ProfileContent() {
                     </div>
                     <div className='grid gap-4 sm:grid-cols-2'>
                       <div className='space-y-1.5'>
-                        <Label htmlFor='prof-name'>Full Name</Label>
+                        <Label htmlFor='prof-name'>{t('pagesD.profile.account.fullName')}</Label>
                         <Input id='prof-name' value={fullName} onChange={(e) => setFullName(e.target.value)} />
                       </div>
                       <div className='space-y-1.5'>
-                        <Label htmlFor='prof-avatar'>Avatar URL</Label>
+                        <Label htmlFor='prof-avatar'>{t('pagesD.profile.account.avatarUrl')}</Label>
                         <Input id='prof-avatar' value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder='https://...' />
                       </div>
                     </div>
-                    <Button type='submit'>Save Account</Button>
+                    <Button type='submit'>{t('pagesD.profile.account.save')}</Button>
                   </form>
                   <div className='space-y-2 border-t pt-4'>
-                    <div className='text-sm font-medium'>Workspaces &amp; Roles</div>
+                    <div className='text-sm font-medium'>{t('pagesD.profile.account.workspaces')}</div>
                     {(me?.workspaces ?? []).map((ws) => (
                       <div key={ws.id} className='flex items-center justify-between rounded-md border p-2.5 text-sm'>
                         <span>{ws.name} ({ws.mode})</span>
@@ -254,30 +256,30 @@ function ProfileContent() {
             <TabsContent value='security' className='mt-0 space-y-4'>
               <Card>
                 <CardHeader>
-                  <CardTitle>Change Password</CardTitle>
-                  <CardDescription>Requires current password (Argon2id, min. 12 chars). Revokes other devices.</CardDescription>
+                  <CardTitle>{t('pagesD.profile.security.changeTitle')}</CardTitle>
+                  <CardDescription>{t('pagesD.profile.security.changeDescription')}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleChangePassword} className='max-w-md space-y-4'>
                     <div className='space-y-1.5'>
-                      <Label htmlFor='cur-pw'>Current Password</Label>
+                      <Label htmlFor='cur-pw'>{t('pagesD.profile.security.current')}</Label>
                       <Input id='cur-pw' type='password' required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
                     </div>
                     <div className='space-y-1.5'>
-                      <Label htmlFor='new-pw'>New Password (min. 12 characters)</Label>
+                      <Label htmlFor='new-pw'>{t('pagesD.profile.security.new')}</Label>
                       <Input id='new-pw' type='password' required minLength={12} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                     </div>
-                    <Button type='submit'>Update Password</Button>
+                    <Button type='submit'>{t('pagesD.profile.security.update')}</Button>
                   </form>
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle className='text-base'>Two-Factor Authentication (2FA / TOTP)</CardTitle>
-                  <CardDescription>Authenticator app enrollment slot prepared for Phase 4 SaaS hardening.</CardDescription>
+                  <CardTitle className='text-base'>{t('pagesD.profile.security.twofaTitle')}</CardTitle>
+                  <CardDescription>{t('pagesD.profile.security.twofaDescription')}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Badge variant='outline'>TOTP Ready</Badge>
+                  <Badge variant='outline'>{t('pagesD.profile.security.twofaReady')}</Badge>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -286,37 +288,40 @@ function ProfileContent() {
               <Card>
                 <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2'>
                   <div>
-                    <CardTitle>Active Sessions</CardTitle>
-                    <CardDescription>HttpOnly cookie sessions across your signed-in devices.</CardDescription>
+                    <CardTitle>{t('pagesD.profile.tab.sessions')}</CardTitle>
+                    <CardDescription>{t('pagesD.profile.sessions.description')}</CardDescription>
                   </div>
                   <div className='flex flex-wrap items-center gap-2'>
                     <Button variant='outline' size='sm' onClick={() => void handleRevokeOtherDevices()}>
-                      Log out other devices
+                      {t('pagesD.profile.sessions.logoutOthers')}
                     </Button>
                     {canManageSession && (
                       <Button variant='destructive' size='sm' onClick={() => setRevokeAllOpen(true)}>
-                        Revoke All Sessions
+                        {t('pagesD.profile.sessions.revokeAll')}
                       </Button>
                     )}
                   </div>
                 </CardHeader>
                 <CardContent className='space-y-2 text-sm'>
                   {sessions.length === 0 ? (
-                    <p className='text-muted-foreground text-xs'>No active sessions loaded.</p>
+                    <p className='text-muted-foreground text-xs'>{t('pagesD.profile.sessions.empty')}</p>
                   ) : (
                     sessions.map((s) => (
                       <div key={s.id} className='flex flex-wrap items-center justify-between gap-2 rounded-md border p-3'>
                         <div>
                           <div className='flex items-center gap-2 font-medium'>
                             <span className='max-w-md truncate'>{s.user_agent}</span>
-                            {s.is_current && <Badge>Current Session</Badge>}
+                            {s.is_current && <Badge>{t('pagesD.profile.sessions.current')}</Badge>}
                           </div>
                           <div className='text-muted-foreground text-xs tabular-nums'>
-                            IP {s.ip_address} {'\u00B7'} Last seen {s.last_seen_at.slice(0, 19).replace('T', ' ')}
+                            {t('pagesD.profile.sessions.meta', {
+                              ip: s.ip_address,
+                              time: s.last_seen_at.slice(0, 19).replace('T', ' ')
+                            })}
                           </div>
                         </div>
                         {!s.is_current && (
-                          <Button variant='destructive' size='sm' onClick={() => void handleRevokeSession(s.id)}>Revoke</Button>
+                          <Button variant='destructive' size='sm' onClick={() => void handleRevokeSession(s.id)}>{t('pagesD.profile.sessions.revoke')}</Button>
                         )}
                       </div>
                     ))
@@ -329,23 +334,23 @@ function ProfileContent() {
               <Card>
                 <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2'>
                   <div>
-                    <CardTitle>Workspace CLI &amp; MCP Tokens</CardTitle>
-                    <CardDescription>Least-privilege tokens for AI coding agents and CLI automation.</CardDescription>
+                    <CardTitle>{t('pagesD.profile.tokens.title')}</CardTitle>
+                    <CardDescription>{t('pagesD.profile.tokens.description')}</CardDescription>
                   </div>
                   {canManageMcpTokens && (
-                    <Button size='sm' variant='outline' render={<Link href='/dashboard/mcp-tokens' aria-label='Manage MCP Tokens' />}>
-                      Manage MCP Tokens
+                    <Button size='sm' variant='outline' render={<Link href='/dashboard/mcp-tokens' aria-label={t('pagesD.profile.tokens.manage')} />}>
+                      {t('pagesD.profile.tokens.manage')}
                     </Button>
                   )}
                 </CardHeader>
                 <CardContent className='space-y-3 text-sm'>
                   {!canManageMcpTokens ? (
                     <div className='rounded-md border bg-muted/30 p-4 text-xs text-muted-foreground'>
-                      Issuing and viewing scoped MCP tokens requires Owner or AppSec permissions in this workspace.
+                      {t('pagesD.profile.tokens.forbidden')}
                     </div>
                   ) : mcpTokens.length === 0 ? (
                     <div className='rounded-md border bg-muted/30 p-4 text-xs text-muted-foreground'>
-                      No MCP tokens have been created for this workspace yet. Use Manage MCP Tokens to issue a scoped token.
+                      {t('pagesD.profile.tokens.empty')}
                     </div>
                   ) : (
                     mcpTokens.map((tok) => (
@@ -359,7 +364,10 @@ function ProfileContent() {
                             </Badge>
                           </div>
                           <div className='font-mono text-[11px] text-muted-foreground tabular-nums'>
-                            Expires {tok.expires_at.slice(0, 10)} {'\u00B7'} Last used {tok.last_used_at ? tok.last_used_at.slice(0, 16).replace('T', ' ') : 'Never'}
+                            {t('pagesD.profile.tokens.meta', {
+                              date: tok.expires_at.slice(0, 10),
+                              time: tok.last_used_at ? tok.last_used_at.slice(0, 16).replace('T', ' ') : t('pagesD.profile.tokens.never')
+                            })}
                           </div>
                         </div>
                         <div className='flex flex-wrap gap-1'>
@@ -381,15 +389,15 @@ function ProfileContent() {
         <Dialog open={revokeAllOpen} onOpenChange={setRevokeAllOpen}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>Revoke All Active Sessions?</DialogTitle>
+              <DialogTitle>{t('pagesD.profile.dialog.revokeAllTitle')}</DialogTitle>
               <DialogDescription>
-                This will immediately sign you out of every active device, including this browser, clear your HttpOnly session cookies, and return you to the sign-in screen.
+                {t('pagesD.profile.dialog.revokeAllDescription')}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button type='button' variant='outline' onClick={() => setRevokeAllOpen(false)}>Cancel</Button>
+              <Button type='button' variant='outline' onClick={() => setRevokeAllOpen(false)}>{t('common.cancel')}</Button>
               <Button variant='destructive' disabled={revokingAll} onClick={() => void handleRevokeAllSessions()}>
-                {revokingAll ? 'Revoking...' : 'Revoke All & Sign Out'}
+                {revokingAll ? t('pagesD.profile.dialog.revoking') : t('pagesD.profile.dialog.revokeAllConfirm')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -400,8 +408,9 @@ function ProfileContent() {
 }
 
 export default function ProfilePage() {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<div className='p-6 text-sm'>Loading profile...</div>}>
+    <Suspense fallback={<div className='p-6 text-sm'>{t('pagesD.profile.loading')}</div>}>
       <ProfileContent />
     </Suspense>
   );

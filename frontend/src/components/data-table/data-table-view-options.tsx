@@ -6,6 +6,7 @@ import * as React from 'react';
 
 import type { DataTableFeatures } from '@/lib/data-table-features';
 
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { Button } from '@/components/ui/button';
 import { useDirection } from '@/components/ui/direction';
 import {
@@ -34,6 +35,7 @@ export function DataTableViewOptions<TData extends RowData>({
   className,
   ...props
 }: DataTableViewOptionsProps<TData>) {
+  const { t } = useOptionalI18n();
   const dir = useDirection();
   const columns = React.useMemo(
     () =>
@@ -55,7 +57,7 @@ export function DataTableViewOptions<TData extends RowData>({
           <FacetedTrigger
             render={
               <Button
-                aria-label='View columns'
+                aria-label={t('shell.viewOptions.triggerAria')}
                 variant='outline'
                 className='ms-auto hidden lg:flex'
                 disabled={disabled}
@@ -63,18 +65,18 @@ export function DataTableViewOptions<TData extends RowData>({
             }
           >
             <IconSettings className='text-muted-foreground' />
-            View
+            {t('shell.viewOptions.trigger')}
           </FacetedTrigger>
           <FacetedContent
-            aria-label='Columns'
+            aria-label={t('shell.viewOptions.contentAria')}
             dir={dir}
             align='center'
             className={cn('w-44', className)}
             {...props}
           >
-            <FacetedInput placeholder='Search columns...' />
+            <FacetedInput placeholder={t('shell.viewOptions.searchPlaceholder')} />
             <FacetedList>
-              <FacetedEmpty>No columns found.</FacetedEmpty>
+              <FacetedEmpty>{t('shell.viewOptions.empty')}</FacetedEmpty>
               <FacetedGroup>
                 {columns.map((column) => (
                   <FacetedItem

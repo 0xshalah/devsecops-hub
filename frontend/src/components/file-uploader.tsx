@@ -6,6 +6,7 @@ import * as React from 'react';
 import Dropzone, { type DropzoneProps, type FileRejection } from 'react-dropzone';
 import { toast } from 'sonner';
 
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -104,6 +105,8 @@ export function FileUploader(props: FileUploaderProps) {
     ...dropzoneProps
   } = props;
 
+  const { t } = useOptionalI18n();
+
   const [files, setFiles] = useControllableState({
     prop: valueProp,
     onChange: onValueChange
@@ -112,12 +115,12 @@ export function FileUploader(props: FileUploaderProps) {
   const onDrop = React.useCallback(
     (acceptedFiles: File[], rejectedFiles: FileRejection[]) => {
       if (!multiple && maxFiles === 1 && acceptedFiles.length > 1) {
-        toast.error('Cannot upload more than 1 file at a time');
+        toast.error(t('misc.uploader.error.singleFile'));
         return;
       }
 
       if ((files?.length ?? 0) + acceptedFiles.length > maxFiles) {
-        toast.error(`Cannot upload more than ${maxFiles} files`);
+        toast.error(t('misc.uploader.error.maxFiles', { count: maxFiles }));
         return;
       }
 
@@ -133,25 +136,25 @@ export function FileUploader(props: FileUploaderProps) {
 
       if (rejectedFiles.length > 0) {
         rejectedFiles.forEach(({ file }) => {
-          toast.error(`File ${file.name} was rejected`);
+          toast.error(t('misc.uploader.error.rejected', { name: file.name }));
         });
       }
 
       if (onUpload && updatedFiles.length > 0 && updatedFiles.length <= maxFiles) {
-        const target = updatedFiles.length > 0 ? `${updatedFiles.length} files` : `file`;
+        const targetCount = updatedFiles.length;
 
         toast.promise(onUpload(updatedFiles), {
-          loading: `Uploading ${target}...`,
+          loading: t('misc.uploader.toast.uploading', { count: targetCount }),
           success: () => {
             setFiles([]);
-            return `${target} uploaded`;
+            return t('misc.uploader.toast.uploaded', { count: targetCount });
           },
-          error: `Failed to upload ${target}`
+          error: t('misc.uploader.toast.uploadFailed', { count: targetCount })
         });
       }
     },
 
-    [files, maxFiles, multiple, onUpload, setFiles]
+    [files, maxFiles, multiple, onUpload, setFiles, t]
   );
 
   function onRemove(index: number) {
@@ -198,13 +201,13 @@ export function FileUploader(props: FileUploaderProps) {
             )}
             {...dropzoneProps}
           >
-            <input {...getInputProps()} aria-label='Upload files' />
+            <input {...getInputProps()} aria-label={t('misc.uploader.aria')} />
             {isDragActive ? (
               <div className='flex flex-col items-center justify-center gap-4 sm:px-5'>
                 <div className='rounded-full border border-dashed p-3'>
                   <Icons.upload className='text-muted-foreground size-7' aria-hidden='true' />
                 </div>
-                <p className='text-muted-foreground font-medium'>Drop the files here</p>
+                <p className='text-muted-foreground font-medium'>{t('misc.uploader.dropHere')}</p>
               </div>
             ) : (
               <div className='flex flex-col items-center justify-center gap-4 sm:px-5'>
@@ -213,14 +216,17 @@ export function FileUploader(props: FileUploaderProps) {
                 </div>
                 <div className='space-y-px'>
                   <p className='text-muted-foreground font-medium'>
-                    Drag {`'n'`} drop files here, or click to select files
+                    {t('misc.uploader.dropOrClick')}
                   </p>
                   <p className='text-muted-foreground/70 text-sm'>
-                    You can upload
                     {maxFiles > 1
-                      ? ` ${maxFiles === Infinity ? 'multiple' : maxFiles}
-                      files (up to ${formatBytes(maxSize)} each)`
-                      : ` a file with ${formatBytes(maxSize)}`}
+                      ? maxFiles === Infinity
+                        ? t('misc.uploader.hint.multipleAny', { size: formatBytes(maxSize) })
+                        : t('misc.uploader.hint.multiple', {
+                            count: maxFiles,
+                            size: formatBytes(maxSize)
+                          })
+                      : t('misc.uploader.hint.single', { size: formatBytes(maxSize) })}
                   </p>
                 </div>
               </div>
@@ -253,6 +259,7 @@ interface FileCardProps {
 }
 
 function FileCard({ file, progress, onRemove }: FileCardProps) {
+  const { t } = useOptionalI18n();
   return (
     <div className='relative flex items-center space-x-4'>
       <div className='flex flex-1 space-x-4'>
@@ -284,7 +291,7 @@ function FileCard({ file, progress, onRemove }: FileCardProps) {
           className='size-8 rounded-full'
         >
           <Icons.close className='text-muted-foreground' />
-          <span className='sr-only'>Remove file</span>
+          <span className='sr-only'>{t('misc.uploader.remove')}</span>
         </Button>
       </div>
     </div>

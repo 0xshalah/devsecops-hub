@@ -10,6 +10,7 @@ import {
   buildMcpStdioConfig
 } from '@/lib/docs-content';
 import { cn } from '@/lib/utils';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 
 const CODING_CLIENTS = [
   'Claude Code',
@@ -52,6 +53,7 @@ export function ConnectCodingAgentCard({
   variant = 'dashboard',
   className
 }: ConnectCodingAgentCardProps) {
+  const { t } = useOptionalI18n();
   const detectedOrigin = useClientOrigin(originProp || 'https://devsecops-hub-beta.vercel.app');
   const activeOrigin = originProp || detectedOrigin;
   const [tab, setTab] = useState<CardTab>('prompt');
@@ -72,7 +74,7 @@ export function ConnectCodingAgentCard({
   });
 
   const activeContent = tab === 'prompt' ? promptText : tab === 'http' ? httpJson : stdioJson;
-  const copyLabel = tab === 'prompt' ? 'Copy prompt' : 'Copy mcp.json';
+  const copyLabel = tab === 'prompt' ? t('mcpCard.copyPrompt') : t('mcpCard.copyMcp');
 
   function handleCopy() {
     void navigator.clipboard.writeText(activeContent);
@@ -84,7 +86,7 @@ export function ConnectCodingAgentCard({
 
   return (
     <section
-      aria-label='Connect your coding agent'
+      aria-label={t('mcpCard.aria')}
       className={cn(
         'relative overflow-hidden rounded-2xl border shadow-sm',
         isObsidian
@@ -120,7 +122,7 @@ export function ConnectCodingAgentCard({
           <div className='space-y-1.5'>
             <div className='flex flex-wrap items-center gap-2'>
               <h3 className='text-sm font-semibold tracking-tight sm:text-base'>
-                Connect your coding agent
+                {t('mcpCard.title')}
               </h3>
               {tokenPrefix && (
                 <span
@@ -174,7 +176,7 @@ export function ConnectCodingAgentCard({
               type='button'
               variant='ghost'
               size='icon'
-              aria-label='Dismiss coding agent card'
+              aria-label={t('mcpCard.dismiss')}
               onClick={onDismiss}
               className='h-7 w-7'
             >
@@ -191,12 +193,12 @@ export function ConnectCodingAgentCard({
           isObsidian ? 'border-white/[0.06] bg-white/[0.015]' : 'border-border/60 bg-muted/25'
         )}
         role='tablist'
-        aria-label='Agent connection format'
+        aria-label={t('mcpCard.formatAria')}
       >
         {([
-          { id: 'prompt', label: 'Master Prompt' },
-          { id: 'http', label: 'mcp.json (HTTP)' },
-          { id: 'stdio', label: 'mcp.json (stdio)' }
+          { id: 'prompt', label: t('mcpCard.tab.prompt') },
+          { id: 'http', label: t('mcpCard.tab.http') },
+          { id: 'stdio', label: t('mcpCard.tab.stdio') }
         ] as const).map((item) => {
           const active = tab === item.id;
           return (
@@ -253,7 +255,7 @@ export function ConnectCodingAgentCard({
             isObsidian ? 'text-zinc-400' : 'text-muted-foreground'
           )}
         >
-          Paste into Claude Code, Cursor, Codex, or any coding agent
+          {t('mcpCard.hint')}
         </span>
         <Button
           type='button'
@@ -269,7 +271,7 @@ export function ConnectCodingAgentCard({
           {copied ? (
             <>
               <IconCheck className='h-3.5 w-3.5 text-emerald-400' />
-              <span>Copied!</span>
+              <span>{t('mcpCard.copied')}</span>
             </>
           ) : (
             <>

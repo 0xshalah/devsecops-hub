@@ -12,6 +12,7 @@ import {
 } from '@tabler/icons-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { apiFetch } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
@@ -28,6 +29,7 @@ interface ActivationSignals {
 const emptySubscribe = () => () => {};
 
 export function GettingStartedChecklist() {
+  const { t } = useOptionalI18n();
   const { me, can } = usePermissions();
   const workspaceId = me?.active_workspace?.id ?? null;
   const { startTour, tourDismissedOrCompleted, skipTour } = useGuidedTour();
@@ -96,43 +98,45 @@ export function GettingStartedChecklist() {
   const steps = [
     {
       id: 'register-service',
-      title: 'Register your first service',
-      description: 'Define an application or microservice and set its exposure tier.',
+      title: t('shell.checklist.step.service.title'),
+      description: t('shell.checklist.step.service.desc'),
       done: signals.hasService,
       href: '/dashboard/services',
-      cta: 'Add service'
+      cta: t('shell.checklist.step.service.cta')
     },
     {
       id: 'first-scan',
-      title: 'Run or upload your first security scan',
-      description: 'Upload a SARIF 2.1.0 report or trigger a pipeline scan.',
+      title: t('shell.checklist.step.scan.title'),
+      description: t('shell.checklist.step.scan.desc'),
       done: signals.hasScanRun,
       href: '/dashboard/scan-runs',
-      cta: 'Go to scans'
+      cta: t('shell.checklist.step.scan.cta')
     },
     {
       id: 'policy-gate',
-      title: 'Review your release Policy Gate',
-      description: 'Confirm fail-closed thresholds for actively exploited vulnerabilities.',
+      title: t('shell.checklist.step.gate.title'),
+      description: t('shell.checklist.step.gate.desc'),
       done: signals.hasPolicyGate,
       href: '/dashboard/policy-gates',
-      cta: 'Review gate'
+      cta: t('shell.checklist.step.gate.cta')
     },
     {
       id: 'connect-ci-or-agent',
-      title: 'Connect a CI pipeline or AI coding agent',
-      description: 'Link GitHub Actions, Jenkins, or issue a scoped MCP token for your IDE.',
+      title: t('shell.checklist.step.integration.title'),
+      description: t('shell.checklist.step.integration.desc'),
       done: signals.hasIntegration,
       href: can('connectors:write') ? '/dashboard/mcp-tokens' : '/dashboard/connectors',
-      cta: 'Connect'
+      cta: t('shell.checklist.step.integration.cta')
     },
     {
       id: 'team-or-evidence',
-      title: 'Export a compliance report or invite a teammate',
-      description: 'Share SHA-256 verified security evidence or collaborate with your team.',
+      title: t('shell.checklist.step.evidence.title'),
+      description: t('shell.checklist.step.evidence.desc'),
       done: signals.hasTeamOrEvidence,
       href: can('evidence:export') ? '/dashboard/evidence' : '/dashboard/settings',
-      cta: can('evidence:export') ? 'Export report' : 'Team settings'
+      cta: can('evidence:export')
+        ? t('shell.checklist.step.evidence.cta.export')
+        : t('shell.checklist.step.evidence.cta.team')
     }
   ];
 
@@ -157,9 +161,13 @@ export function GettingStartedChecklist() {
               <IconRocket className='h-4 w-4' />
             </span>
             <div>
-              <CardTitle className='text-base'>Getting Started Checklist</CardTitle>
+              <CardTitle className='text-base'>{t('shell.checklist.title')}</CardTitle>
               <CardDescription className='tabular-nums'>
-                {completedCount} of {steps.length} completed ({pct}%)
+                {t('shell.checklist.progress', {
+                  completed: completedCount,
+                  total: steps.length,
+                  pct
+                })}
               </CardDescription>
             </div>
           </div>
@@ -172,14 +180,14 @@ export function GettingStartedChecklist() {
               className='h-8 gap-1.5 text-xs'
             >
               <IconSparkles className='h-3.5 w-3.5 text-amber-500' />
-              <span>Take Guided Tour</span>
+              <span>{t('shell.checklist.takeTour')}</span>
             </Button>
             <Button
               type='button'
               size='sm'
               variant='ghost'
               onClick={() => setCollapsed((v) => !v)}
-              aria-label={collapsed ? 'Expand checklist' : 'Collapse checklist'}
+              aria-label={collapsed ? t('shell.checklist.expand') : t('shell.checklist.collapse')}
               className='h-8 px-2'
             >
               {collapsed ? <IconChevronRight className='h-4 w-4' /> : <IconChevronDown className='h-4 w-4' />}
@@ -191,7 +199,7 @@ export function GettingStartedChecklist() {
               onClick={handleHide}
               className='text-muted-foreground h-8 px-2 text-xs'
             >
-              Hide
+              {t('shell.checklist.hide')}
             </Button>
           </div>
         </div>
@@ -207,12 +215,10 @@ export function GettingStartedChecklist() {
         <CardContent className='space-y-3 pt-1'>
           {!tourDismissedOrCompleted && (
             <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs'>
-              <span className='font-medium'>
-                New here? Take a 60-second interactive walkthrough tailored to your role.
-              </span>
+              <span className='font-medium'>{t('shell.checklist.banner')}</span>
               <div className='flex items-center gap-2'>
                 <Button type='button' size='sm' onClick={startTour} className='h-7 px-2.5 text-xs'>
-                  Start Guided Tour
+                  {t('shell.checklist.startTour')}
                 </Button>
                 <Button
                   type='button'
@@ -221,7 +227,7 @@ export function GettingStartedChecklist() {
                   onClick={skipTour}
                   className='h-7 px-2 text-xs'
                 >
-                  Dismiss
+                  {t('shell.checklist.dismiss')}
                 </Button>
               </div>
             </div>
@@ -260,7 +266,7 @@ export function GettingStartedChecklist() {
                   </p>
                 </div>
                 <span className='text-primary text-[11px] font-medium'>
-                  {step.done ? 'Completed' : `${step.cta} ->`}
+                  {step.done ? t('shell.checklist.completed') : `${step.cta} ->`}
                 </span>
               </Link>
             ))}

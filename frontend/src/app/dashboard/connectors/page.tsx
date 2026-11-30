@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,7 @@ function statusVariant(status: HealthStatus): 'default' | 'secondary' | 'destruc
 }
 
 export default function ConnectorsPage() {
+  const { t } = useI18n();
   const { can, loading: permLoading } = usePermissions();
   const canRead = can('connectors:read');
   const canOperate = can('connectors:operate');
@@ -126,7 +128,7 @@ export default function ConnectorsPage() {
   }, []);
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesD.connectors.loadingPermissions')}</div></PageContainer>;
   }
   if (!canRead) {
     return <AccessRestricted requiredPermission='connectors:read' />;
@@ -170,11 +172,11 @@ export default function ConnectorsPage() {
         : token.trim();
 
     if (!displayName.trim() || !baseUrl.trim()) {
-      toast.error('Fill in display name and base URL.');
+      toast.error(t('pagesD.connectors.error.requiredNameUrl'));
       return;
     }
     if (!editingId && !secretToken) {
-      toast.error('Credentials are required when creating a connector.');
+      toast.error(t('pagesD.connectors.error.credentialsRequired'));
       return;
     }
 
@@ -205,10 +207,12 @@ export default function ConnectorsPage() {
     setSaving(false);
     if (!res?.ok) {
       const err = await res?.text().catch(() => '');
-      toast.error(err || 'Failed to save connector');
+      toast.error(err || t('pagesD.connectors.error.save'));
       return;
     }
-    toast.success(editingId ? 'Connector updated.' : 'Connector created and encrypted with AES-256-GCM');
+    toast.success(
+      editingId ? t('pagesD.connectors.toast.updated') : t('pagesD.connectors.toast.created')
+    );
     setOpenAdd(false);
     setEditingId(null);
     setToken('');
@@ -223,10 +227,10 @@ export default function ConnectorsPage() {
     setDeleting(false);
     setDeleteTarget(null);
     if (!res?.ok) {
-      toast.error('Failed to delete connector.');
+      toast.error(t('pagesD.connectors.error.delete'));
       return;
     }
-    toast.success('Connector deleted.');
+    toast.success(t('pagesD.connectors.toast.deleted'));
     void loadConnectors();
   }
 
@@ -256,7 +260,7 @@ export default function ConnectorsPage() {
           ? {
               ...c,
               cooldownRemaining: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 60,
-              lastSyncedAt: res?.ok ? 'Just now (queued)' : c.lastSyncedAt
+              lastSyncedAt: res?.ok ? t('pagesD.connectors.queued') : c.lastSyncedAt
             }
           : c
       )
@@ -269,26 +273,26 @@ export default function ConnectorsPage() {
       <div className='flex flex-1 flex-col space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>CI &amp; SCM Connectors</h1>
+            <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesD.connectors.title')}</h1>
             <p className='text-muted-foreground text-sm'>
-              Validate connector health or pull read-only metadata. To trigger a CI build or security scan, use Run Scan from Services or Scan Runs.
+              {t('pagesD.connectors.subtitle')}
             </p>
           </div>
           {canWrite && (
             <Button onClick={openCreateModal}>
               <IconPlus className='mr-1.5 h-4 w-4' />
-              Add Connector
+              {t('pagesD.connectors.add')}
             </Button>
           )}
         </div>
 
         {loading ? (
-          <p className='text-muted-foreground text-sm'>Loading connectors...</p>
+          <p className='text-muted-foreground text-sm'>{t('pagesD.connectors.loading')}</p>
         ) : items.length === 0 ? (
           <Card>
             <CardHeader>
-              <CardTitle className='text-base'>No CI Connectors Yet</CardTitle>
-              <CardDescription>Connect GitHub Actions, Jenkins, or GitLab CI to sync scan runs and receive signed webhooks.</CardDescription>
+              <CardTitle className='text-base'>{t('pagesD.connectors.empty.title')}</CardTitle>
+              <CardDescription>{t('pagesD.connectors.empty.description')}</CardDescription>
             </CardHeader>
           </Card>
         ) : (
@@ -309,12 +313,12 @@ export default function ConnectorsPage() {
                 <CardContent className='space-y-3 text-sm'>
                   <div className='grid grid-cols-2 gap-2 rounded-md border p-3 tabular-nums'>
                     <div>
-                      <div className='text-muted-foreground text-xs'>Last Synced</div>
-                      <div className='font-medium'>{item.lastSyncedAt ?? 'Never'}</div>
+                      <div className='text-muted-foreground text-xs'>{t('pagesD.connectors.lastSynced')}</div>
+                      <div className='font-medium'>{item.lastSyncedAt ?? t('pagesD.connectors.never')}</div>
                     </div>
                     <div>
-                      <div className='text-muted-foreground text-xs'>Last Webhook</div>
-                      <div className='font-medium'>{item.lastWebhookAt ?? 'Never'}</div>
+                      <div className='text-muted-foreground text-xs'>{t('pagesD.connectors.lastWebhook')}</div>
+                      <div className='font-medium'>{item.lastWebhookAt ?? t('pagesD.connectors.never')}</div>
                     </div>
                   </div>
 
@@ -328,24 +332,30 @@ export default function ConnectorsPage() {
                 <CardFooter className='flex flex-wrap items-center justify-between gap-2'>
                   <div className='flex flex-wrap gap-2'>
                     {!canOperate ? (
-                      <Badge variant='outline'>Read-Only</Badge>
+                      <Badge variant='outline'>{t('pagesD.connectors.readOnly')}</Badge>
                     ) : (
                       <>
                         <Button variant='outline' size='sm' disabled={testingId === item.id} onClick={() => void handleTestConnection(item.id)}>
-                          {testingId === item.id ? 'Testing...' : 'Test Connection'}
+                          {testingId === item.id
+                            ? t('pagesD.connectors.testing')
+                            : t('pagesD.connectors.test')}
                         </Button>
                         <Button size='sm' disabled={syncingId === item.id || item.cooldownRemaining > 0} onClick={() => void handleSyncNow(item.id)}>
-                          {syncingId === item.id ? 'Syncing...' : item.cooldownRemaining > 0 ? `Sync Now (${item.cooldownRemaining}s)` : 'Sync Now'}
+                          {syncingId === item.id
+                            ? t('pagesD.connectors.syncing')
+                            : item.cooldownRemaining > 0
+                              ? t('pagesD.connectors.syncNowCooldown', { seconds: item.cooldownRemaining })
+                              : t('pagesD.connectors.syncNow')}
                         </Button>
                       </>
                     )}
                   </div>
                   {canWrite && (
                     <div className='flex items-center gap-1'>
-                      <Button size='icon' variant='ghost' aria-label='Edit connector' onClick={() => openEditModal(item)}>
+                      <Button size='icon' variant='ghost' aria-label={t('pagesD.connectors.editAria')} onClick={() => openEditModal(item)}>
                         <IconEdit className='h-4 w-4' />
                       </Button>
-                      <Button size='icon' variant='ghost' aria-label='Delete connector' onClick={() => setDeleteTarget(item)}>
+                      <Button size='icon' variant='ghost' aria-label={t('pagesD.connectors.deleteAria')} onClick={() => setDeleteTarget(item)}>
                         <IconTrash className='h-4 w-4 text-destructive' />
                       </Button>
                     </div>
@@ -359,17 +369,19 @@ export default function ConnectorsPage() {
         <Dialog open={openAdd} onOpenChange={setOpenAdd}>
           <DialogContent className='sm:max-w-lg'>
             <DialogHeader>
-              <DialogTitle>{editingId ? 'Edit CI Connector' : 'Add CI Connector'}</DialogTitle>
+              <DialogTitle>
+                {editingId ? t('pagesD.connectors.dialog.editTitle') : t('pagesD.connectors.dialog.addTitle')}
+              </DialogTitle>
               <DialogDescription>
                 {editingId
-                  ? 'Update connector metadata. Leave credentials blank to keep the existing encrypted secret.'
-                  : 'Credentials are encrypted at rest with AES-256-GCM + tenant AAD and protected by the SSRF guard.'}
+                  ? t('pagesD.connectors.dialog.editDescription')
+                  : t('pagesD.connectors.dialog.addDescription')}
               </DialogDescription>
             </DialogHeader>
             <div className='space-y-3'>
               <div className='grid gap-3 sm:grid-cols-2'>
                 <div className='space-y-1.5'>
-                  <Label>Provider</Label>
+                  <Label>{t('pagesD.connectors.dialog.provider')}</Label>
                   <select
                     disabled={Boolean(editingId)}
                     value={provider}
@@ -387,13 +399,13 @@ export default function ConnectorsPage() {
                   </select>
                 </div>
                 <div className='space-y-1.5'>
-                  <Label>Display Name</Label>
-                  <Input placeholder='e.g. Payments GitHub Actions' value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                  <Label>{t('pagesD.connectors.dialog.displayName')}</Label>
+                  <Input placeholder={t('pagesD.connectors.dialog.displayNamePlaceholder')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
                 </div>
               </div>
 
               <div className='space-y-1.5'>
-                <Label>Base URL</Label>
+                <Label>{t('pagesD.connectors.dialog.baseUrl')}</Label>
                 <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder='https://api.github.com' />
               </div>
 
@@ -401,11 +413,11 @@ export default function ConnectorsPage() {
                 <>
                   <div className='grid gap-3 sm:grid-cols-2'>
                     <div className='space-y-1.5'>
-                      <Label>Repository (owner/repo)</Label>
+                      <Label>{t('pagesD.connectors.dialog.repository')}</Label>
                       <Input placeholder='acme/payments-api' value={ownerRepo} onChange={(e) => setOwnerRepo(e.target.value)} />
                     </div>
                     <div className='space-y-1.5'>
-                      <Label>Workflow ID / File</Label>
+                      <Label>{t('pagesD.connectors.dialog.workflow')}</Label>
                       <Input placeholder='security-scan.yml' value={workflowId} onChange={(e) => setWorkflowId(e.target.value)} />
                     </div>
                   </div>
@@ -419,26 +431,45 @@ export default function ConnectorsPage() {
               {!editingId && provider === 'github_actions' && ghAuthMode === 'github_app' ? (
                 <div className='space-y-2.5'>
                   <div className='grid gap-3 sm:grid-cols-2'>
-                    <div className='space-y-1.5'><Label>App ID</Label><Input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder='123456' /></div>
-                    <div className='space-y-1.5'><Label>Installation ID</Label><Input value={installationId} onChange={(e) => setInstallationId(e.target.value)} placeholder='7890123' /></div>
+                    <div className='space-y-1.5'><Label>{t('pagesD.connectors.dialog.appId')}</Label><Input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder='123456' /></div>
+                    <div className='space-y-1.5'><Label>{t('pagesD.connectors.dialog.installationId')}</Label><Input value={installationId} onChange={(e) => setInstallationId(e.target.value)} placeholder='7890123' /></div>
                   </div>
                   <div className='space-y-1.5'>
-                    <Label>Private Key PEM</Label>
+                    <Label>{t('pagesD.connectors.dialog.privateKey')}</Label>
                     <Textarea rows={4} value={privateKeyPem} onChange={(e) => setPrivateKeyPem(e.target.value)} placeholder='-----BEGIN RSA PRIVATE KEY-----' className='font-mono text-xs' />
                   </div>
                 </div>
               ) : (
                 <div className='space-y-1.5'>
                   <Label>
-                    {editingId ? 'Rotate API Token (optional -- leave blank to keep existing)' : provider === 'github_actions' ? 'Fine-Grained PAT' : 'API Token'}
+                    {editingId
+                      ? t('pagesD.connectors.dialog.rotateToken')
+                      : provider === 'github_actions'
+                        ? t('pagesD.connectors.dialog.pat')
+                        : t('pagesD.connectors.dialog.apiToken')}
                   </Label>
-                  <Input type='password' value={token} onChange={(e) => setToken(e.target.value)} placeholder={editingId ? 'Leave blank to preserve current secret' : 'github_pat_... / token'} />
+                  <Input
+                    type='password'
+                    value={token}
+                    onChange={(e) => setToken(e.target.value)}
+                    placeholder={
+                      editingId
+                        ? t('pagesD.connectors.dialog.tokenPlaceholderEdit')
+                        : t('pagesD.connectors.dialog.tokenPlaceholderNew')
+                    }
+                  />
                 </div>
               )}
             </div>
             <DialogFooter>
-              <Button variant='outline' onClick={() => setOpenAdd(false)}>Cancel</Button>
-              <Button onClick={() => void handleSaveConnector()} disabled={saving}>{saving ? 'Saving...' : editingId ? 'Save Changes' : 'Save Connector'}</Button>
+              <Button variant='outline' onClick={() => setOpenAdd(false)}>{t('common.cancel')}</Button>
+              <Button onClick={() => void handleSaveConnector()} disabled={saving}>
+                {saving
+                  ? t('pagesD.connectors.dialog.saving')
+                  : editingId
+                    ? t('pagesD.connectors.dialog.saveChanges')
+                    : t('pagesD.connectors.dialog.save')}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -446,15 +477,15 @@ export default function ConnectorsPage() {
         <Dialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>Delete Connector?</DialogTitle>
+              <DialogTitle>{t('pagesD.connectors.dialog.deleteTitle')}</DialogTitle>
               <DialogDescription>
-                Permanently remove &quot;{deleteTarget?.name}&quot; and its encrypted credentials from this workspace. Existing scan run history will remain intact.
+                {t('pagesD.connectors.dialog.deleteDescription', { name: deleteTarget?.name ?? '' })}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant='outline' onClick={() => setDeleteTarget(null)}>Cancel</Button>
+              <Button variant='outline' onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</Button>
               <Button variant='destructive' disabled={deleting} onClick={() => void handleDeleteConnector()}>
-                {deleting ? 'Deleting...' : 'Delete Connector'}
+                {deleting ? t('pagesD.connectors.dialog.deleting') : t('pagesD.connectors.dialog.delete')}
               </Button>
             </DialogFooter>
           </DialogContent>

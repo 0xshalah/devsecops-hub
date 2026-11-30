@@ -3,6 +3,7 @@
 import type React from 'react';
 import Link from 'next/link';
 import { IconArrowLeft, IconShieldLock } from '@tabler/icons-react';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import {
   DotGridBackground,
   ObsidianGrainOverlay,
@@ -17,6 +18,7 @@ interface AuthShellProps {
   description: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  headerActions?: React.ReactNode;
   maxWidthClassName?: string;
   tone?: 'neutral' | 'emerald' | 'rose';
 }
@@ -27,9 +29,12 @@ export function AuthShell({
   description,
   children,
   footer,
+  headerActions,
   maxWidthClassName = 'max-w-md',
   tone = 'neutral'
 }: AuthShellProps) {
+  const { t } = useOptionalI18n();
+
   return (
     <div className='relative flex min-h-screen flex-col overflow-x-clip bg-[#07090D] text-zinc-100 selection:bg-amber-200/20 selection:text-amber-100'>
       <ObsidianGrainOverlay />
@@ -37,7 +42,7 @@ export function AuthShell({
       <DotGridBackground className='opacity-[0.14]' />
 
       {/* Minimal Editorial Header */}
-      <header className='relative z-20 mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6'>
+      <header className='relative z-20 mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-6'>
         <Link
           href='/'
           className='inline-flex min-h-[44px] items-center gap-2.5 rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
@@ -50,13 +55,17 @@ export function AuthShell({
           </span>
         </Link>
 
-        <Link
-          href='/'
-          className='inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-zinc-300 transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
-        >
-          <IconArrowLeft className='h-3.5 w-3.5' />
-          <span>Back to Home</span>
-        </Link>
+        <div className='flex items-center gap-2'>
+          {headerActions}
+          <Link
+            href='/'
+            aria-label={t('auth.shell.backHome')}
+            className='inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-zinc-300 transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
+          >
+            <IconArrowLeft className='h-3.5 w-3.5' />
+            <span className='hidden sm:inline'>{t('auth.shell.backHome')}</span>
+          </Link>
+        </div>
       </header>
 
       {/* Centered Liquid Glass Surface */}
@@ -93,8 +102,8 @@ export function AuthShell({
 
       {/* Minimal Security Footer */}
       <footer className='relative z-20 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-5 font-[family-name:var(--font-jetbrains-mono)] text-[10px] text-zinc-500 sm:px-6'>
-        <span>FAIL-CLOSED SECURITY CONTROL PLANE</span>
-        <span>HTTPONLY SESSIONS {'\u00B7'} ASVS V5.0</span>
+        <span>{t('auth.shell.footer.controlPlane')}</span>
+        <span>{t('auth.shell.footer.session')}</span>
       </footer>
     </div>
   );

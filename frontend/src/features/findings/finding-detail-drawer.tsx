@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
+import type { DictKey } from '@/lib/i18n/config';
 import { usePermissions } from '@/lib/permissions';
 
 export type FindingStatus = 'open' | 'in_progress' | 'resolved' | 'false_positive' | 'risk_accepted';
@@ -65,15 +67,16 @@ interface Props {
   onSubmitTriage: (findingId: string, payload: { status: FindingStatus; triage_reason: string; risk_accepted_until?: string }) => Promise<void>;
 }
 
-const STATUS_OPTIONS: { value: FindingStatus; label: string }[] = [
-  { value: 'in_progress', label: 'In Progress' },
-  { value: 'resolved', label: 'Resolved' },
-  { value: 'false_positive', label: 'False Positive' },
-  { value: 'risk_accepted', label: 'Accept Risk' },
-  { value: 'open', label: 'Reopen' }
+const STATUS_OPTIONS: { value: FindingStatus; labelKey: DictKey }[] = [
+  { value: 'in_progress', labelKey: 'pagesA.drawer.status.inProgress' },
+  { value: 'resolved', labelKey: 'pagesA.drawer.status.resolved' },
+  { value: 'false_positive', labelKey: 'pagesA.drawer.status.falsePositive' },
+  { value: 'risk_accepted', labelKey: 'pagesA.drawer.status.acceptRisk' },
+  { value: 'open', labelKey: 'pagesA.drawer.status.reopen' }
 ];
 
 export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, onSubmitTriage }: Props) {
+  const { t } = useI18n();
   const { can } = usePermissions();
   const canTriageFix = can('findings:triage_fix');
   const canTriageRisk = can('findings:triage_risk');
@@ -106,11 +109,11 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
   async function handleSubmit() {
     if (!finding) return;
     if ((status === 'false_positive' || status === 'risk_accepted') && !reason.trim()) {
-      setError('Reason is required for False Positive or Risk Accepted.');
+      setError(t('pagesA.drawer.error.reasonRequired'));
       return;
     }
     if (status === 'risk_accepted' && !expiresAt) {
-      setError('Expiration date is required when accepting risk.');
+      setError(t('pagesA.drawer.error.expiryRequired'));
       return;
     }
     setError(null);
@@ -122,7 +125,7 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
         risk_accepted_until: status === 'risk_accepted' ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : undefined
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update triage status');
+      setError(err instanceof Error ? err.message : t('pagesA.drawer.error.updateFailed'));
     } finally {
       setSaving(false);
     }
@@ -138,7 +141,7 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
             {finding.cwe_id && <Badge variant='outline' className='font-mono'>{finding.cwe_id}</Badge>}
             {finding.owasp_category && <Badge variant='outline'>{finding.owasp_category}</Badge>}
             <Badge variant={finding.sla_overdue ? 'destructive' : 'secondary'}>
-              {finding.sla_overdue ? 'SLA Overdue' : finding.status}
+              {finding.sla_overdue ? t('pagesA.drawer.slaOverdue') : finding.status}
             </Badge>
           </div>
           <SheetTitle className='text-left text-base'>{finding.title}</SheetTitle>
@@ -150,23 +153,23 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
         <div className='space-y-6 py-4'>
           <section className='space-y-3'>
             <div className='flex items-center justify-between'>
-              <h3 className='text-sm font-semibold'>Evidence & RBVM Risk Breakdown</h3>
+              <h3 className='text-sm font-semibold'>{t('pagesA.drawer.section.evidence')}</h3>
               <span className='font-mono text-sm font-semibold tabular-nums'>
-                Score {finding.composite_risk_score.toFixed(1)} / 100
+                {t('pagesA.drawer.score', { score: finding.composite_risk_score.toFixed(1) })}
               </span>
             </div>
             <div className='space-y-2 rounded-md border p-3 text-xs tabular-nums'>
-              <div><div className='mb-1 flex justify-between'><span>CVSS ({finding.cvss_score})</span><span>{breakdown.cvss_component}/35</span></div><Progress value={(breakdown.cvss_component / 35) * 100} /></div>
-              <div><div className='mb-1 flex justify-between'><span>FIRST EPSS ({(finding.epss_score * 100).toFixed(1)}%)</span><span>{breakdown.epss_component}/30</span></div><Progress value={(breakdown.epss_component / 30) * 100} /></div>
-              <div><div className='mb-1 flex justify-between'><span>CISA KEV ({finding.is_kev ? 'Active' : 'No'})</span><span>{breakdown.kev_component}/25</span></div><Progress value={(breakdown.kev_component / 25) * 100} /></div>
-              <div><div className='mb-1 flex justify-between'><span>Asset Exposure ({finding.exposure})</span><span>{breakdown.exposure_component}/15</span></div><Progress value={(breakdown.exposure_component / 15) * 100} /></div>
+              <div><div className='mb-1 flex justify-between'><span>{t('pagesA.drawer.rbvm.cvss', { score: finding.cvss_score })}</span><span>{breakdown.cvss_component}/35</span></div><Progress value={(breakdown.cvss_component / 35) * 100} /></div>
+              <div><div className='mb-1 flex justify-between'><span>{t('pagesA.drawer.rbvm.epss', { pct: (finding.epss_score * 100).toFixed(1) })}</span><span>{breakdown.epss_component}/30</span></div><Progress value={(breakdown.epss_component / 30) * 100} /></div>
+              <div><div className='mb-1 flex justify-between'><span>{t('pagesA.drawer.rbvm.kev', { state: finding.is_kev ? t('pagesA.drawer.kev.active') : t('pagesA.drawer.kev.inactive') })}</span><span>{breakdown.kev_component}/25</span></div><Progress value={(breakdown.kev_component / 25) * 100} /></div>
+              <div><div className='mb-1 flex justify-between'><span>{t('pagesA.drawer.rbvm.assetExposure', { value: finding.exposure })}</span><span>{breakdown.exposure_component}/15</span></div><Progress value={(breakdown.exposure_component / 15) * 100} /></div>
             </div>
             {finding.snippet && (
               <pre className='bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs'>{finding.snippet}</pre>
             )}
             {finding.remediation_hint && (
               <div className='rounded-md border p-3 text-xs'>
-                <div className='mb-1 font-semibold'>Remediation Guidance</div>
+                <div className='mb-1 font-semibold'>{t('pagesA.drawer.remediation')}</div>
                 <p className='text-muted-foreground'>{finding.remediation_hint}</p>
               </div>
             )}
@@ -174,40 +177,40 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
 
           <section className='space-y-3 border-t pt-4'>
             <div className='flex items-center justify-between'>
-              <h3 className='text-sm font-semibold'>Triage Action</h3>
-              {!canTriageFix && <Badge variant='outline'>Read-Only</Badge>}
+              <h3 className='text-sm font-semibold'>{t('pagesA.drawer.triage.title')}</h3>
+              {!canTriageFix && <Badge variant='outline'>{t('pagesA.drawer.triage.readOnly')}</Badge>}
             </div>
             {!canTriageFix ? (
-              <p className='text-muted-foreground text-xs'>Your role has read-only access to findings.</p>
+              <p className='text-muted-foreground text-xs'>{t('pagesA.drawer.triage.readOnlyHint')}</p>
             ) : (<>
             <div className='flex flex-wrap gap-1.5'>
               {STATUS_OPTIONS.filter((opt) => (opt.value === 'false_positive' || opt.value === 'risk_accepted' ? canTriageRisk : true)).map((opt) => (
                 <Button key={opt.value} size='sm' variant={status === opt.value ? 'default' : 'outline'} onClick={() => setStatus(opt.value)}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </Button>
               ))}
             </div>
             <div className='space-y-1.5'>
-              <Label htmlFor='triage-reason'>Reason {(status === 'false_positive' || status === 'risk_accepted') ? '(required)' : '(optional)'}</Label>
-              <Textarea id='triage-reason' rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder='Document justification for audit trail...' />
+              <Label htmlFor='triage-reason'>{t('pagesA.drawer.triage.reasonLabel')} {(status === 'false_positive' || status === 'risk_accepted') ? t('pagesA.drawer.triage.required') : t('pagesA.drawer.triage.optional')}</Label>
+              <Textarea id='triage-reason' rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('pagesA.drawer.triage.reasonPlaceholder')} />
             </div>
             {status === 'risk_accepted' && (
               <div className='space-y-1.5'>
-                <Label htmlFor='triage-expiry'>Expires At (max {maxAcceptanceDays} days)</Label>
+                <Label htmlFor='triage-expiry'>{t('pagesA.drawer.triage.expiresLabel', { days: maxAcceptanceDays })}</Label>
                 <Input id='triage-expiry' type='date' min={minDate} max={maxDate} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
               </div>
             )}
             {error && <p className='text-destructive text-xs'>{error}</p>}
             <Button onClick={handleSubmit} disabled={saving} className='w-full'>
-              {saving ? 'Updating...' : 'Apply Triage Decision'}
+              {saving ? t('pagesA.drawer.triage.updating') : t('pagesA.drawer.triage.submit')}
             </Button>
             </>)} 
           </section>
 
           <section className='space-y-2 border-t pt-4'>
-            <h3 className='text-sm font-semibold'>Activity & Audit Trail</h3>
+            <h3 className='text-sm font-semibold'>{t('pagesA.drawer.audit.title')}</h3>
             {(finding.audit_trail ?? []).length === 0 ? (
-              <p className='text-muted-foreground text-xs'>No triage transitions recorded yet.</p>
+              <p className='text-muted-foreground text-xs'>{t('pagesA.drawer.audit.empty')}</p>
             ) : (
               <div className='space-y-2'>
                 {(finding.audit_trail ?? []).map((entry) => (

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { IconPlayerPlay, IconUpload } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ interface ServiceChoice {
 }
 
 export default function ScanRunsPage() {
+  const { t } = useI18n();
   const { me, can, loading: permLoading } = usePermissions();
   const canRead = can('scans:read');
   const canTrigger = can('scans:trigger');
@@ -65,7 +67,7 @@ export default function ScanRunsPage() {
   const [services, setServices] = useState<ServiceChoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState(false);
 
   // Trigger scan modal state
   const [triggerOpen, setTriggerOpen] = useState(false);
@@ -174,7 +176,11 @@ export default function ScanRunsPage() {
   });
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return (
+      <PageContainer>
+        <div className='p-6 text-sm text-muted-foreground'>{t('pagesB.common.loadingPermissions')}</div>
+      </PageContainer>
+    );
   }
   if (!canRead) {
     return <AccessRestricted requiredPermission='scans:read' />;
@@ -195,10 +201,10 @@ export default function ScanRunsPage() {
     setTriggering(false);
     if (!res?.ok) {
       const body = res ? await res.json().catch(() => ({})) : {};
-      toast.error(body.detail || 'Failed to trigger scan run.');
+      toast.error(body.detail || t('pagesB.scanRuns.toast.triggerFailed'));
       return;
     }
-    toast.success('Scan run queued and recorded in audit log.');
+    toast.success(t('pagesB.scanRuns.toast.triggered'));
     setTriggerOpen(false);
     void fetchRuns();
   }
@@ -207,23 +213,23 @@ export default function ScanRunsPage() {
     e.preventDefault();
     if (!canTrigger || !sarifServiceId.trim() || !sarifFile) return;
     if (sarifFile.size > MAX_SARIF_BYTES) {
-      toast.error('SARIF file exceeds the 18 MB upload limit.');
+      toast.error(t('pagesB.scanRuns.toast.fileTooLarge'));
       return;
     }
     const resolvedScanner = sarifScanner === 'custom' ? customScanner.trim() : sarifScanner;
     if (!resolvedScanner || !SAFE_SCANNER_RE.test(resolvedScanner)) {
-      toast.error('Scanner name must be 1-64 alphanumeric characters (., _, - allowed).');
+      toast.error(t('pagesB.scanRuns.toast.scannerInvalid'));
       return;
     }
     let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(await sarifFile.text()) as Record<string, unknown>;
     } catch {
-      toast.error('Selected SARIF file is not valid JSON.');
+      toast.error(t('pagesB.scanRuns.toast.invalidJson'));
       return;
     }
     if (parsed.version !== '2.1.0' || !Array.isArray(parsed.runs)) {
-      toast.error('File must be a valid SARIF 2.1.0 document with a runs array.');
+      toast.error(t('pagesB.scanRuns.toast.invalidSarif'));
       return;
     }
 
@@ -243,13 +249,13 @@ export default function ScanRunsPage() {
     setSarifUploading(false);
     if (!res?.ok) {
       const body = res ? await res.json().catch(() => ({})) : {};
-      toast.error(body.detail || 'Failed to ingest SARIF report.');
+      toast.error(body.detail || t('pagesB.scanRuns.toast.ingestFailed'));
       return;
     }
     const data = await res.json().catch(() => ({}));
     const verdict = String(data.gate_decision ?? data.policy_verdict ?? 'PASS').toUpperCase();
     const count = Number(data.findings_count ?? data.ingested_findings ?? 0);
-    toast.success(`SARIF ingested: Policy Gate ${verdict} (${count} finding(s)).`);
+    toast.success(t('pagesB.scanRuns.toast.ingestSuccess', { verdict, count }));
     setSarifOpen(false);
     setSarifFile(null);
     setSarifGitSha('');
@@ -258,11 +264,11 @@ export default function ScanRunsPage() {
 
   async function handleDownloadSarif(run: ScanRunItem) {
     setDownloadingId(run.id);
-    setNotice(null);
+    setNotice(false);
     try {
       const res = await apiFetch(`/api/v1/scan-runs/${run.id}/sarif`);
       if (!res.ok) {
-        setNotice('SARIF archive is unavailable or has been pruned.');
+        setNotice(true);
         return;
       }
       const blob = await res.blob();
@@ -284,10 +290,8 @@ export default function ScanRunsPage() {
       <div className='flex flex-1 flex-col space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>Scan Runs</h1>
-            <p className='text-muted-foreground text-sm'>
-              Live CI/CD security pipeline executions, Policy Gate verdicts, and archived SARIF bundles.
-            </p>
+            <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesB.scanRuns.title')}</h1>
+            <p className='text-muted-foreground text-sm'>{t('pagesB.scanRuns.description')}</p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
             <Badge
@@ -303,53 +307,57 @@ export default function ScanRunsPage() {
                   rtStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
-              {rtStatus === 'live' ? 'Live' : 'Reconnecting'}
+              {rtStatus === 'live' ? t('pagesB.common.live') : t('pagesB.common.reconnecting')}
             </Badge>
             {rtStatus !== 'live' && (
               <Button size='sm' variant='outline' onClick={reconnect}>
-                Reconnect
+                {t('pagesB.common.reconnect')}
               </Button>
             )}
             <Button size='sm' variant='outline' onClick={() => void fetchRuns()} disabled={loading}>
-              Refresh
+              {t('pagesB.scanRuns.refresh')}
             </Button>
             {canTrigger && (
               <>
                 <Button size='sm' variant='outline' onClick={() => setSarifOpen(true)}>
                   <IconUpload className='mr-1.5 h-4 w-4' />
-                  Upload SARIF
+                  {t('pagesB.scanRuns.uploadSarif')}
                 </Button>
                 <Button size='sm' onClick={() => setTriggerOpen(true)}>
                   <IconPlayerPlay className='mr-1.5 h-4 w-4' />
-                  Run Scan
+                  {t('pagesB.scanRuns.runScan')}
                 </Button>
               </>
             )}
           </div>
         </div>
 
-        {notice && <p className='text-destructive rounded-md border px-3 py-2 text-sm'>{notice}</p>}
+        {notice && (
+          <p className='text-destructive rounded-md border px-3 py-2 text-sm'>
+            {t('pagesB.scanRuns.notice.sarifUnavailable')}
+          </p>
+        )}
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent Pipeline Runs</CardTitle>
-            <CardDescription>Updates stream automatically via read-only live channel.</CardDescription>
+            <CardTitle>{t('pagesB.scanRuns.card.title')}</CardTitle>
+            <CardDescription>{t('pagesB.scanRuns.card.description')}</CardDescription>
           </CardHeader>
           <CardContent>
             {loading && runs.length === 0 ? (
-              <p className='text-muted-foreground text-sm'>Loading scan runs...</p>
+              <p className='text-muted-foreground text-sm'>{t('pagesB.scanRuns.loading')}</p>
             ) : runs.length === 0 ? (
-              <p className='text-muted-foreground text-sm'>No scan runs recorded yet.</p>
+              <p className='text-muted-foreground text-sm'>{t('pagesB.scanRuns.empty')}</p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Service</TableHead>
-                    <TableHead>Scanner</TableHead>
-                    <TableHead>Branch / SHA</TableHead>
-                    <TableHead>Verdict</TableHead>
-                    <TableHead className='text-right'>Findings</TableHead>
-                    <TableHead>SARIF Archive</TableHead>
+                    <TableHead>{t('pagesB.scanRuns.table.service')}</TableHead>
+                    <TableHead>{t('pagesB.scanRuns.table.scanner')}</TableHead>
+                    <TableHead>{t('pagesB.scanRuns.table.branchSha')}</TableHead>
+                    <TableHead>{t('pagesB.scanRuns.table.verdict')}</TableHead>
+                    <TableHead className='text-right'>{t('pagesB.scanRuns.table.findings')}</TableHead>
+                    <TableHead>{t('pagesB.scanRuns.table.sarif')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -382,14 +390,16 @@ export default function ScanRunsPage() {
                             disabled={downloadingId === run.id}
                             onClick={() => void handleDownloadSarif(run)}
                           >
-                            {downloadingId === run.id ? 'Downloading...' : 'Download SARIF'}
+                            {downloadingId === run.id
+                              ? t('pagesB.scanRuns.sarif.downloading')
+                              : t('pagesB.scanRuns.sarif.download')}
                           </Button>
                         ) : run.sarif_archive_status === 'pruned' ? (
-                          <Badge variant='secondary'>Pruned</Badge>
+                          <Badge variant='secondary'>{t('pagesB.scanRuns.sarif.pruned')}</Badge>
                         ) : run.sarif_archive_status === 'failed' ? (
-                          <Badge variant='destructive'>Archive Failed</Badge>
+                          <Badge variant='destructive'>{t('pagesB.scanRuns.sarif.failed')}</Badge>
                         ) : (
-                          <Badge variant='outline'>Pending</Badge>
+                          <Badge variant='outline'>{t('pagesB.scanRuns.sarif.pending')}</Badge>
                         )}
                       </TableCell>
                     </TableRow>
@@ -403,14 +413,12 @@ export default function ScanRunsPage() {
         <Dialog open={triggerOpen} onOpenChange={setTriggerOpen}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>Trigger Scan-Only Run</DialogTitle>
-              <DialogDescription>
-                Queue a non-deploying security scan for a tracked service and branch.
-              </DialogDescription>
+              <DialogTitle>{t('pagesB.scanRuns.trigger.title')}</DialogTitle>
+              <DialogDescription>{t('pagesB.scanRuns.trigger.description')}</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleTriggerScan} className='space-y-4'>
               <div className='space-y-1.5'>
-                <Label htmlFor='trig-svc'>Service</Label>
+                <Label htmlFor='trig-svc'>{t('pagesB.scanRuns.trigger.service')}</Label>
                 {services.length > 0 ? (
                   <select
                     id='trig-svc'
@@ -433,14 +441,14 @@ export default function ScanRunsPage() {
                   <Input
                     id='trig-svc'
                     required
-                    placeholder='Service ID or name'
+                    placeholder={t('pagesB.scanRuns.trigger.servicePlaceholder')}
                     value={selectedServiceId}
                     onChange={(e) => setSelectedServiceId(e.target.value)}
                   />
                 )}
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='trig-branch'>Branch / Git Ref</Label>
+                <Label htmlFor='trig-branch'>{t('pagesB.scanRuns.trigger.branch')}</Label>
                 <Input
                   id='trig-branch'
                   required
@@ -450,9 +458,11 @@ export default function ScanRunsPage() {
                 />
               </div>
               <DialogFooter>
-                <Button type='button' variant='outline' onClick={() => setTriggerOpen(false)}>Cancel</Button>
+                <Button type='button' variant='outline' onClick={() => setTriggerOpen(false)}>
+                  {t('pagesB.scanRuns.trigger.cancel')}
+                </Button>
                 <Button type='submit' disabled={triggering || !selectedServiceId.trim()}>
-                  {triggering ? 'Queueing...' : 'Trigger Scan'}
+                  {triggering ? t('pagesB.scanRuns.trigger.queueing') : t('pagesB.scanRuns.trigger.submit')}
                 </Button>
               </DialogFooter>
             </form>
@@ -462,14 +472,12 @@ export default function ScanRunsPage() {
         <Dialog open={sarifOpen} onOpenChange={setSarifOpen}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>Upload SARIF 2.1.0 Report</DialogTitle>
-              <DialogDescription>
-                Import a local Semgrep, Trivy, Gitleaks, or Bandit SARIF 2.1.0 file (max 18 MB) for live RBVM scoring and Policy Gate evaluation.
-              </DialogDescription>
+              <DialogTitle>{t('pagesB.scanRuns.sarifDialog.title')}</DialogTitle>
+              <DialogDescription>{t('pagesB.scanRuns.sarifDialog.description')}</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleUploadSarif} className='space-y-4'>
               <div className='space-y-1.5'>
-                <Label htmlFor='sarif-svc'>Service</Label>
+                <Label htmlFor='sarif-svc'>{t('pagesB.scanRuns.sarifDialog.service')}</Label>
                 {services.length > 0 ? (
                   <select
                     id='sarif-svc'
@@ -495,7 +503,7 @@ export default function ScanRunsPage() {
               </div>
               <div className='grid gap-3 sm:grid-cols-2'>
                 <div className='space-y-1.5'>
-                  <Label htmlFor='sarif-scanner'>Scanner</Label>
+                  <Label htmlFor='sarif-scanner'>{t('pagesB.scanRuns.sarifDialog.scanner')}</Label>
                   <select
                     id='sarif-scanner'
                     value={sarifScanner}
@@ -506,11 +514,11 @@ export default function ScanRunsPage() {
                     <option value='trivy'>Trivy</option>
                     <option value='gitleaks'>Gitleaks</option>
                     <option value='bandit'>Bandit</option>
-                    <option value='custom'>Custom...</option>
+                    <option value='custom'>{t('pagesB.scanRuns.sarifDialog.scannerCustomOption')}</option>
                   </select>
                 </div>
                 <div className='space-y-1.5'>
-                  <Label htmlFor='sarif-branch'>Branch</Label>
+                  <Label htmlFor='sarif-branch'>{t('pagesB.scanRuns.sarifDialog.branch')}</Label>
                   <Input
                     id='sarif-branch'
                     required
@@ -521,7 +529,7 @@ export default function ScanRunsPage() {
               </div>
               {sarifScanner === 'custom' && (
                 <div className='space-y-1.5'>
-                  <Label htmlFor='sarif-custom-scanner'>Custom Scanner Name</Label>
+                  <Label htmlFor='sarif-custom-scanner'>{t('pagesB.scanRuns.sarifDialog.customScanner')}</Label>
                   <Input
                     id='sarif-custom-scanner'
                     required
@@ -532,17 +540,17 @@ export default function ScanRunsPage() {
                 </div>
               )}
               <div className='space-y-1.5'>
-                <Label htmlFor='sarif-sha'>Git SHA (optional)</Label>
+                <Label htmlFor='sarif-sha'>{t('pagesB.scanRuns.sarifDialog.gitSha')}</Label>
                 <Input
                   id='sarif-sha'
-                  placeholder='Auto-generated if left blank'
+                  placeholder={t('pagesB.scanRuns.sarifDialog.gitShaPlaceholder')}
                   value={sarifGitSha}
                   onChange={(e) => setSarifGitSha(e.target.value)}
                   className='font-mono text-xs'
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='sarif-file'>SARIF 2.1.0 File (.sarif / .json)</Label>
+                <Label htmlFor='sarif-file'>{t('pagesB.scanRuns.sarifDialog.file')}</Label>
                 <Input
                   id='sarif-file'
                   type='file'
@@ -552,9 +560,13 @@ export default function ScanRunsPage() {
                 />
               </div>
               <DialogFooter>
-                <Button type='button' variant='outline' onClick={() => setSarifOpen(false)}>Cancel</Button>
+                <Button type='button' variant='outline' onClick={() => setSarifOpen(false)}>
+                  {t('pagesB.scanRuns.sarifDialog.cancel')}
+                </Button>
                 <Button type='submit' disabled={sarifUploading || !sarifFile}>
-                  {sarifUploading ? 'Evaluating...' : 'Upload & Evaluate'}
+                  {sarifUploading
+                    ? t('pagesB.scanRuns.sarifDialog.evaluating')
+                    : t('pagesB.scanRuns.sarifDialog.submit')}
                 </Button>
               </DialogFooter>
             </form>

@@ -17,6 +17,7 @@ import {
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
 import { EvidenceExportMenu } from '@/components/evidence-export-menu';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -108,17 +109,18 @@ function shortDigest(d: string) {
   return d.length > 22 ? `${d.slice(0, 19)}...` : d;
 }
 
-function copyText(val: string, label: string) {
-  if (!val) return;
-  void navigator.clipboard.writeText(val);
-  toast.success(`Copied ${label}`);
-}
-
 export default function SupplyChainPage() {
+  const { t } = useOptionalI18n();
   const searchParams = useSearchParams();
   const { can, loading: permLoading } = usePermissions();
   const canRead = can('sbom:read');
   const canWrite = can('sbom:write');
+
+  function copyValue(val: string, label: string) {
+    if (!val) return;
+    void navigator.clipboard.writeText(val);
+    toast.success(t('pagesC.supplyChain.toast.copied', { label }));
+  }
 
   const initialTab = searchParams.get('tab') || 'search';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -238,7 +240,7 @@ export default function SupplyChainPage() {
   }, [permLoading, canRead]);
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesC.common.loadingPermissions')}</div></PageContainer>;
   }
   if (!canRead) {
     return <AccessRestricted requiredPermission='sbom:read' />;
@@ -257,25 +259,25 @@ export default function SupplyChainPage() {
     e.preventDefault();
     if (!canWrite || !sbomServiceId.trim() || !sbomFile) return;
     if (sbomFile.size > MAX_UPLOAD_BYTES) {
-      toast.error('SBOM file exceeds the 18 MB upload limit.');
+      toast.error(t('pagesC.supplyChain.toast.fileTooLarge'));
       return;
     }
     const cleanDigest = sbomDigest.trim().toLowerCase();
     if (cleanDigest && !SHA256_DIGEST_RE.test(cleanDigest)) {
-      toast.error('Artifact digest must match sha256:<64 hex chars>.');
+      toast.error(t('pagesC.supplyChain.toast.digestInvalid'));
       return;
     }
     let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(await sbomFile.text()) as Record<string, unknown>;
     } catch {
-      toast.error('Selected file is not valid JSON.');
+      toast.error(t('pagesC.supplyChain.toast.invalidJson'));
       return;
     }
     const isCycloneDx = parsed.bomFormat === 'CycloneDX';
     const isSpdx = typeof parsed.spdxVersion === 'string' && parsed.spdxVersion.startsWith('SPDX-2.');
     if (!isCycloneDx && !isSpdx) {
-      toast.error('SBOM must be CycloneDX (bomFormat: CycloneDX) or SPDX 2.x (spdxVersion: SPDX-2.*).');
+      toast.error(t('pagesC.supplyChain.toast.invalidFormat'));
       return;
     }
 
@@ -292,12 +294,12 @@ export default function SupplyChainPage() {
     setSbomUploading(false);
     if (!res?.ok) {
       const err = res ? await res.json().catch(() => ({})) : {};
-      toast.error(err.detail || 'Failed to ingest SBOM.');
+      toast.error(err.detail || t('pagesC.supplyChain.toast.ingestFailed'));
       return;
     }
     const data = await res.json().catch(() => ({}));
     const count = Number(data.component_count ?? 0);
-    toast.success(`SBOM ingested successfully (${count} component(s) indexed).`);
+    toast.success(t('pagesC.supplyChain.toast.ingestSuccess', { count }));
     setSbomOpen(false);
     setSbomFile(null);
     setSbomDigest('');
@@ -310,12 +312,12 @@ export default function SupplyChainPage() {
     if (!canWrite || !attServiceId.trim() || !attImageRef.trim()) return;
     const cleanDigest = attImageDigest.trim().toLowerCase();
     if (!SHA256_DIGEST_RE.test(cleanDigest)) {
-      toast.error('Image digest must strictly match sha256:<64 hex chars>.');
+      toast.error(t('pagesC.supplyChain.toast.imageDigestInvalid'));
       return;
     }
     const parsedRekor = attRekorIdx.trim() ? Number(attRekorIdx.trim()) : null;
     if (parsedRekor !== null && (!Number.isInteger(parsedRekor) || parsedRekor < 0)) {
-      toast.error('Rekor log index must be a non-negative integer.');
+      toast.error(t('pagesC.supplyChain.toast.rekorInvalid'));
       return;
     }
 
@@ -336,10 +338,10 @@ export default function SupplyChainPage() {
     setAttSaving(false);
     if (!res?.ok) {
       const err = res ? await res.json().catch(() => ({})) : {};
-      toast.error(err.detail || 'Failed to record attestation.');
+      toast.error(err.detail || t('pagesC.supplyChain.toast.recordFailed'));
       return;
     }
-    toast.success('Cosign attestation recorded.');
+    toast.success(t('pagesC.supplyChain.toast.recordSuccess'));
     setAttOpen(false);
     setAttImageRef('');
     setAttImageDigest('');
@@ -353,21 +355,19 @@ export default function SupplyChainPage() {
       <div className='flex flex-1 flex-col space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>Supply Chain &amp; SBOM</h1>
-            <p className='text-muted-foreground text-sm'>
-              Cross-service CVE/package search, CycloneDX &amp; SPDX inventory, and Cosign digest verification.
-            </p>
+            <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesC.supplyChain.title')}</h1>
+            <p className='text-muted-foreground text-sm'>{t('pagesC.supplyChain.description')}</p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
             {canWrite && (
               <>
                 <Button size='sm' variant='outline' onClick={() => setSbomOpen(true)}>
                   <Upload className='mr-1.5 h-4 w-4' />
-                  Upload SBOM
+                  {t('pagesC.supplyChain.actions.uploadSbom')}
                 </Button>
                 <Button size='sm' variant='outline' onClick={() => setAttOpen(true)}>
                   <ShieldCheck className='mr-1.5 h-4 w-4' />
-                  Record Attestation
+                  {t('pagesC.supplyChain.actions.recordAttestation')}
                 </Button>
               </>
             )}
@@ -377,17 +377,21 @@ export default function SupplyChainPage() {
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className='space-y-4'>
           <TabsList>
-            <TabsTrigger value='search'>Cross-Service CVE &amp; Package Search</TabsTrigger>
-            <TabsTrigger value='inventory'>SBOM Inventory ({docs.length})</TabsTrigger>
-            <TabsTrigger value='attestations'>Cosign Attestations ({attSummary.total})</TabsTrigger>
+            <TabsTrigger value='search'>{t('pagesC.supplyChain.tabs.search')}</TabsTrigger>
+            <TabsTrigger value='inventory'>
+              {t('pagesC.supplyChain.tabs.inventory', { count: docs.length })}
+            </TabsTrigger>
+            <TabsTrigger value='attestations'>
+              {t('pagesC.supplyChain.tabs.attestations', { count: attSummary.total })}
+            </TabsTrigger>
           </TabsList>
 
           {/* Tab 1: Cross-Service CVE & Package Search */}
           <TabsContent value='search' className='space-y-4'>
             <Card>
               <CardHeader className='pb-3'>
-                <CardTitle className='text-base'>Search Across Microservices</CardTitle>
-                <CardDescription>Query by CVE ID, package name, or PURL to locate impacted services and artifact digests.</CardDescription>
+                <CardTitle className='text-base'>{t('pagesC.supplyChain.search.title')}</CardTitle>
+                <CardDescription>{t('pagesC.supplyChain.search.description')}</CardDescription>
               </CardHeader>
               <CardContent className='space-y-4'>
                 <form
@@ -402,27 +406,31 @@ export default function SupplyChainPage() {
                     <Input
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder='CVE-2026-... or pkg:npm/lodash'
+                      placeholder={t('pagesC.supplyChain.search.placeholder')}
                       className='pl-8'
                     />
                   </div>
                   <select
-                    aria-label='Filter by ecosystem'
+                    aria-label={t('pagesC.supplyChain.search.ecosystemAria')}
                     value={ecosystem}
                     onChange={(e) => setEcosystem(e.target.value)}
                     className='bg-background h-9 rounded-md border px-3 text-sm'
                   >
-                    <option value=''>All Ecosystems</option>
+                    <option value=''>{t('pagesC.supplyChain.search.allEcosystems')}</option>
                     {['npm', 'pypi', 'golang', 'maven', 'apk', 'deb', 'cargo', 'oci'].map((eco) => (
                       <option key={eco} value={eco}>{eco}</option>
                     ))}
                   </select>
                   <div className='flex items-center gap-2'>
                     <Switch id='sbom-kev-only' checked={kevOnly} onCheckedChange={setKevOnly} />
-                    <Label htmlFor='sbom-kev-only' className='text-xs'>KEV Only</Label>
+                    <Label htmlFor='sbom-kev-only' className='text-xs'>
+                      {t('pagesC.supplyChain.search.kevOnly')}
+                    </Label>
                   </div>
                   <Button type='submit' size='sm' disabled={searchLoading}>
-                    {searchLoading ? 'Searching...' : 'Search'}
+                    {searchLoading
+                      ? t('pagesC.supplyChain.search.searching')
+                      : t('pagesC.supplyChain.search.submit')}
                   </Button>
                 </form>
 
@@ -430,19 +438,23 @@ export default function SupplyChainPage() {
                   <table className='w-full text-left text-sm'>
                     <thead className='bg-muted/50 text-muted-foreground text-xs uppercase'>
                       <tr>
-                        <th className='px-3 py-2'>Service</th>
-                        <th className='px-3 py-2'>Package / Component</th>
-                        <th className='px-3 py-2'>Ecosystem &amp; License</th>
-                        <th className='px-3 py-2'>Artifact Digest</th>
-                        <th className='px-3 py-2'>Risk Intel</th>
-                        <th className='px-3 py-2 text-right'>Findings</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.table.service')}</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.table.package')}</th>
+                        <th className='px-3 py-2'>
+                          {t('pagesC.supplyChain.table.ecosystemLicense')}
+                        </th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.table.artifactDigest')}</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.table.riskIntel')}</th>
+                        <th className='px-3 py-2 text-right'>
+                          {t('pagesC.supplyChain.table.findings')}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className='divide-y'>
                       {searchItems.length === 0 ? (
                         <tr>
                           <td colSpan={6} className='text-muted-foreground px-3 py-8 text-center text-sm'>
-                            No matching SBOM components or CVE correlations found.
+                            {t('pagesC.supplyChain.search.empty')}
                           </td>
                         </tr>
                       ) : (
@@ -455,11 +467,11 @@ export default function SupplyChainPage() {
                             </td>
                             <td className='px-3 py-2.5'>
                               <Badge variant='outline' className='mr-1.5 text-xs'>{item.ecosystem}</Badge>
-                              <span className='text-muted-foreground text-xs'>{item.license_expression || 'Unknown'}</span>
+                              <span className='text-muted-foreground text-xs'>{item.license_expression || t('pagesC.supplyChain.table.licenseUnknown')}</span>
                             </td>
                             <td className='px-3 py-2.5 font-mono text-xs'>
                               {item.artifact_digest ? (
-                                <button type='button' onClick={() => copyText(item.artifact_digest, 'digest')} className='hover:text-foreground text-muted-foreground inline-flex items-center gap-1'>
+                                <button type='button' onClick={() => copyValue(item.artifact_digest, t('pagesC.supplyChain.copy.digest'))} className='hover:text-foreground text-muted-foreground inline-flex items-center gap-1'>
                                   {shortDigest(item.artifact_digest)}
                                   <Copy className='h-3 w-3' />
                                 </button>
@@ -476,7 +488,8 @@ export default function SupplyChainPage() {
                             </td>
                             <td className='px-3 py-2.5 text-right'>
                               <Link href={`/dashboard/findings?service_id=${item.service_id}&status=open`} className='text-primary inline-flex items-center gap-1 text-xs hover:underline'>
-                                Drill down <ExternalLink className='h-3 w-3' />
+                                {t('pagesC.supplyChain.table.drillDown')}{' '}
+                                <ExternalLink className='h-3 w-3' />
                               </Link>
                             </td>
                           </tr>
@@ -493,27 +506,27 @@ export default function SupplyChainPage() {
           <TabsContent value='inventory'>
             <Card>
               <CardHeader>
-                <CardTitle className='text-base'>Ingested SBOM Documents</CardTitle>
-                <CardDescription>Click any SBOM document to inspect its parsed components and license expressions.</CardDescription>
+                <CardTitle className='text-base'>{t('pagesC.supplyChain.inventory.title')}</CardTitle>
+                <CardDescription>{t('pagesC.supplyChain.inventory.description')}</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className='overflow-x-auto rounded-md border'>
                   <table className='w-full text-left text-sm'>
                     <thead className='bg-muted/50 text-muted-foreground text-xs uppercase'>
                       <tr>
-                        <th className='px-3 py-2'>Service</th>
-                        <th className='px-3 py-2'>Format</th>
-                        <th className='px-3 py-2'>Generator Tool</th>
-                        <th className='px-3 py-2'>Components</th>
-                        <th className='px-3 py-2'>Artifact Digest</th>
-                        <th className='px-3 py-2'>Ingested</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.table.service')}</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.inventory.format')}</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.inventory.tool')}</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.inventory.components')}</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.inventory.digest')}</th>
+                        <th className='px-3 py-2'>{t('pagesC.supplyChain.inventory.ingested')}</th>
                       </tr>
                     </thead>
                     <tbody className='divide-y'>
                       {docsLoading ? (
-                        <tr><td colSpan={6} className='text-muted-foreground px-3 py-8 text-center'>Loading SBOM inventory...</td></tr>
+                        <tr><td colSpan={6} className='text-muted-foreground px-3 py-8 text-center'>{t('pagesC.supplyChain.inventory.loading')}</td></tr>
                       ) : docs.length === 0 ? (
-                        <tr><td colSpan={6} className='text-muted-foreground px-3 py-8 text-center'>No SBOM documents ingested yet.</td></tr>
+                        <tr><td colSpan={6} className='text-muted-foreground px-3 py-8 text-center'>{t('pagesC.supplyChain.inventory.empty')}</td></tr>
                       ) : (
                         docs.map((doc) => (
                           <tr key={doc.id} onClick={() => void openDocDrawer(doc.id)} className='hover:bg-muted/40 cursor-pointer'>
@@ -525,7 +538,7 @@ export default function SupplyChainPage() {
                             <td className='px-3 py-2.5 font-mono text-xs'>{doc.component_count}</td>
                             <td className='px-3 py-2.5 font-mono text-xs' onClick={(e) => e.stopPropagation()}>
                               {doc.artifact_digest ? (
-                                <button type='button' onClick={() => copyText(doc.artifact_digest, 'artifact digest')} className='hover:text-foreground text-muted-foreground inline-flex items-center gap-1'>
+                                <button type='button' onClick={() => copyValue(doc.artifact_digest, t('pagesC.supplyChain.copy.artifactDigest'))} className='hover:text-foreground text-muted-foreground inline-flex items-center gap-1'>
                                   {shortDigest(doc.artifact_digest)} <Copy className='h-3 w-3' />
                                 </button>
                               ) : '-'}
@@ -546,21 +559,21 @@ export default function SupplyChainPage() {
           {/* Tab 3: Cosign Attestations */}
           <TabsContent value='attestations' className='space-y-4'>
             <div className='grid gap-3 sm:grid-cols-3'>
-              <Card><CardHeader className='pb-2'><CardDescription>Verified Digests</CardDescription><CardTitle className='text-2xl text-emerald-600 tabular-nums'>{attSummary.verified}</CardTitle></CardHeader></Card>
-              <Card><CardHeader className='pb-2'><CardDescription>Failed Verification</CardDescription><CardTitle className='text-destructive text-2xl tabular-nums'>{attSummary.failed}</CardTitle></CardHeader></Card>
-              <Card><CardHeader className='pb-2'><CardDescription>Unsigned / Unverified</CardDescription><CardTitle className='text-2xl text-amber-600 tabular-nums'>{attSummary.unsigned + attSummary.unverified}</CardTitle></CardHeader></Card>
+              <Card><CardHeader className='pb-2'><CardDescription>{t('pagesC.supplyChain.attestations.kpi.verified')}</CardDescription><CardTitle className='text-2xl text-emerald-600 tabular-nums'>{attSummary.verified}</CardTitle></CardHeader></Card>
+              <Card><CardHeader className='pb-2'><CardDescription>{t('pagesC.supplyChain.attestations.kpi.failed')}</CardDescription><CardTitle className='text-destructive text-2xl tabular-nums'>{attSummary.failed}</CardTitle></CardHeader></Card>
+              <Card><CardHeader className='pb-2'><CardDescription>{t('pagesC.supplyChain.attestations.kpi.unverified')}</CardDescription><CardTitle className='text-2xl text-amber-600 tabular-nums'>{attSummary.unsigned + attSummary.unverified}</CardTitle></CardHeader></Card>
             </div>
 
             <Card>
               <CardHeader>
-                <CardTitle className='text-base'>Cosign &amp; Sigstore Digest Viewer</CardTitle>
-                <CardDescription>Immutable container digests bound to Fulcio signer identities, OIDC issuers, and Rekor transparency logs.</CardDescription>
+                <CardTitle className='text-base'>{t('pagesC.supplyChain.attestations.title')}</CardTitle>
+                <CardDescription>{t('pagesC.supplyChain.attestations.description')}</CardDescription>
               </CardHeader>
               <CardContent className='space-y-3'>
                 {attLoading ? (
-                  <div className='text-muted-foreground py-8 text-center text-sm'>Loading Cosign attestations...</div>
+                  <div className='text-muted-foreground py-8 text-center text-sm'>{t('pagesC.supplyChain.attestations.loading')}</div>
                 ) : attestations.length === 0 ? (
-                  <div className='text-muted-foreground py-8 text-center text-sm'>No Cosign attestations recorded yet.</div>
+                  <div className='text-muted-foreground py-8 text-center text-sm'>{t('pagesC.supplyChain.attestations.empty')}</div>
                 ) : (
                   attestations.map((att) => (
                     <div key={att.id} className='flex flex-col gap-2 rounded-lg border p-4'>
@@ -570,15 +583,19 @@ export default function SupplyChainPage() {
                           <span className='text-muted-foreground font-mono text-xs'>{att.image_ref}</span>
                         </div>
                         {att.verification_status === 'verified' ? (
-                          <Badge className='bg-emerald-600 text-white hover:bg-emerald-600'><ShieldCheck className='mr-1 h-3 w-3' />Verified</Badge>
+                          <Badge className='bg-emerald-600 text-white hover:bg-emerald-600'><ShieldCheck className='mr-1 h-3 w-3' />
+                            {t('pagesC.supplyChain.attestations.status.verified')}
+                          </Badge>
                         ) : att.verification_status === 'failed' ? (
-                          <Badge variant='destructive'><ShieldAlert className='mr-1 h-3 w-3' />Failed</Badge>
+                          <Badge variant='destructive'><ShieldAlert className='mr-1 h-3 w-3' />
+                            {t('pagesC.supplyChain.attestations.status.failed')}
+                          </Badge>
                         ) : (
                           <Badge variant='outline' className='border-amber-500/50 text-amber-600'><ShieldQuestion className='mr-1 h-3 w-3' />{att.verification_status}</Badge>
                         )}
                       </div>
                       <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs'>
-                        <button type='button' onClick={() => copyText(att.image_digest, 'image digest')} className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 font-mono'>
+                        <button type='button' onClick={() => copyValue(att.image_digest, t('pagesC.supplyChain.copy.imageDigest'))} className='text-muted-foreground hover:text-foreground inline-flex items-center gap-1 font-mono'>
                           {att.image_digest} <Copy className='h-3 w-3' />
                         </button>
                         {att.rekor_log_index !== null && (
@@ -586,15 +603,29 @@ export default function SupplyChainPage() {
                         )}
                       </div>
                       <div className='text-muted-foreground grid gap-1 text-xs sm:grid-cols-2'>
-                        <div><span className='font-medium'>Signer:</span> {att.signer_identity || '-'}</div>
-                        <div><span className='font-medium'>OIDC Issuer:</span> {att.oidc_issuer || '-'}</div>
+                        <div>
+                          <span className='font-medium'>
+                            {t('pagesC.supplyChain.attestations.signer')}
+                          </span>{' '}
+                          {att.signer_identity || '-'}
+                        </div>
+                        <div>
+                          <span className='font-medium'>
+                            {t('pagesC.supplyChain.attestations.oidcIssuer')}
+                          </span>{' '}
+                          {att.oidc_issuer || '-'}
+                        </div>
                       </div>
                       {att.predicate_types.length > 0 && (
                         <div className='flex flex-wrap gap-1.5 pt-1'>
                           {att.predicate_types.map((pt) => (
                             <Badge key={pt} variant='secondary' className='font-mono text-[11px]'>
                               <CheckCircle2 className='mr-1 h-3 w-3' />
-                              {pt.includes('slsa') ? 'SLSA Provenance' : pt.includes('cyclonedx') || pt.includes('spdx') ? 'SBOM Attestation' : pt}
+                              {pt.includes('slsa')
+                                ? t('pagesC.supplyChain.attestations.badgeProvenance')
+                                : pt.includes('cyclonedx') || pt.includes('spdx')
+                                  ? t('pagesC.supplyChain.attestations.badgeSbomAttestation')
+                                  : pt}
                             </Badge>
                           ))}
                         </div>
@@ -611,14 +642,12 @@ export default function SupplyChainPage() {
         <Dialog open={sbomOpen} onOpenChange={setSbomOpen}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>Upload SBOM (CycloneDX / SPDX)</DialogTitle>
-              <DialogDescription>
-                Upload a CycloneDX 1.4-1.7 or SPDX 2.3 JSON file (max 18 MB) to index components.
-              </DialogDescription>
+              <DialogTitle>{t('pagesC.supplyChain.upload.title')}</DialogTitle>
+              <DialogDescription>{t('pagesC.supplyChain.upload.description')}</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleUploadSbom} className='space-y-4'>
               <div className='space-y-1.5'>
-                <Label htmlFor='sbom-svc'>Service</Label>
+                <Label htmlFor='sbom-svc'>{t('pagesC.supplyChain.form.service')}</Label>
                 {services.length > 0 ? (
                   <select
                     id='sbom-svc'
@@ -634,14 +663,14 @@ export default function SupplyChainPage() {
                   <Input
                     id='sbom-svc'
                     required
-                    placeholder='Service ID or name'
+                    placeholder={t('pagesC.supplyChain.form.servicePlaceholder')}
                     value={sbomServiceId}
                     onChange={(e) => setSbomServiceId(e.target.value)}
                   />
                 )}
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='sbom-digest'>Artifact Digest (optional)</Label>
+                <Label htmlFor='sbom-digest'>{t('pagesC.supplyChain.upload.digestLabel')}</Label>
                 <Input
                   id='sbom-digest'
                   placeholder='sha256:...' 
@@ -651,7 +680,7 @@ export default function SupplyChainPage() {
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='sbom-file'>SBOM JSON File</Label>
+                <Label htmlFor='sbom-file'>{t('pagesC.supplyChain.upload.fileLabel')}</Label>
                 <Input
                   id='sbom-file'
                   type='file'
@@ -661,9 +690,13 @@ export default function SupplyChainPage() {
                 />
               </div>
               <DialogFooter>
-                <Button type='button' variant='outline' onClick={() => setSbomOpen(false)}>Cancel</Button>
+                <Button type='button' variant='outline' onClick={() => setSbomOpen(false)}>
+                  {t('common.cancel')}
+                </Button>
                 <Button type='submit' disabled={sbomUploading || !sbomFile}>
-                  {sbomUploading ? 'Uploading...' : 'Ingest SBOM'}
+                  {sbomUploading
+                    ? t('pagesC.supplyChain.upload.uploading')
+                    : t('pagesC.supplyChain.upload.submit')}
                 </Button>
               </DialogFooter>
             </form>
@@ -674,15 +707,15 @@ export default function SupplyChainPage() {
         <Dialog open={attOpen} onOpenChange={setAttOpen}>
           <DialogContent className='sm:max-w-lg'>
             <DialogHeader>
-              <DialogTitle>Record Cosign Attestation</DialogTitle>
+              <DialogTitle>{t('pagesC.supplyChain.attestationDialog.title')}</DialogTitle>
               <DialogDescription>
-                Register an immutable container image digest and Sigstore verification record.
+                {t('pagesC.supplyChain.attestationDialog.description')}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleRecordAttestation} className='space-y-3.5'>
               <div className='grid gap-3 sm:grid-cols-2'>
                 <div className='space-y-1.5'>
-                  <Label htmlFor='att-svc'>Service</Label>
+                  <Label htmlFor='att-svc'>{t('pagesC.supplyChain.form.service')}</Label>
                   {services.length > 0 ? (
                     <select
                       id='att-svc'
@@ -698,29 +731,39 @@ export default function SupplyChainPage() {
                     <Input
                       id='att-svc'
                       required
-                      placeholder='Service ID or name'
+                      placeholder={t('pagesC.supplyChain.form.servicePlaceholder')}
                       value={attServiceId}
                       onChange={(e) => setAttServiceId(e.target.value)}
                     />
                   )}
                 </div>
                 <div className='space-y-1.5'>
-                  <Label htmlFor='att-status'>Verification Status</Label>
+                  <Label htmlFor='att-status'>
+                    {t('pagesC.supplyChain.attestationDialog.statusLabel')}
+                  </Label>
                   <select
                     id='att-status'
                     value={attStatus}
                     onChange={(e) => setAttStatus(e.target.value as 'verified' | 'failed' | 'unverified' | 'unsigned')}
                     className='bg-background h-9 w-full rounded-md border px-3 text-sm'
                   >
-                    <option value='verified'>Verified</option>
-                    <option value='failed'>Failed</option>
-                    <option value='unverified'>Unverified</option>
-                    <option value='unsigned'>Unsigned</option>
+                    <option value='verified'>
+                      {t('pagesC.supplyChain.attestationDialog.statusVerified')}
+                    </option>
+                    <option value='failed'>
+                      {t('pagesC.supplyChain.attestationDialog.statusFailed')}
+                    </option>
+                    <option value='unverified'>
+                      {t('pagesC.supplyChain.attestationDialog.statusUnverified')}
+                    </option>
+                    <option value='unsigned'>
+                      {t('pagesC.supplyChain.attestationDialog.statusUnsigned')}
+                    </option>
                   </select>
                 </div>
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='att-ref'>Image Reference</Label>
+                <Label htmlFor='att-ref'>{t('pagesC.supplyChain.attestationDialog.imageRef')}</Label>
                 <Input
                   id='att-ref'
                   required
@@ -731,11 +774,13 @@ export default function SupplyChainPage() {
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='att-digest'>Image Digest (sha256:...)</Label>
+                <Label htmlFor='att-digest'>
+                  {t('pagesC.supplyChain.attestationDialog.imageDigest')}
+                </Label>
                 <Input
                   id='att-digest'
                   required
-                  placeholder='sha256:<64 hex chars>'
+                  placeholder={t('pagesC.supplyChain.attestationDialog.digestPlaceholder')}
                   value={attImageDigest}
                   onChange={(e) => setAttImageDigest(e.target.value)}
                   className='font-mono text-xs'
@@ -743,7 +788,9 @@ export default function SupplyChainPage() {
               </div>
               <div className='grid gap-3 sm:grid-cols-2'>
                 <div className='space-y-1.5'>
-                  <Label htmlFor='att-signer'>Signer Identity</Label>
+                  <Label htmlFor='att-signer'>
+                    {t('pagesC.supplyChain.attestationDialog.signerIdentity')}
+                  </Label>
                   <Input
                     id='att-signer'
                     placeholder='https://github.com/org/repo/.github/workflows/...' 
@@ -753,7 +800,9 @@ export default function SupplyChainPage() {
                   />
                 </div>
                 <div className='space-y-1.5'>
-                  <Label htmlFor='att-rekor'>Rekor Log Index (optional)</Label>
+                  <Label htmlFor='att-rekor'>
+                    {t('pagesC.supplyChain.attestationDialog.rekorIndex')}
+                  </Label>
                   <Input
                     id='att-rekor'
                     type='number'
@@ -766,7 +815,9 @@ export default function SupplyChainPage() {
                 </div>
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='att-issuer'>OIDC Issuer</Label>
+                <Label htmlFor='att-issuer'>
+                  {t('pagesC.supplyChain.attestationDialog.oidcIssuer')}
+                </Label>
                 <Input
                   id='att-issuer'
                   value={attIssuer}
@@ -775,9 +826,13 @@ export default function SupplyChainPage() {
                 />
               </div>
               <DialogFooter>
-                <Button type='button' variant='outline' onClick={() => setAttOpen(false)}>Cancel</Button>
+                <Button type='button' variant='outline' onClick={() => setAttOpen(false)}>
+                  {t('common.cancel')}
+                </Button>
                 <Button type='submit' disabled={attSaving}>
-                  {attSaving ? 'Recording...' : 'Record Attestation'}
+                  {attSaving
+                    ? t('pagesC.supplyChain.attestationDialog.recording')
+                    : t('pagesC.supplyChain.actions.recordAttestation')}
                 </Button>
               </DialogFooter>
             </form>
@@ -789,10 +844,17 @@ export default function SupplyChainPage() {
             <SheetHeader>
               <SheetTitle className='flex items-center gap-2'>
                 <Package className='h-4 w-4' />
-                {selectedDoc ? `${selectedDoc.service_name} (${selectedDoc.format.toUpperCase()} ${selectedDoc.spec_version})` : 'Loading SBOM...'}
+                {selectedDoc
+                  ? `${selectedDoc.service_name} (${selectedDoc.format.toUpperCase()} ${selectedDoc.spec_version})`
+                  : t('pagesC.supplyChain.sheet.loading')}
               </SheetTitle>
               <SheetDescription>
-                {selectedDoc ? `${selectedDoc.component_count} components | Digest: ${shortDigest(selectedDoc.artifact_digest)}` : 'Fetching component list...'}
+                {selectedDoc
+                  ? t('pagesC.supplyChain.sheet.summary', {
+                      count: selectedDoc.component_count,
+                      digest: shortDigest(selectedDoc.artifact_digest)
+                    })
+                  : t('pagesC.supplyChain.sheet.fetching')}
               </SheetDescription>
             </SheetHeader>
             {selectedDoc && (

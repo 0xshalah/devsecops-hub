@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AccessRestricted } from '@/components/access-restricted';
+import { useI18n, useOptionalI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,32 +12,38 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { FindingDetailDrawer, type FindingItem, type FindingStatus } from '@/features/findings/finding-detail-drawer';
 import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
 import { apiFetch } from '@/lib/auth-client';
+import type { DictKey, Translator } from '@/lib/i18n/config';
 import { usePermissions } from '@/lib/permissions';
 
 type FilterPreset = 'all_open' | 'kev' | 'high_epss' | 'sla_overdue' | 'risk_accepted';
 
-const QUICK_CHIPS: { id: FilterPreset; label: string }[] = [
-  { id: 'all_open', label: 'All Open' },
-  { id: 'kev', label: 'KEV Active' },
-  { id: 'high_epss', label: 'EPSS >= 0.5' },
-  { id: 'sla_overdue', label: 'SLA Overdue' },
-  { id: 'risk_accepted', label: 'Risk Accepted' }
+const QUICK_CHIPS: { id: FilterPreset; labelKey: DictKey }[] = [
+  { id: 'all_open', labelKey: 'pagesA.findings.chip.allOpen' },
+  { id: 'kev', labelKey: 'pagesA.findings.chip.kev' },
+  { id: 'high_epss', labelKey: 'pagesA.findings.chip.highEpss' },
+  { id: 'sla_overdue', labelKey: 'pagesA.findings.chip.slaOverdue' },
+  { id: 'risk_accepted', labelKey: 'pagesA.findings.chip.riskAccepted' }
 ];
 
-function formatSlaLabel(item: FindingItem, nowMs: number): string {
-  if (item.status === 'resolved') return 'Resolved';
-  if (item.status === 'false_positive') return 'False Positive';
+function formatSlaLabel(item: FindingItem, nowMs: number, t: Translator): string {
+  if (item.status === 'resolved') return t('pagesA.findings.sla.resolved');
+  if (item.status === 'false_positive') return t('pagesA.findings.sla.falsePositive');
   if (item.status === 'risk_accepted') {
-    return item.risk_accepted_until ? `Accepted until ${item.risk_accepted_until.slice(0, 10)}` : 'Risk Accepted';
+    return item.risk_accepted_until
+      ? t('pagesA.findings.sla.acceptedUntil', { date: item.risk_accepted_until.slice(0, 10) })
+      : t('pagesA.findings.sla.riskAccepted');
   }
-  if (!item.sla_due_at || nowMs <= 0) return 'No SLA';
+  if (!item.sla_due_at || nowMs <= 0) return t('pagesA.findings.sla.none');
   const diffDays = Math.ceil((new Date(item.sla_due_at).getTime() - nowMs) / 86_400_000);
-  return diffDays < 0 ? `${Math.abs(diffDays)}d overdue` : `${diffDays}d left`;
+  return diffDays < 0
+    ? t('pagesA.findings.sla.overdue', { days: Math.abs(diffDays) })
+    : t('pagesA.findings.sla.left', { days: diffDays });
 }
 
 function FindingsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useI18n();
   const { me, can, loading: permLoading } = usePermissions();
   const canRead = can('findings:read');
   const workspaceId = me?.active_workspace?.id ?? null;
@@ -139,7 +146,7 @@ function FindingsContent() {
   });
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesA.findings.loadPermissions')}</div></PageContainer>;
   }
   if (!canRead) {
     return <AccessRestricted requiredPermission='findings:read' />;
@@ -194,8 +201,8 @@ function FindingsContent() {
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: 'Triage update failed' }));
-      throw new Error(err.detail ?? 'Triage update failed');
+      const err = await res.json().catch(() => ({ detail: t('pagesA.findings.triage.failed') }));
+      throw new Error(err.detail ?? t('pagesA.findings.triage.failed'));
     }
     const updated: FindingItem = await res.json();
     setSelected(updated);
@@ -207,10 +214,10 @@ function FindingsContent() {
       <div className='flex flex-1 flex-col space-y-4'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>Security Findings</h1>
+            <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesA.findings.title')}</h1>
             <p className='text-muted-foreground text-sm tabular-nums'>
-              Prioritized by RBVM Composite Risk Score {'\u00B7'} {total} findings matched
-              {lastSyncedAt > 0 ? ` \u00B7 Last synced ${new Date(lastSyncedAt).toLocaleTimeString()}` : ''}
+              {t('pagesA.findings.subtitle', { count: total })}
+              {lastSyncedAt > 0 ? ` \u00B7 ${t('pagesA.findings.lastSynced', { time: new Date(lastSyncedAt).toLocaleTimeString() })}` : ''}
             </p>
           </div>
           <div className='flex items-center gap-2'>
@@ -227,15 +234,15 @@ function FindingsContent() {
                   rtStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
-              {rtStatus === 'live' ? 'Live' : 'Reconnecting'}
+              {rtStatus === 'live' ? t('pagesA.findings.realtime.live') : t('pagesA.findings.realtime.reconnecting')}
             </Badge>
             {rtStatus !== 'live' && (
               <Button size='sm' variant='outline' onClick={reconnect}>
-                Reconnect
+                {t('pagesA.findings.actions.reconnect')}
               </Button>
             )}
             <Button size='sm' variant='outline' onClick={() => void fetchFindingsSilent(queryString)}>
-              Refresh
+              {t('pagesA.findings.actions.refresh')}
             </Button>
           </div>
         </div>
@@ -249,7 +256,7 @@ function FindingsContent() {
                 variant={activeChip === chip.id ? 'default' : 'outline'}
                 onClick={() => applyChip(chip.id)}
               >
-                {chip.label}
+                {t(chip.labelKey)}
               </Button>
             ))}
           </div>
@@ -257,28 +264,28 @@ function FindingsContent() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder='Search CVE, rule ID, file, or service...'
+              placeholder={t('pagesA.findings.search.placeholder')}
             />
-            <Button type='submit' variant='secondary'>Filter</Button>
+            <Button type='submit' variant='secondary'>{t('pagesA.findings.actions.filter')}</Button>
           </form>
         </div>
 
         {(ageBucketParam || severityParam || serviceParam) && (
           <div className='flex flex-wrap items-center gap-2 text-xs'>
-            <span className='text-muted-foreground'>Drill-down filters:</span>
+            <span className='text-muted-foreground'>{t('pagesA.findings.drillDown')}</span>
             {ageBucketParam && (
               <Button size='sm' variant='secondary' className='h-6 px-2 text-xs' onClick={() => removeParam('age_bucket')}>
-                Age: {ageBucketParam.replace('_', '-')} x
+                {t('pagesA.findings.drill.age', { value: ageBucketParam.replace('_', '-') })} x
               </Button>
             )}
             {severityParam && (
               <Button size='sm' variant='secondary' className='h-6 px-2 text-xs' onClick={() => removeParam('severity')}>
-                Severity: {severityParam} x
+                {t('pagesA.findings.drill.severity', { value: severityParam })} x
               </Button>
             )}
             {serviceParam && (
               <Button size='sm' variant='secondary' className='h-6 px-2 text-xs' onClick={() => removeParam('service_id')}>
-                Service: {serviceParam} x
+                {t('pagesA.findings.drill.service', { value: serviceParam })} x
               </Button>
             )}
           </div>
@@ -288,18 +295,18 @@ function FindingsContent() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className='w-28'>Risk Score</TableHead>
-                <TableHead>Finding / CVE &amp; Rule ID</TableHead>
-                <TableHead>Service &amp; File</TableHead>
-                <TableHead>Threat Signals</TableHead>
-                <TableHead className='w-40'>Status &amp; SLA</TableHead>
+                <TableHead className='w-28'>{t('pagesA.findings.columns.riskScore')}</TableHead>
+                <TableHead>{t('pagesA.findings.columns.finding')}</TableHead>
+                <TableHead>{t('pagesA.findings.columns.service')}</TableHead>
+                <TableHead>{t('pagesA.findings.columns.signals')}</TableHead>
+                <TableHead className='w-40'>{t('pagesA.findings.columns.status')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={5} className='text-muted-foreground py-8 text-center text-sm'>Loading findings...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={5} className='text-muted-foreground py-8 text-center text-sm'>{t('pagesA.findings.loading')}</TableCell></TableRow>
               ) : items.length === 0 ? (
-                <TableRow><TableCell colSpan={5} className='text-muted-foreground py-8 text-center text-sm'>No findings match the current filter.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={5} className='text-muted-foreground py-8 text-center text-sm'>{t('pagesA.findings.empty')}</TableCell></TableRow>
               ) : (
                 items.map((item) => (
                   <TableRow
@@ -333,7 +340,7 @@ function FindingsContent() {
                     <TableCell className='tabular-nums'>
                       <Badge variant='secondary'>{item.status}</Badge>
                       <div className={item.sla_overdue ? 'text-destructive mt-1 text-xs font-medium' : 'text-muted-foreground mt-1 text-xs'}>
-                        {formatSlaLabel(item, lastSyncedAt)}
+                        {formatSlaLabel(item, lastSyncedAt, t)}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -354,8 +361,9 @@ function FindingsContent() {
 }
 
 export default function FindingsPage() {
+  const { t } = useOptionalI18n();
   return (
-    <Suspense fallback={<div className='p-6 text-sm'>Loading findings...</div>}>
+    <Suspense fallback={<div className='p-6 text-sm'>{t('pagesA.findings.loading')}</div>}>
       <FindingsContent />
     </Suspense>
   );

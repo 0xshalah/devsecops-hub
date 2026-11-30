@@ -6,9 +6,11 @@ import { NavGroup } from '@/types';
 export const navGroups: NavGroup[] = [
   {
     label: 'Security Posture',
+    labelKey: 'nav.group.securityPosture',
     items: [
       {
         title: 'Overview KPI',
+        titleKey: 'nav.overview',
         requiredPermission: 'metrics:read',
         url: '/dashboard/overview',
         icon: 'dashboard',
@@ -18,6 +20,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Services',
+        titleKey: 'nav.services',
         requiredPermission: 'metrics:read',
         url: '/dashboard/services',
         icon: 'workspace',
@@ -27,6 +30,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Scan Runs',
+        titleKey: 'nav.scanRuns',
         requiredPermission: 'scans:read',
         url: '/dashboard/scan-runs',
         icon: 'kanban',
@@ -36,6 +40,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Findings',
+        titleKey: 'nav.findings',
         requiredPermission: 'findings:read',
         url: '/dashboard/findings',
         icon: 'pro',
@@ -44,23 +49,27 @@ export const navGroups: NavGroup[] = [
         items: [
           {
             title: 'All Findings',
+            titleKey: 'nav.findings.all',
             url: '/dashboard/findings',
             icon: 'pro'
           },
           {
             title: 'Open KEV Findings',
+            titleKey: 'nav.findings.kev',
             url: '/dashboard/findings?status=open&kev_only=true',
             icon: 'pro',
             shortcut: ['f', 'k']
           },
           {
             title: 'SLA Overdue Findings',
+            titleKey: 'nav.findings.sla',
             url: '/dashboard/findings?status=open&sla_overdue=true',
             icon: 'pro',
             shortcut: ['f', 's']
           },
           {
             title: 'Old Backlog (90+ days)',
+            titleKey: 'nav.findings.backlog',
             url: '/dashboard/findings?status=open&age_bucket=90_plus_d',
             icon: 'pro',
             shortcut: ['f', 'o']
@@ -71,9 +80,11 @@ export const navGroups: NavGroup[] = [
   },
   {
     label: 'Governance & Supply Chain',
+    labelKey: 'nav.group.governance',
     items: [
       {
         title: 'Supply Chain',
+        titleKey: 'nav.supplyChain',
         requiredPermission: 'sbom:read',
         url: '/dashboard/supply-chain',
         icon: 'product',
@@ -83,6 +94,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Policy Gates',
+        titleKey: 'nav.policyGates',
         requiredPermission: 'policies:read',
         url: '/dashboard/policy-gates',
         icon: 'forms',
@@ -92,6 +104,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Evidence Reports',
+        titleKey: 'nav.evidence',
         requiredPermission: 'evidence:export',
         url: '/dashboard/evidence',
         icon: 'billing',
@@ -103,9 +116,11 @@ export const navGroups: NavGroup[] = [
   },
   {
     label: 'Integrations & AI',
+    labelKey: 'nav.group.integrations',
     items: [
       {
         title: 'CI Connectors',
+        titleKey: 'nav.connectors',
         requiredPermission: 'connectors:read',
         url: '/dashboard/connectors',
         icon: 'code',
@@ -115,6 +130,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'MCP & API Tokens',
+        titleKey: 'nav.mcpTokens',
         requiredPermission: 'connectors:write',
         url: '/dashboard/mcp-tokens',
         icon: 'sparkles',
@@ -124,6 +140,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Audit Logs',
+        titleKey: 'nav.auditLogs',
         requiredPermission: 'audit:read',
         url: '/dashboard/audit-logs',
         icon: 'notification',
@@ -135,9 +152,11 @@ export const navGroups: NavGroup[] = [
   },
   {
     label: 'Workspace',
+    labelKey: 'nav.group.workspace',
     items: [
       {
         title: 'Workspaces',
+        titleKey: 'nav.workspaces',
         url: '/dashboard/workspaces',
         icon: 'teams',
         isActive: false,
@@ -145,6 +164,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Profile',
+        titleKey: 'nav.profile',
         url: '/dashboard/profile',
         icon: 'profile',
         isActive: false,
@@ -152,6 +172,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Settings',
+        titleKey: 'nav.settings',
         requiredPermission: 'settings:read',
         url: '/dashboard/settings',
         icon: 'settings',
@@ -161,6 +182,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         title: 'Documentation',
+        titleKey: 'nav.documentation',
         url: '/docs',
         icon: 'bookOpen',
         isActive: false,

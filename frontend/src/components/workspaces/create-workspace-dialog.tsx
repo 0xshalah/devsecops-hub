@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -43,6 +44,7 @@ export function CreateWorkspaceDialog({
   onOpenChange: (open: boolean) => void;
   onCreated?: () => void;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const { refreshPermissions } = usePermissions();
   const [name, setName] = useState('');
@@ -56,7 +58,7 @@ export function CreateWorkspaceDialog({
     e.preventDefault();
     const cleanName = name.trim();
     if (cleanName.length < 2) {
-      toast.error('Workspace name must be at least 2 characters.');
+      toast.error(t('pagesD.workspaceCreate.error.nameTooShort'));
       return;
     }
     setSubmitting(true);
@@ -75,7 +77,7 @@ export function CreateWorkspaceDialog({
 
     if (!res?.ok) {
       const err = res ? await res.json().catch(() => ({})) : {};
-      toast.error(err.detail || 'Could not create workspace');
+      toast.error(err.detail || t('pagesD.workspaceCreate.error.createFailed'));
       return;
     }
 
@@ -86,7 +88,7 @@ export function CreateWorkspaceDialog({
     setCustomSlug('');
     onOpenChange(false);
     onCreated?.();
-    toast.success(`Switched to ${created.name}`);
+    toast.success(t('pagesD.workspaceCreate.toast.switched', { name: created.name }));
     router.refresh();
   }
 
@@ -94,17 +96,17 @@ export function CreateWorkspaceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
-          <DialogTitle>Create Workspace</DialogTitle>
+          <DialogTitle>{t('pagesD.workspaceCreate.title')}</DialogTitle>
           <DialogDescription>
-            Set up an isolated workspace with its own services, release policies, and team permissions.
+            {t('pagesD.workspaceCreate.description')}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={(e) => void handleSubmit(e)} className='space-y-4'>
           <div className='space-y-1.5'>
-            <Label htmlFor='new-ws-name'>Workspace Name</Label>
+            <Label htmlFor='new-ws-name'>{t('pagesD.workspaceCreate.name')}</Label>
             <Input
               id='new-ws-name'
-              placeholder='e.g. Payments Platform'
+              placeholder={t('pagesD.workspaceCreate.namePlaceholder')}
               value={name}
               onChange={(e) => setName(e.target.value)}
               minLength={2}
@@ -113,7 +115,7 @@ export function CreateWorkspaceDialog({
             />
           </div>
           <div className='space-y-1.5'>
-            <Label htmlFor='new-ws-slug'>Workspace Identifier (Slug)</Label>
+            <Label htmlFor='new-ws-slug'>{t('pagesD.workspaceCreate.slug')}</Label>
             <Input
               id='new-ws-slug'
               placeholder={effectiveSlug}
@@ -123,11 +125,11 @@ export function CreateWorkspaceDialog({
               className='font-mono text-xs'
             />
             <p className='text-muted-foreground font-mono text-[11px]'>
-              Preview: {effectiveSlug}
+              {t('pagesD.workspaceCreate.previewLabel')} {effectiveSlug}
             </p>
           </div>
           <div className='space-y-1.5'>
-            <Label htmlFor='new-ws-tz'>Default Timezone</Label>
+            <Label htmlFor='new-ws-tz'>{t('pagesD.workspaceCreate.timezone')}</Label>
             <select
               id='new-ws-tz'
               value={timezone}
@@ -143,10 +145,10 @@ export function CreateWorkspaceDialog({
           </div>
           <DialogFooter>
             <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type='submit' disabled={submitting}>
-              {submitting ? 'Creating...' : 'Create Workspace'}
+              {submitting ? t('pagesD.workspaceCreate.creating') : t('pagesD.workspaceCreate.submit')}
             </Button>
           </DialogFooter>
         </form>

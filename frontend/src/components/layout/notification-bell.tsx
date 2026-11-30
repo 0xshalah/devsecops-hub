@@ -11,8 +11,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useNotificationsRealtime, type RealtimeNotificationPing } from '@/hooks/use-notifications-realtime';
 import { apiFetch, invalidateApiCache } from '@/lib/auth-client';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { usePermissions } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
+import type { Translator } from '@/lib/i18n/config';
 
 export interface InAppNotificationItem {
   id: string;
@@ -38,15 +40,15 @@ interface NotificationPrefs {
 
 const BROADCAST_CHANNEL = 'dsh-notifications';
 
-function formatTimestampLabel(iso: string | null, referenceMs: number): string {
+function formatTimestampLabel(iso: string | null, referenceMs: number, t: Translator): string {
   if (!iso) return '';
   const parsed = Date.parse(iso);
   if (Number.isNaN(parsed)) return '';
   const diffMin = Math.max(0, Math.floor((referenceMs - parsed) / 60_000));
-  if (diffMin < 1) return 'Just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 1) return t('bell.justNow');
+  if (diffMin < 60) return t('bell.minutesAgo', { count: diffMin });
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return t('bell.hoursAgo', { count: diffHr });
   return iso.slice(0, 10);
 }
 
@@ -66,6 +68,7 @@ function severityBadgeClass(severity: string): string {
 export function NotificationBell() {
   const router = useRouter();
   const { me } = usePermissions();
+  const { t } = useI18n();
   const workspaceId = me?.active_workspace?.id ?? null;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'all' | 'unread'>('all');
@@ -150,7 +153,7 @@ export function NotificationBell() {
         !isMuted &&
         (ping.severity === 'critical' || ping.severity === 'high')
       ) {
-        const label = ping.title || 'New security alert';
+        const label = ping.title || t('bell.newAlert');
         if (ping.severity === 'critical') {
           toast.error(label);
         } else {
@@ -158,7 +161,7 @@ export function NotificationBell() {
         }
       }
     },
-    [fetchNotifications, prefs.enable_realtime_toasts, prefs.muted_event_types]
+    [fetchNotifications, prefs.enable_realtime_toasts, prefs.muted_event_types, t]
   );
 
   useNotificationsRealtime({
@@ -206,7 +209,8 @@ export function NotificationBell() {
 
   const visibleItems = tab === 'unread' ? items.filter((n) => !n.read_at) : items;
   const badgeLabel = unreadCount >= 100 ? '99+' : String(unreadCount);
-  const ariaText = unreadCount > 0 ? `Notifications, ${badgeLabel} unread` : 'Notifications';
+  const ariaText =
+    unreadCount > 0 ? t('bell.unreadAria', { count: badgeLabel }) : t('bell.title');
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -231,10 +235,10 @@ export function NotificationBell() {
       <PopoverContent align='end' className='w-[calc(100vw-2rem)] p-0 sm:w-[390px]' sideOffset={8}>
         <div className='flex items-center justify-between border-b px-3 py-2.5'>
           <div className='flex items-center gap-2'>
-            <h4 className='text-sm font-semibold'>Notifications</h4>
+            <h4 className='text-sm font-semibold'>{t('bell.title')}</h4>
             {unreadCount > 0 && (
               <Badge variant='secondary' className='h-5 px-1.5 text-[11px] tabular-nums'>
-                {badgeLabel} unread
+                {t('bell.unreadBadge', { count: badgeLabel })}
               </Badge>
             )}
           </div>
@@ -247,25 +251,25 @@ export function NotificationBell() {
               onClick={() => void handleMarkAllRead()}
             >
               <IconChecks className='h-3.5 w-3.5' />
-              <span>Mark all as read</span>
+              <span>{t('bell.markAllRead')}</span>
             </Button>
           )}
         </div>
 
         <div className='flex items-center gap-1 border-b px-3 py-1.5'>
-          {(['all', 'unread'] as const).map((t) => (
+          {(['all', 'unread'] as const).map((tabKey) => (
             <button
-              key={t}
+              key={tabKey}
               type='button'
-              onClick={() => setTab(t)}
+              onClick={() => setTab(tabKey)}
               className={cn(
                 'cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors',
-                tab === t
+                tab === tabKey
                   ? 'bg-accent text-accent-foreground'
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              {t}
+              {tabKey === 'all' ? t('bell.tab.all') : t('bell.tab.unread')}
             </button>
           ))}
         </div>
@@ -273,18 +277,16 @@ export function NotificationBell() {
         <ScrollArea className='max-h-[380px]'>
           {!loaded ? (
             <div className='text-muted-foreground py-10 text-center text-sm'>
-              Loading notifications...
+              {t('bell.loading')}
             </div>
           ) : visibleItems.length === 0 ? (
             <div className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
               <div className='bg-muted flex size-9 items-center justify-center rounded-full'>
                 <IconCheck className='text-muted-foreground size-4' />
               </div>
-              <p className='text-sm font-medium'>You are all caught up</p>
+              <p className='text-sm font-medium'>{t('bell.emptyTitle')}</p>
               <p className='text-muted-foreground max-w-[240px] text-xs'>
-                {tab === 'unread'
-                  ? 'No unread workspace alerts right now.'
-                  : 'Security gate verdicts, team updates, and report exports will appear here.'}
+                {tab === 'unread' ? t('bell.emptyUnread') : t('bell.emptyAll')}
               </p>
             </div>
           ) : (
@@ -328,13 +330,13 @@ export function NotificationBell() {
                           {item.severity}
                         </Badge>
                         <span className='text-muted-foreground text-[11px] tabular-nums'>
-                          {formatTimestampLabel(item.created_at, referenceMs)}
+                          {formatTimestampLabel(item.created_at, referenceMs, t)}
                         </span>
                       </div>
                     </div>
                     <button
                       type='button'
-                      aria-label='Dismiss notification'
+                      aria-label={t('bell.dismiss')}
                       onClick={(e) => void handleDelete(e, item)}
                       className='text-muted-foreground hover:text-destructive mt-0.5 cursor-pointer rounded p-1 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100'
                     >

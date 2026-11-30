@@ -12,6 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
+import { LocaleToggle } from '@/components/i18n/locale-toggle';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { useGuidedTour } from '@/components/onboarding/tour-context';
 import { Breadcrumbs } from '../breadcrumbs';
 import SearchInput from '../search-input';
@@ -21,6 +23,7 @@ import { NotificationBell } from './notification-bell';
 import { SidebarToggle } from './sidebar-toggle';
 
 export default function Header() {
+  const { t } = useI18n();
   const { startTour } = useGuidedTour();
 
   return (
@@ -36,13 +39,14 @@ export default function Header() {
 
       <div className='flex shrink-0 items-center gap-1'>
         <SearchInput />
+        <LocaleToggle />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
               <Button
                 variant='ghost'
                 size='icon'
-                aria-label='Help and guided tour'
+                aria-label={t('header.help')}
                 className='text-muted-foreground hover:text-foreground'
               />
             }
@@ -51,24 +55,34 @@ export default function Header() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-56' sideOffset={8}>
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Help &amp; Onboarding</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('header.helpOnboarding')}</DropdownMenuLabel>
               <DropdownMenuItem onClick={startTour} className='gap-2'>
                 <IconSparkles className='h-4 w-4 text-amber-500' />
-                <span>Start Guided Tour</span>
+                <span>{t('header.startTour')}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link href='/docs' aria-label='Documentation' />} className='gap-2'>
+              <DropdownMenuItem
+                render={<Link href='/docs' aria-label={t('common.documentation')} />}
+                className='gap-2'
+              >
                 <IconBook className='h-4 w-4' />
-                <span>Documentation</span>
+                <span>{t('common.documentation')}</span>
               </DropdownMenuItem>
               <DropdownMenuItem
-                render={<Link href='/skill.md' target='_blank' rel='noopener noreferrer' aria-label='Coding Agent Playbook' />}
+                render={
+                  <Link
+                    href='/skill.md'
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    aria-label={t('header.agentPlaybook')}
+                  />
+                }
                 className='gap-2'
               >
                 <IconTerminal2 className='h-4 w-4' />
-                <span>Coding Agent Playbook</span>
+                <span>{t('header.agentPlaybook')}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

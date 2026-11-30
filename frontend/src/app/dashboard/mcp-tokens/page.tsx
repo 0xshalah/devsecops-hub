@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { IconCopy, IconKey, IconPlus, IconShieldLock, IconTerminal2, IconTrash } from '@tabler/icons-react';
 import { toast } from 'sonner';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { ConnectCodingAgentCard } from '@/components/mcp/connect-coding-agent-card';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiFetch } from '@/lib/auth-client';
+import type { DictKey } from '@/lib/i18n/config';
 import { buildMasterPrompt } from '@/lib/docs-content';
 import { usePermissions } from '@/lib/permissions';
 
@@ -37,18 +39,19 @@ interface MCPTokenRow {
   created_at: string | null;
 }
 
-const SCOPE_OPTIONS: { id: MCPScope; label: string; desc: string }[] = [
-  { id: 'mcp:read', label: 'mcp:read', desc: 'Read KPIs, findings, SBOMs, and scan runs' },
-  { id: 'mcp:trigger', label: 'mcp:trigger', desc: 'Trigger scan-only CI runs (never deploys)' },
-  { id: 'mcp:triage_propose', label: 'mcp:triage_propose', desc: 'Move findings to in_progress/resolved (no risk waiver)' }
+const SCOPE_OPTIONS: { id: MCPScope; label: string; descKey: DictKey }[] = [
+  { id: 'mcp:read', label: 'mcp:read', descKey: 'pagesD.mcp.scope.read' },
+  { id: 'mcp:trigger', label: 'mcp:trigger', descKey: 'pagesD.mcp.scope.trigger' },
+  { id: 'mcp:triage_propose', label: 'mcp:triage_propose', descKey: 'pagesD.mcp.scope.triage' }
 ];
 
-function copyText(val: string, label: string) {
+function copyText(val: string, successMessage: string) {
   void navigator.clipboard.writeText(val);
-  toast.success(`Copied ${label}`);
+  toast.success(successMessage);
 }
 
 export default function MCPTokensPage() {
+  const { t } = useI18n();
   const { can, me } = usePermissions();
   const canManage = can('connectors:write');
   const [tokens, setTokens] = useState<MCPTokenRow[]>([]);
@@ -103,7 +106,7 @@ export default function MCPTokensPage() {
 
   async function handleCreate() {
     if (!name.trim() || scopes.length === 0) {
-      toast.error('Provide a token name and at least one scope.');
+      toast.error(t('pagesD.mcp.error.nameRequired'));
       return;
     }
     setCreating(true);
@@ -114,23 +117,23 @@ export default function MCPTokensPage() {
     }).catch(() => null);
     setCreating(false);
     if (!res?.ok) {
-      toast.error('Failed to create MCP token');
+      toast.error(t('pagesD.mcp.error.createFailed'));
       return;
     }
     const body = await res.json();
     setCreatedToken(body.token ?? null);
     setIncludeTokenInPrompt(false);
-    toast.success('Scoped MCP token created. Copy it now -- it will not be shown again.');
+    toast.success(t('pagesD.mcp.toast.created'));
     void loadTokens();
   }
 
   async function handleRevoke(id: string) {
     const res = await apiFetch(`/api/v1/mcp-tokens/${id}`, { method: 'DELETE' }).catch(() => null);
     if (res?.ok) {
-      toast.success('MCP token revoked immediately');
+      toast.success(t('pagesD.mcp.toast.revoked'));
       void loadTokens();
     } else {
-      toast.error('Failed to revoke MCP token');
+      toast.error(t('pagesD.mcp.error.revokeFailed'));
     }
   }
 
@@ -144,7 +147,7 @@ export default function MCPTokensPage() {
       workspaceSlug: me?.active_workspace?.slug ?? null,
       token: includeTokenInPrompt ? createdToken : null
     });
-    copyText(prompt, 'Agent Master Prompt');
+    copyText(prompt, t('pagesD.mcp.toast.copied', { label: t('pagesD.mcp.copyLabel.agentPrompt') }));
   }
 
   const displayToken = createdToken || 'dsh_mcp_REPLACE_WITH_YOUR_TOKEN';
@@ -186,10 +189,10 @@ export default function MCPTokensPage() {
           <CardHeader>
             <CardTitle className='flex items-center gap-2'>
               <IconShieldLock className='h-5 w-5' />
-              Owner / AppSec Only
+              {t('pagesD.mcp.forbiddenTitle')}
             </CardTitle>
             <CardDescription>
-              Scoped MCP tokens can only be managed by Workspace Owners or AppSec engineers.
+              {t('pagesD.mcp.forbiddenDescription')}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -202,9 +205,9 @@ export default function MCPTokensPage() {
       <div className='flex flex-1 flex-col space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>MCP &amp; API Tokens</h1>
+            <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesD.mcp.title')}</h1>
             <p className='text-muted-foreground text-sm'>
-              Issue least-privilege, SHA-256 hashed tokens for Cursor, Claude Code, Codex, and OpenCode via the thin-wrapper MCP server.
+              {t('pagesD.mcp.subtitle')}
             </p>
           </div>
           <Button
@@ -218,7 +221,7 @@ export default function MCPTokensPage() {
             }}
           >
             <IconPlus className='mr-1.5 h-4 w-4' />
-            Create MCP Token
+            {t('pagesD.mcp.create')}
           </Button>
         </div>
 
@@ -229,9 +232,9 @@ export default function MCPTokensPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className='text-base'>Scoped MCP Tokens</CardTitle>
+            <CardTitle className='text-base'>{t('pagesD.mcp.listTitle')}</CardTitle>
             <CardDescription>
-              Plaintext tokens are shown once at creation and stored strictly as SHA-256 hashes.
+              {t('pagesD.mcp.listDescription')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -239,36 +242,36 @@ export default function MCPTokensPage() {
               <table className='w-full text-left text-sm'>
                 <thead className='bg-muted/50 text-muted-foreground text-xs uppercase'>
                   <tr>
-                    <th className='px-3 py-2'>Name</th>
-                    <th className='px-3 py-2'>Prefix</th>
-                    <th className='px-3 py-2'>Scopes</th>
-                    <th className='px-3 py-2'>Status</th>
-                    <th className='px-3 py-2'>Expires At</th>
-                    <th className='px-3 py-2'>Last Used</th>
-                    <th className='px-3 py-2 text-right'>Action</th>
+                    <th className='px-3 py-2'>{t('pagesD.mcp.col.name')}</th>
+                    <th className='px-3 py-2'>{t('pagesD.mcp.col.prefix')}</th>
+                    <th className='px-3 py-2'>{t('pagesD.mcp.col.scopes')}</th>
+                    <th className='px-3 py-2'>{t('pagesD.mcp.col.status')}</th>
+                    <th className='px-3 py-2'>{t('pagesD.mcp.col.expires')}</th>
+                    <th className='px-3 py-2'>{t('pagesD.mcp.col.lastUsed')}</th>
+                    <th className='px-3 py-2 text-right'>{t('pagesD.mcp.col.action')}</th>
                   </tr>
                 </thead>
                 <tbody className='divide-y'>
                   {loading ? (
                     <tr>
                       <td colSpan={7} className='text-muted-foreground px-3 py-8 text-center'>
-                        Loading tokens...
+                        {t('pagesD.mcp.loading')}
                       </td>
                     </tr>
                   ) : tokens.length === 0 ? (
                     <tr>
                       <td colSpan={7} className='text-muted-foreground px-3 py-8 text-center'>
-                        No MCP tokens issued yet.
+                        {t('pagesD.mcp.empty')}
                       </td>
                     </tr>
                   ) : (
-                    tokens.map((t) => (
-                      <tr key={t.id}>
-                        <td className='px-3 py-2.5 font-medium'>{t.name}</td>
-                        <td className='px-3 py-2.5 font-mono text-xs'>{t.token_prefix}...</td>
+                    tokens.map((tok) => (
+                      <tr key={tok.id}>
+                        <td className='px-3 py-2.5 font-medium'>{tok.name}</td>
+                        <td className='px-3 py-2.5 font-mono text-xs'>{tok.token_prefix}...</td>
                         <td className='px-3 py-2.5'>
                           <div className='flex flex-wrap gap-1'>
-                            {t.scopes.map((s) => (
+                            {tok.scopes.map((s) => (
                               <Badge key={s} variant='outline' className='font-mono text-[11px]'>
                                 {s}
                               </Badge>
@@ -276,25 +279,27 @@ export default function MCPTokensPage() {
                           </div>
                         </td>
                         <td className='px-3 py-2.5'>
-                          <Badge variant={t.status === 'active' ? 'default' : 'destructive'}>
-                            {t.status}
+                          <Badge variant={tok.status === 'active' ? 'default' : 'destructive'}>
+                            {tok.status}
                           </Badge>
                         </td>
                         <td className='text-muted-foreground px-3 py-2.5 font-mono text-xs'>
-                          {t.expires_at.slice(0, 10)}
+                          {tok.expires_at.slice(0, 10)}
                         </td>
                         <td className='text-muted-foreground px-3 py-2.5 font-mono text-xs'>
-                          {t.last_used_at ? t.last_used_at.slice(0, 16).replace('T', ' ') : 'Never'}
+                          {tok.last_used_at
+                            ? tok.last_used_at.slice(0, 16).replace('T', ' ')
+                            : t('pagesD.mcp.never')}
                         </td>
                         <td className='px-3 py-2.5 text-right'>
-                          {t.status === 'active' && (
+                          {tok.status === 'active' && (
                             <Button
                               size='sm'
                               variant='destructive'
-                              onClick={() => void handleRevoke(t.id)}
+                              onClick={() => void handleRevoke(tok.id)}
                             >
                               <IconTrash className='mr-1 h-3.5 w-3.5' />
-                              Revoke
+                              {t('pagesD.mcp.revoke')}
                             </Button>
                           )}
                         </td>
@@ -312,12 +317,12 @@ export default function MCPTokensPage() {
             <DialogHeader>
               <DialogTitle className='flex items-center gap-2'>
                 <IconKey className='h-4 w-4' />
-                Create Scoped MCP Token
+                {t('pagesD.mcp.dialog.title')}
               </DialogTitle>
               <DialogDescription>
                 {createdToken
-                  ? 'Copy your token and mcp.json configuration below. Plaintext will not be displayed again.'
-                  : 'Select least-privilege scopes and an expiration window for this IDE or AI agent.'}
+                  ? t('pagesD.mcp.dialog.descriptionCreated')
+                  : t('pagesD.mcp.dialog.descriptionCreate')}
               </DialogDescription>
             </DialogHeader>
 
@@ -325,16 +330,16 @@ export default function MCPTokensPage() {
               <div className='space-y-4'>
                 <div className='grid gap-3 sm:grid-cols-2'>
                   <div className='space-y-1.5'>
-                    <Label htmlFor='mcp-name'>Token Name</Label>
+                    <Label htmlFor='mcp-name'>{t('pagesD.mcp.dialog.tokenName')}</Label>
                     <Input
                       id='mcp-name'
-                      placeholder='e.g. cursor-local-dev'
+                      placeholder={t('pagesD.mcp.dialog.tokenNamePlaceholder')}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                     />
                   </div>
                   <div className='space-y-1.5'>
-                    <Label htmlFor='mcp-exp'>Expires In (days)</Label>
+                    <Label htmlFor='mcp-exp'>{t('pagesD.mcp.dialog.expiresIn')}</Label>
                     <Input
                       id='mcp-exp'
                       type='number'
@@ -346,7 +351,7 @@ export default function MCPTokensPage() {
                   </div>
                 </div>
                 <div className='space-y-2'>
-                  <Label>Allowed Scopes</Label>
+                  <Label>{t('pagesD.mcp.dialog.scopes')}</Label>
                   {SCOPE_OPTIONS.map((opt) => {
                     const cid = `scope-${opt.id.replace(':', '-')}`;
                     return (
@@ -361,7 +366,7 @@ export default function MCPTokensPage() {
                         />
                         <Label htmlFor={cid} className='flex cursor-pointer flex-col items-start gap-0.5 text-xs'>
                           <span className='font-mono font-medium'>{opt.label}</span>
-                          <span className='text-muted-foreground font-normal'>{opt.desc}</span>
+                          <span className='text-muted-foreground font-normal'>{t(opt.descKey)}</span>
                         </Label>
                       </div>
                     );
@@ -369,17 +374,17 @@ export default function MCPTokensPage() {
                 </div>
                 <DialogFooter>
                   <Button variant='outline' onClick={() => setCreateOpen(false)}>
-                    Cancel
+                    {t('common.cancel')}
                   </Button>
                   <Button onClick={() => void handleCreate()} disabled={creating}>
-                    {creating ? 'Creating...' : 'Generate Token'}
+                    {creating ? t('pagesD.mcp.dialog.creating') : t('pagesD.mcp.dialog.generate')}
                   </Button>
                 </DialogFooter>
               </div>
             ) : (
               <div className='space-y-4'>
                 <div className='space-y-1.5'>
-                  <Label htmlFor='mcp-plaintext-token'>Plaintext Token (Shown Once)</Label>
+                  <Label htmlFor='mcp-plaintext-token'>{t('pagesD.mcp.dialog.plaintext')}</Label>
                   <div className='flex items-center gap-2'>
                     <Input
                       id='mcp-plaintext-token'
@@ -390,8 +395,13 @@ export default function MCPTokensPage() {
                     <Button
                       size='sm'
                       variant='outline'
-                      aria-label='Copy plaintext MCP token'
-                      onClick={() => copyText(createdToken, 'MCP token')}
+                      aria-label={t('pagesD.mcp.dialog.copyAria')}
+                      onClick={() =>
+                        copyText(
+                          createdToken,
+                          t('pagesD.mcp.toast.copied', { label: t('pagesD.mcp.copyLabel.token') })
+                        )
+                      }
                     >
                       <IconCopy className='h-4 w-4' />
                     </Button>
@@ -402,7 +412,7 @@ export default function MCPTokensPage() {
                   <div className='flex flex-wrap items-center justify-between gap-2'>
                     <div className='flex items-center gap-2 text-xs font-medium'>
                       <IconTerminal2 className='h-4 w-4 text-amber-500' />
-                      <span>Quick Connect Coding Agent</span>
+                      <span>{t('pagesD.mcp.dialog.quickConnect')}</span>
                     </div>
                     <Button
                       type='button'
@@ -411,7 +421,7 @@ export default function MCPTokensPage() {
                       onClick={handleCopyOneTimeAgentPrompt}
                     >
                       <IconCopy className='mr-1.5 h-3.5 w-3.5' />
-                      Copy Agent Prompt
+                      {t('pagesD.mcp.dialog.copyPrompt')}
                     </Button>
                   </div>
                   <div className='flex items-center gap-2'>
@@ -424,7 +434,7 @@ export default function MCPTokensPage() {
                       htmlFor='include-onetime-token'
                       className='text-muted-foreground cursor-pointer text-xs font-normal'
                     >
-                      Include this one-time token in prompt (off by default; keep in local env only)
+                      {t('pagesD.mcp.dialog.includeToken')}
                     </Label>
                   </div>
                 </div>
@@ -432,10 +442,10 @@ export default function MCPTokensPage() {
                 <Tabs defaultValue='http'>
                   <TabsList className='w-full'>
                     <TabsTrigger value='http' className='flex-1'>
-                      Streamable HTTP
+                      {t('pagesD.mcp.dialog.tabHttp')}
                     </TabsTrigger>
                     <TabsTrigger value='stdio' className='flex-1'>
-                      stdio (Cursor / Claude Code / OpenCode)
+                      {t('pagesD.mcp.dialog.tabStdio')}
                     </TabsTrigger>
                   </TabsList>
                   <TabsContent value='http' className='space-y-2'>
@@ -445,10 +455,15 @@ export default function MCPTokensPage() {
                     <Button
                       size='sm'
                       variant='outline'
-                      onClick={() => copyText(httpSnippet, 'Streamable HTTP mcp.json')}
+                      onClick={() =>
+                        copyText(
+                          httpSnippet,
+                          t('pagesD.mcp.toast.copied', { label: t('pagesD.mcp.copyLabel.http') })
+                        )
+                      }
                     >
                       <IconCopy className='mr-1.5 h-3.5 w-3.5' />
-                      Copy mcp.json (HTTP)
+                      {t('pagesD.mcp.dialog.copyHttp')}
                     </Button>
                   </TabsContent>
                   <TabsContent value='stdio' className='space-y-2'>
@@ -458,15 +473,20 @@ export default function MCPTokensPage() {
                     <Button
                       size='sm'
                       variant='outline'
-                      onClick={() => copyText(stdioSnippet, 'stdio mcp.json')}
+                      onClick={() =>
+                        copyText(
+                          stdioSnippet,
+                          t('pagesD.mcp.toast.copied', { label: t('pagesD.mcp.copyLabel.stdio') })
+                        )
+                      }
                     >
                       <IconCopy className='mr-1.5 h-3.5 w-3.5' />
-                      Copy mcp.json (stdio)
+                      {t('pagesD.mcp.dialog.copyStdio')}
                     </Button>
                   </TabsContent>
                 </Tabs>
                 <DialogFooter>
-                  <Button onClick={() => setCreateOpen(false)}>Done</Button>
+                  <Button onClick={() => setCreateOpen(false)}>{t('pagesD.mcp.dialog.done')}</Button>
                 </DialogFooter>
               </div>
             )}

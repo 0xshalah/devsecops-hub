@@ -1,12 +1,16 @@
+'use client';
+
 import React from 'react';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { Heading } from '../ui/heading';
 import type { InfobarContent } from '@/components/ui/infobar';
 
 function PageSkeleton() {
+  const { t } = useI18n();
   return (
     <div
       role='status'
-      aria-label='Loading page'
+      aria-label={t('shell.loadingPage')}
       className='flex flex-1 animate-pulse flex-col gap-4'
     >
       <div className='flex flex-col gap-2'>

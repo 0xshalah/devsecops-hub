@@ -10,6 +10,7 @@ import { DataTableDateFilter } from '@/components/data-table/data-table-date-fil
 import { DataTableFacetedFilter } from '@/components/data-table/data-table-faceted-filter';
 import { DataTableSliderFilter } from '@/components/data-table/data-table-slider-filter';
 import { DataTableViewOptions } from '@/components/data-table/data-table-view-options';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { IconX } from '@tabler/icons-react';
@@ -24,6 +25,7 @@ export function DataTableToolbar<TData extends RowData>({
   className,
   ...props
 }: DataTableToolbarProps<TData>) {
+  const { t } = useOptionalI18n();
   const columns = React.useMemo(
     () => table.getAllColumns().filter((column) => column.getCanFilter()),
     [table]
@@ -48,13 +50,13 @@ export function DataTableToolbar<TData extends RowData>({
           {(isFiltered) =>
             isFiltered && (
               <Button
-                aria-label='Reset filters'
+                aria-label={t('shell.toolbar.resetAria')}
                 variant='outline'
                 className='border-dashed'
                 onClick={onReset}
               >
                 <IconX />
-                Reset
+                {t('shell.toolbar.reset')}
               </Button>
             )
           }

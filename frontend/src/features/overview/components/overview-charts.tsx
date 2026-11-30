@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis
 } from 'recharts';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -46,12 +47,13 @@ export function OverviewCharts({
   onToggleRiskAccepted: (checked: boolean) => void;
   onDrillBucket: (bucket: string, severity?: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className='grid gap-4 lg:grid-cols-2'>
       <Card>
         <CardHeader>
-          <CardTitle className='text-base'>Vulnerability Burn-down (Weekly)</CardTitle>
-          <CardDescription>New vs resolved findings alongside net open backlog.</CardDescription>
+          <CardTitle className='text-base'>{t('pagesA.charts.burndown.title')}</CardTitle>
+          <CardDescription>{t('pagesA.charts.burndown.description')}</CardDescription>
         </CardHeader>
         <CardContent className='h-72'>
           <ResponsiveContainer width='100%' height='100%'>
@@ -61,9 +63,9 @@ export function OverviewCharts({
               <YAxis tick={{ fontSize: 11 }} />
               <Tooltip />
               <Legend />
-              <Bar dataKey='new_findings' name='New' fill='#ef4444' radius={[3, 3, 0, 0]} />
-              <Bar dataKey='resolved_findings' name='Resolved' fill='#22c55e' radius={[3, 3, 0, 0]} />
-              <Line type='monotone' dataKey='net_open_backlog' name='Open Backlog' stroke='#3b82f6' strokeWidth={2} />
+              <Bar dataKey='new_findings' name={t('pagesA.charts.burndown.seriesNew')} fill='#ef4444' radius={[3, 3, 0, 0]} />
+              <Bar dataKey='resolved_findings' name={t('pagesA.charts.burndown.seriesResolved')} fill='#22c55e' radius={[3, 3, 0, 0]} />
+              <Line type='monotone' dataKey='net_open_backlog' name={t('pagesA.charts.burndown.seriesBacklog')} stroke='#3b82f6' strokeWidth={2} />
             </ComposedChart>
           </ResponsiveContainer>
         </CardContent>
@@ -72,12 +74,12 @@ export function OverviewCharts({
       <Card>
         <CardHeader className='flex flex-row items-start justify-between gap-2'>
           <div>
-            <CardTitle className='text-base'>Open Backlog Age Buckets</CardTitle>
-            <CardDescription>Click any bar segment to drill down into Findings.</CardDescription>
+            <CardTitle className='text-base'>{t('pagesA.charts.age.title')}</CardTitle>
+            <CardDescription>{t('pagesA.charts.age.description')}</CardDescription>
           </div>
           <div className='flex items-center gap-2'>
             <Switch id='toggle-ra' checked={showRiskAccepted} onCheckedChange={onToggleRiskAccepted} />
-            <Label htmlFor='toggle-ra' className='text-xs'>Risk Accepted</Label>
+            <Label htmlFor='toggle-ra' className='text-xs'>{t('pagesA.charts.age.riskAccepted')}</Label>
           </div>
         </CardHeader>
         <CardContent className='h-72'>
@@ -136,7 +138,7 @@ export function OverviewCharts({
                 <Bar
                   dataKey='risk_accepted'
                   stackId='a'
-                  name='Risk Accepted'
+                  name={t('pagesA.charts.age.riskAccepted')}
                   fill='#8b5cf6'
                   className='cursor-pointer'
                   onClick={(e) => {

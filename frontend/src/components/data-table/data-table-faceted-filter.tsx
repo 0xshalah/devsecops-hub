@@ -7,6 +7,7 @@ import { type Column, type RowData, Subscribe } from '@tanstack/react-table';
 import type { DataTableFeatures } from '@/lib/data-table-features';
 import type { FilterOption } from '@/lib/data-table-types';
 
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { Button } from '@/components/ui/button';
 import { useDirection } from '@/components/ui/direction';
 import {
@@ -66,6 +67,7 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
   columnFilterValue
 }: DataTableFacetedFilterContentProps<TData, TValue>) {
   const dir = useDirection();
+  const { t } = useOptionalI18n();
   const selectedValues = Array.isArray(columnFilterValue)
     ? columnFilterValue.filter((value): value is string => typeof value === 'string')
     : [];
@@ -111,7 +113,7 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
               {(selected) => (
                 <FacetedBadgeList>
                   {selected.length > 2 ? (
-                    <FacetedBadge>{selected.length} selected</FacetedBadge>
+                    <FacetedBadge>{t('misc.faceted.selected', { count: selected.length })}</FacetedBadge>
                   ) : (
                     selected.map((item) => (
                       <FacetedBadge key={item.value}>
@@ -125,10 +127,10 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
           </>
         )}
       </FacetedTrigger>
-      <FacetedContent aria-label={`${title} filter`} dir={dir} className='w-50'>
+      <FacetedContent aria-label={t('misc.faceted.ariaFilter', { title: title ?? '' })} dir={dir} className='w-50'>
         <FacetedInput placeholder={title} />
         <FacetedList className='max-h-full'>
-          <FacetedEmpty>No results found.</FacetedEmpty>
+          <FacetedEmpty>{t('misc.faceted.empty')}</FacetedEmpty>
           <FacetedGroup className='max-h-75 scroll-py-1 overflow-x-hidden overflow-y-auto'>
             {options.map((option) => (
               <FacetedItem key={option.value} value={option.value}>
@@ -138,7 +140,7 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
               </FacetedItem>
             ))}
           </FacetedGroup>
-          <FacetedClear>Clear filters</FacetedClear>
+          <FacetedClear>{t('misc.faceted.clear')}</FacetedClear>
         </FacetedList>
       </FacetedContent>
     </Faceted>

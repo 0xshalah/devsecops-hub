@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { EvidenceExportMenu } from '@/components/evidence-export-menu';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { ConnectCodingAgentCard } from '@/components/mcp/connect-coding-agent-card';
 import { GettingStartedChecklist } from '@/components/onboarding/getting-started-checklist';
@@ -107,6 +108,7 @@ const BUCKET_LABELS: Record<string, string> = {
 
 export function DevSecOpsOverview() {
   const router = useRouter();
+  const { t } = useI18n();
   const { me } = usePermissions();
   const workspaceId = me?.active_workspace?.id ?? null;
   const [windowKey, setWindowKey] = useState<WindowKey>('30d');
@@ -198,8 +200,12 @@ export function DevSecOpsOverview() {
 
   const primaryMttr = data?.mttr.kev.mean_days !== null ? data?.mttr.kev : data?.mttr.critical;
   const mttrTooltip = primaryMttr && primaryMttr.mean_days !== null
-    ? `Median (P50): ${primaryMttr.median_days}d | P90: ${primaryMttr.p90_days}d | Target: <=${primaryMttr.sla_target_days}d`
-    : 'No resolved findings in selected window';
+    ? t('pagesA.overview.kpi.mttr.tooltip', {
+        p50: String(primaryMttr.median_days),
+        p90: String(primaryMttr.p90_days),
+        target: primaryMttr.sla_target_days
+      })
+    : t('pagesA.overview.kpi.mttr.tooltipEmpty');
 
   function drillBucket(bucket: string, severity?: string) {
     const params = new URLSearchParams({ age_bucket: bucket });
@@ -220,9 +226,9 @@ export function DevSecOpsOverview() {
       <div className='flex flex-1 flex-col space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>Security Overview</h1>
+            <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesA.overview.title')}</h1>
             <p className='text-muted-foreground text-sm'>
-              Monitor prioritized security risk, remediation speed, release gate health, and open backlog.
+              {t('pagesA.overview.subtitle')}
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
@@ -234,7 +240,7 @@ export function DevSecOpsOverview() {
                   : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
               }
             >
-              {rtStatus === 'live' ? 'Live' : 'Reconnecting'}
+              {rtStatus === 'live' ? t('pagesA.overview.realtime.live') : t('pagesA.overview.realtime.reconnecting')}
             </Badge>
             <div className='flex rounded-md border p-0.5'>
               {(['30d', '90d', '180d'] as WindowKey[]).map((w) => (
@@ -244,19 +250,19 @@ export function DevSecOpsOverview() {
               ))}
             </div>
             <select
-              aria-label='Filter by service'
+              aria-label={t('pagesA.overview.filter.serviceAria')}
               value={serviceId}
               onChange={(e) => setServiceId(e.target.value)}
               className='bg-background h-8 rounded-md border px-2.5 text-xs'
             >
-              <option value=''>All Services</option>
+              <option value=''>{t('pagesA.overview.filter.allServices')}</option>
               {(data?.top_at_risk_services ?? []).map((s) => (
                 <option key={s.service_id} value={s.service_id}>{s.service_name}</option>
               ))}
             </select>
             <EvidenceExportMenu windowKey={windowKey} serviceId={serviceId || undefined} />
             <Button size='sm' variant='outline' onClick={loadOverview} disabled={loading}>
-              {loading ? 'Loading...' : 'Refresh Data'}
+              {loading ? t('pagesA.overview.actions.loading') : t('pagesA.overview.actions.refresh')}
             </Button>
           </div>
         </div>
@@ -265,38 +271,38 @@ export function DevSecOpsOverview() {
         <div data-tour='overview-kpi' className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
           <Card className='cursor-pointer transition hover:border-primary/50' onClick={() => router.push('/dashboard/findings?status=open&kev_only=true')}>
             <CardHeader className='pb-2'>
-              <CardDescription className='flex items-center gap-1'><span>Exploited &amp; Open Risks</span><InfoHint label='Exploited and open risks definition' text='Tracks open security issues including CISA Known Exploited Vulnerabilities (KEV).' /></CardDescription>
+              <CardDescription className='flex items-center gap-1'><span>{t('pagesA.overview.kpi.exploited.title')}</span><InfoHint label={t('pagesA.overview.kpi.exploited.hintLabel')} text={t('pagesA.overview.kpi.exploited.hintText')} /></CardDescription>
               <CardTitle className='text-3xl tabular-nums'>{data ? data.summary.open_kev_count : '—'}</CardTitle>
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
-              {data ? `${data.summary.open_total} total open · ${data.summary.risk_accepted_active_count} risk accepted` : 'Click to inspect open KEV'}
+              {data ? t('pagesA.overview.kpi.exploited.footer', { open: data.summary.open_total, accepted: data.summary.risk_accepted_active_count }) : t('pagesA.overview.kpi.exploited.cta')}
             </CardContent>
           </Card>
 
           <Card title={mttrTooltip}>
             <CardHeader className='pb-2'>
-              <CardDescription className='flex items-center gap-1'><span>Mean Time to Fix (Critical)</span><InfoHint label='Mean Time to Fix definition' text='Average days from first detection to verified fix against your SLA target.' /></CardDescription>
+              <CardDescription className='flex items-center gap-1'><span>{t('pagesA.overview.kpi.mttr.title')}</span><InfoHint label={t('pagesA.overview.kpi.mttr.hintLabel')} text={t('pagesA.overview.kpi.mttr.hintText')} /></CardDescription>
               <div className='flex items-center gap-2'>
                 <CardTitle className='text-3xl tabular-nums'>
                   {primaryMttr && primaryMttr.mean_days !== null ? `${primaryMttr.mean_days}d` : '—'}
                 </CardTitle>
                 {primaryMttr && primaryMttr.sla_met !== null && (
                   <Badge variant={primaryMttr.sla_met ? 'default' : 'destructive'}>
-                    {primaryMttr.sla_met ? 'Within SLA' : 'Breached'}
+                    {primaryMttr.sla_met ? t('pagesA.overview.kpi.mttr.withinSla') : t('pagesA.overview.kpi.mttr.breached')}
                   </Badge>
                 )}
               </div>
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
               {primaryMttr && primaryMttr.median_days !== null
-                ? `P50 ${primaryMttr.median_days}d · P90 ${primaryMttr.p90_days}d (target <=${primaryMttr.sla_target_days}d)`
-                : 'Excludes dismissed & approved exceptions'}
+                ? t('pagesA.overview.kpi.mttr.footer', { p50: primaryMttr.median_days, p90: String(primaryMttr.p90_days), target: primaryMttr.sla_target_days })
+                : t('pagesA.overview.kpi.mttr.footerEmpty')}
             </CardContent>
           </Card>
 
           <Card className='cursor-pointer transition hover:border-primary/50' onClick={() => router.push('/dashboard/runs')}>
             <CardHeader className='pb-2'>
-              <CardDescription>Release Gate Pass Rate</CardDescription>
+              <CardDescription>{t('pagesA.overview.kpi.gate.title')}</CardDescription>
               <div className='flex items-center gap-2'>
                 <CardTitle className='text-3xl tabular-nums'>
                   {data?.policy_gate.pass_pct !== null && data?.policy_gate.pass_pct !== undefined ? `${data.policy_gate.pass_pct}%` : '—'}
@@ -309,17 +315,17 @@ export function DevSecOpsOverview() {
               </div>
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
-              {data ? `${data.policy_gate.total_runs} runs in ${windowKey} window` : 'Click to inspect scan runs'}
+              {data ? t('pagesA.overview.kpi.gate.footer', { runs: data.policy_gate.total_runs, window: windowKey }) : t('pagesA.overview.kpi.gate.cta')}
             </CardContent>
           </Card>
 
           <Card className='cursor-pointer transition hover:border-primary/50' onClick={() => router.push('/dashboard/findings?status=open&sla_overdue=true')}>
             <CardHeader className='pb-2'>
-              <CardDescription>Overdue Issues</CardDescription>
+              <CardDescription>{t('pagesA.overview.kpi.overdue.title')}</CardDescription>
               <CardTitle className='text-destructive text-3xl tabular-nums'>{data ? data.summary.sla_overdue_count : '—'}</CardTitle>
             </CardHeader>
             <CardContent className='text-muted-foreground text-xs tabular-nums'>
-              {data ? `${data.summary.risk_accepted_expiring_soon_count} exceptions expiring within 7 days` : 'Click to triage overdue'}
+              {data ? t('pagesA.overview.kpi.overdue.footer', { count: data.summary.risk_accepted_expiring_soon_count }) : t('pagesA.overview.kpi.overdue.cta')}
             </CardContent>
           </Card>
         </div>
@@ -337,8 +343,8 @@ export function DevSecOpsOverview() {
         <div className='grid gap-4 lg:grid-cols-2'>
           <Card>
             <CardHeader>
-              <CardTitle className='text-base'>Highest-Risk Services</CardTitle>
-              <CardDescription>Ranked by active exploit risk and priority score.</CardDescription>
+              <CardTitle className='text-base'>{t('pagesA.overview.services.title')}</CardTitle>
+              <CardDescription>{t('pagesA.overview.services.description')}</CardDescription>
             </CardHeader>
             <CardContent className='space-y-2 text-sm tabular-nums'>
               {(data?.top_at_risk_services ?? []).map((svc) => (
@@ -349,11 +355,11 @@ export function DevSecOpsOverview() {
                 >
                   <div>
                     <div className='font-medium'>{svc.service_name}</div>
-                    <div className='text-muted-foreground text-xs'>{svc.open_count} open findings</div>
+                    <div className='text-muted-foreground text-xs'>{t('pagesA.overview.services.openFindings', { count: svc.open_count })}</div>
                   </div>
                   <div className='flex items-center gap-2'>
-                    {svc.kev_count > 0 && <Badge variant='destructive'>{svc.kev_count} KEV</Badge>}
-                    <Badge variant='outline' className='font-mono'>Max {svc.max_risk_score.toFixed(1)}</Badge>
+                    {svc.kev_count > 0 && <Badge variant='destructive'>{t('pagesA.overview.services.kevBadge', { count: svc.kev_count })}</Badge>}
+                    <Badge variant='outline' className='font-mono'>{t('pagesA.overview.services.maxBadge', { score: svc.max_risk_score.toFixed(1) })}</Badge>
                   </div>
                 </Link>
               ))}
@@ -362,8 +368,8 @@ export function DevSecOpsOverview() {
 
           <Card>
             <CardHeader>
-              <CardTitle className='text-base'>Recent Release Gate Verdicts</CardTitle>
-              <CardDescription>Latest CI pipeline evaluations across tracked services.</CardDescription>
+              <CardTitle className='text-base'>{t('pagesA.overview.gateRuns.title')}</CardTitle>
+              <CardDescription>{t('pagesA.overview.gateRuns.description')}</CardDescription>
             </CardHeader>
             <CardContent className='space-y-2 text-sm tabular-nums'>
               {(data?.recent_gate_runs ?? []).map((run) => (

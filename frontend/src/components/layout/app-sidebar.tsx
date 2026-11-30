@@ -41,6 +41,8 @@ import type { NavItem } from '@/types';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Icons } from '../icons';
+import { useI18n } from '@/components/i18n/locale-provider';
+import type { DictKey } from '@/lib/i18n/config';
 import { OrgSwitcher } from '../org-switcher';
 
 // Nav styling lives here so ui/sidebar.tsx stays identical to upstream.
@@ -59,6 +61,7 @@ const railPadding = 'group-data-[collapsible=icon]:px-1';
 export default function AppSidebar() {
   const pathname = usePathname();
   const filteredGroups = useFilteredNavGroups(navGroups);
+  const { t } = useI18n();
 
   return (
     <Sidebar collapsible='icon' variant='inset'>
@@ -72,12 +75,12 @@ export default function AppSidebar() {
               // The rail hides labels by pulling them up over the previous group's last item
               // (-mt-8 + opacity-0); without pointer-events-none they swallow its clicks
               <SidebarGroupLabel className='group-data-[collapsible=icon]:pointer-events-none'>
-                {group.label}
+                {group.labelKey ? t(group.labelKey as DictKey) : group.label}
               </SidebarGroupLabel>
             )}
             <SidebarMenu className='gap-0.5'>
               {group.items.map((item) => (
-                <NavMainItem key={item.title} item={item} pathname={pathname} />
+                <NavMainItem key={item.url} item={item} pathname={pathname} />
               ))}
             </SidebarMenu>
           </SidebarGroup>
@@ -99,6 +102,8 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const Icon = item.icon ? Icons[item.icon] : Icons.logo;
   const children = item.items ?? [];
+  const { t } = useI18n();
+  const label = item.titleKey ? t(item.titleKey as DictKey) : item.title;
   const closeMobile = () => setOpenMobile(false);
 
   const tourKey = `nav-${item.url.split('/').pop() || 'item'}`;
@@ -111,17 +116,17 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
           render={
             <Link
               href={item.url}
-              aria-label={item.title}
+              aria-label={label}
               aria-current={active ? 'page' : undefined}
             />
           }
-          tooltip={item.title}
+          tooltip={label}
           isActive={active}
           className={itemClass}
           onClick={closeMobile}
         >
           <Icon />
-          <span>{item.title}</span>
+          <span>{label}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     );
@@ -137,7 +142,7 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton
-                tooltip={item.title}
+                tooltip={label}
                 isActive={hasActiveChild}
                 className={cn(
                   itemClass,
@@ -147,7 +152,7 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
             }
           >
             <Icon />
-            <span>{item.title}</span>
+            <span>{label}</span>
           </DropdownMenuTrigger>
           {/* sideOffset 16 clears the rail's own padding so the menu doesn't touch the panel */}
           <DropdownMenuContent
@@ -159,7 +164,7 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
             <DropdownMenuGroup className='border-b px-2.5 py-2'>
               <DropdownMenuLabel className='text-foreground flex items-center gap-2 p-0 text-sm'>
                 <Icon className='text-muted-foreground size-4' />
-                {item.title}
+                {label}
                 <span className='text-muted-foreground ml-auto text-xs font-normal tabular-nums'>
                   {children.length}
                 </span>
@@ -171,11 +176,11 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
                 const active = isActivePath(pathname, child.url);
                 return (
                   <DropdownMenuItem
-                    key={child.title}
+                    key={child.url}
                     render={
                       <Link
                         href={child.url}
-                        aria-label={child.title}
+                        aria-label={child.titleKey ? t(child.titleKey as DictKey) : child.title}
                         aria-current={active ? 'page' : undefined}
                       />
                     }
@@ -185,7 +190,7 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
                     )}
                   >
                     {ChildIcon && <ChildIcon />}
-                    {child.title}
+                    {child.titleKey ? t(child.titleKey as DictKey) : child.title}
                   </DropdownMenuItem>
                 );
               })}
@@ -203,14 +208,14 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
       <CollapsibleTrigger
         render={
           <SidebarMenuButton
-            tooltip={item.title}
+            tooltip={label}
             isActive={isActivePath(pathname, item.url)}
             className={cn('group/collapsible', itemClass, branchActive && branchActiveClass)}
           />
         }
       >
         {item.icon && <Icon />}
-        <span>{item.title}</span>
+        <span>{label}</span>
         <Icons.chevronRight className='ml-auto transition-transform duration-200 group-data-panel-open/collapsible:rotate-90' />
       </CollapsibleTrigger>
       <CollapsibleContent>
@@ -218,12 +223,12 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
           {children.map((child) => {
             const active = isActivePath(pathname, child.url);
             return (
-              <SidebarMenuSubItem key={child.title}>
+              <SidebarMenuSubItem key={child.titleKey ? t(child.titleKey as DictKey) : child.title}>
                 <SidebarMenuSubButton
                   render={
                     <Link
                       href={child.url}
-                      aria-label={child.title}
+                      aria-label={child.titleKey ? t(child.titleKey as DictKey) : child.title}
                       aria-current={active ? 'page' : undefined}
                     />
                   }
@@ -231,7 +236,7 @@ function NavMainItem({ item, pathname }: { item: NavItem; pathname: string }) {
                   className={subItemClass}
                   onClick={closeMobile}
                 >
-                  <span>{child.title}</span>
+                  <span>{child.titleKey ? t(child.titleKey as DictKey) : child.title}</span>
                 </SidebarMenuSubButton>
               </SidebarMenuSubItem>
             );
@@ -247,6 +252,7 @@ function NavUser() {
   const { setTheme } = useTheme();
   const { query: kbarQuery } = useKBar();
   const { isMobile, state } = useSidebar();
+  const { t } = useI18n();
   const railMenu = state === 'collapsed' && !isMobile;
   const { me: ctxMe, loading: permLoading, refreshPermissions } = usePermissions();
   const [switchedMe, setSwitchedMe] = useState<AuthMeResponse | null>(null);
@@ -262,7 +268,7 @@ function NavUser() {
       invalidateApiCache();
       setSwitchedMe(await res.json());
       await refreshPermissions();
-      toast.success(`Switched to ${workspaceName}`);
+      toast.success(t('navUser.switchedTo', { name: workspaceName }));
       router.refresh();
     }
   }
@@ -333,11 +339,11 @@ function NavUser() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel className='text-muted-foreground text-[11px]'>Workspace</DropdownMenuLabel>
+              <DropdownMenuLabel className='text-muted-foreground text-[11px]'>{t('navUser.workspace')}</DropdownMenuLabel>
               {me.workspaces.map((ws) => (
                 <DropdownMenuItem key={ws.id} onClick={() => void handleSwitchWorkspace(ws.id, ws.name)}>
                   <span className='truncate'>{ws.name}</span>
-                  {ws.id === me.active_workspace.id && <Badge variant='outline' className='ml-auto text-[10px]'>Active</Badge>}
+                  {ws.id === me.active_workspace.id && <Badge variant='outline' className='ml-auto text-[10px]'>{t('navUser.active')}</Badge>}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
@@ -345,29 +351,29 @@ function NavUser() {
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={() => router.push('/dashboard/profile')}>
                 <Icons.account />
-                Profile &amp; Security
+                {t('navUser.profileSecurity')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => router.push('/dashboard/profile?tab=sessions')}>
                 <Icons.laptop />
-                Active Sessions
+                {t('navUser.activeSessions')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => kbarQuery.toggle()}>
                 <Icons.code />
-                Command Palette (Ctrl+K)
+                {t('navUser.commandPalette')}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel className='text-muted-foreground text-[11px]'>Theme</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => setTheme('light')}>Light</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme('dark')}>Dark</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme('system')}>System</DropdownMenuItem>
+              <DropdownMenuLabel className='text-muted-foreground text-[11px]'>{t('navUser.theme')}</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => setTheme('light')}>{t('navUser.light')}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTheme('dark')}>{t('navUser.dark')}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTheme('system')}>{t('navUser.system')}</DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem className='text-destructive focus:text-destructive' onClick={() => logoutClient()}>
                 <Icons.logout aria-hidden />
-                Log out
+                {t('navUser.logout')}
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,14 +46,8 @@ interface ServiceItem {
   last_scan_at?: string | null;
 }
 
-const EXPOSURE_LABELS: Record<ExposureTier, string> = {
-  internet_facing_prod: 'Internet-Facing Prod',
-  internal_prod: 'Internal Prod',
-  staging: 'Staging',
-  dev: 'Development'
-};
-
 export default function ServicesPage() {
+  const { t } = useI18n();
   const { me, can, loading: permLoading } = usePermissions();
   const canRead = can('metrics:read');
   const canWrite = can('policies:write');
@@ -63,7 +58,7 @@ export default function ServicesPage() {
 
   const [items, setItems] = useState<ServiceItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   // Add / Edit service modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -78,6 +73,13 @@ export default function ServicesPage() {
   const [scanTarget, setScanTarget] = useState<ServiceItem | null>(null);
   const [scanBranch, setScanBranch] = useState('main');
   const [triggering, setTriggering] = useState(false);
+
+  const exposureLabels: Record<ExposureTier, string> = {
+    internet_facing_prod: t('pagesB.services.exposure.internetFacingProd'),
+    internal_prod: t('pagesB.services.exposure.internalProd'),
+    staging: t('pagesB.services.exposure.staging'),
+    dev: t('pagesB.services.exposure.dev')
+  };
 
   const loadServicesSilent = useCallback(async () => {
     if (inFlightRef.current) return;
@@ -95,10 +97,10 @@ export default function ServicesPage() {
 
   const loadServices = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setError(false);
     const res = await apiFetch('/api/v1/services').catch(() => null);
     if (!res?.ok) {
-      setError('Failed to load workspace services.');
+      setError(true);
       setLoading(false);
       return;
     }
@@ -114,7 +116,7 @@ export default function ServicesPage() {
       .then(async (res) => {
         if (!active) return;
         if (!res.ok) {
-          setError('Failed to load workspace services.');
+          setError(true);
           setLoading(false);
           return;
         }
@@ -125,7 +127,7 @@ export default function ServicesPage() {
       })
       .catch(() => {
         if (!active) return;
-        setError('Failed to load workspace services.');
+        setError(true);
         setLoading(false);
       });
     return () => {
@@ -152,7 +154,11 @@ export default function ServicesPage() {
   });
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return (
+      <PageContainer>
+        <div className='p-6 text-sm text-muted-foreground'>{t('pagesB.common.loadingPermissions')}</div>
+      </PageContainer>
+    );
   }
   if (!canRead) {
     return <AccessRestricted requiredPermission='metrics:read' />;
@@ -195,10 +201,10 @@ export default function ServicesPage() {
     setSaving(false);
     if (!res?.ok) {
       const body = res ? await res.json().catch(() => ({})) : {};
-      toast.error(body.detail || 'Failed to save service.');
+      toast.error(body.detail || t('pagesB.services.toast.saveFailed'));
       return;
     }
-    toast.success(editing ? 'Service updated.' : 'Service created.');
+    toast.success(editing ? t('pagesB.services.toast.updated') : t('pagesB.services.toast.created'));
     setModalOpen(false);
     void loadServices();
   }
@@ -218,10 +224,10 @@ export default function ServicesPage() {
     setTriggering(false);
     if (!res?.ok) {
       const body = res ? await res.json().catch(() => ({})) : {};
-      toast.error(body.detail || 'Failed to queue scan.');
+      toast.error(body.detail || t('pagesB.services.toast.queueFailed'));
       return;
     }
-    toast.success(`Scan queued for ${scanTarget.name} (${scanBranch}).`);
+    toast.success(t('pagesB.services.toast.queued', { name: scanTarget.name, branch: scanBranch }));
     setScanTarget(null);
     void loadServices();
   }
@@ -231,10 +237,8 @@ export default function ServicesPage() {
       <div className='flex flex-1 flex-col space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h1 className='text-2xl font-bold tracking-tight'>Services</h1>
-            <p className='text-sm text-muted-foreground'>
-              Tracked microservices, RBVM exposure tiers, open KEV backlog, and on-demand scan triggers.
-            </p>
+            <h1 className='text-2xl font-bold tracking-tight'>{t('pagesB.services.title')}</h1>
+            <p className='text-sm text-muted-foreground'>{t('pagesB.services.description')}</p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
             <Badge
@@ -250,17 +254,17 @@ export default function ServicesPage() {
                   rtStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
                 }`}
               />
-              {rtStatus === 'live' ? 'Live' : 'Reconnecting'}
+              {rtStatus === 'live' ? t('pagesB.common.live') : t('pagesB.common.reconnecting')}
             </Badge>
             {rtStatus !== 'live' && (
               <Button size='sm' variant='outline' onClick={reconnect}>
-                Reconnect
+                {t('pagesB.common.reconnect')}
               </Button>
             )}
             {canWrite && (
               <Button onClick={openAdd}>
                 <IconPlus className='mr-1.5 h-4 w-4' />
-                Add Service
+                {t('pagesB.services.add')}
               </Button>
             )}
           </div>
@@ -268,20 +272,18 @@ export default function ServicesPage() {
 
         {error && (
           <div className='rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive'>
-            {error}
+            {t('pagesB.services.error.load')}
           </div>
         )}
 
         {loading ? (
-          <div className='text-sm text-muted-foreground'>Loading services...</div>
+          <div className='text-sm text-muted-foreground'>{t('pagesB.services.loading')}</div>
         ) : items.length === 0 ? (
           <Card>
             <CardContent className='flex flex-col items-center justify-center py-12 text-center'>
               <IconServer className='mb-3 h-10 w-10 text-muted-foreground/60' />
-              <p className='text-sm font-medium'>No services registered yet.</p>
-              <p className='mt-1 text-xs text-muted-foreground'>
-                Add a microservice or ingest a SARIF scan to populate your workspace inventory.
-              </p>
+              <p className='text-sm font-medium'>{t('pagesB.services.empty.title')}</p>
+              <p className='mt-1 text-xs text-muted-foreground'>{t('pagesB.services.empty.body')}</p>
             </CardContent>
           </Card>
         ) : (
@@ -295,14 +297,19 @@ export default function ServicesPage() {
                       <CardDescription className='truncate font-mono text-xs'>{svc.slug}</CardDescription>
                     </div>
                     {canWrite && (
-                      <Button size='icon' variant='ghost' aria-label='Edit service' onClick={() => openEdit(svc)}>
+                      <Button
+                        size='icon'
+                        variant='ghost'
+                        aria-label={t('pagesB.services.card.editAria')}
+                        onClick={() => openEdit(svc)}
+                      >
                         <IconEdit className='h-4 w-4' />
                       </Button>
                     )}
                   </div>
                   <div className='flex flex-wrap gap-1.5 pt-1'>
                     <Badge variant={svc.exposure_tier === 'internet_facing_prod' ? 'destructive' : 'secondary'}>
-                      {EXPOSURE_LABELS[svc.exposure_tier] ?? svc.exposure_tier}
+                      {exposureLabels[svc.exposure_tier] ?? svc.exposure_tier}
                     </Badge>
                     <Badge
                       variant={
@@ -313,18 +320,20 @@ export default function ServicesPage() {
                             : 'outline'
                       }
                     >
-                      Gate: {svc.last_scan_verdict ?? 'No runs'}
+                      {t('pagesB.services.card.gate', {
+                        verdict: svc.last_scan_verdict ?? t('pagesB.services.card.noRuns')
+                      })}
                     </Badge>
                   </div>
                 </CardHeader>
                 <CardContent className='space-y-4'>
                   <div className='grid grid-cols-2 gap-2 rounded-md border bg-muted/30 p-3 text-xs tabular-nums'>
                     <div>
-                      <div className='text-muted-foreground'>Open Findings</div>
+                      <div className='text-muted-foreground'>{t('pagesB.services.card.openFindings')}</div>
                       <div className='text-lg font-semibold'>{svc.open_findings_count}</div>
                     </div>
                     <div>
-                      <div className='text-muted-foreground'>Open KEV</div>
+                      <div className='text-muted-foreground'>{t('pagesB.services.card.openKev')}</div>
                       <div className={`text-lg font-semibold ${svc.open_kev_count > 0 ? 'text-destructive' : ''}`}>
                         {svc.open_kev_count}
                       </div>
@@ -335,9 +344,14 @@ export default function ServicesPage() {
                     <Button
                       size='sm'
                       variant='outline'
-                      render={<Link href={`/dashboard/findings?service_id=${encodeURIComponent(svc.id)}`} aria-label={`View findings for ${svc.name}`} />}
+                      render={
+                        <Link
+                          href={`/dashboard/findings?service_id=${encodeURIComponent(svc.id)}`}
+                          aria-label={t('pagesB.services.card.findingsAria', { name: svc.name })}
+                        />
+                      }
                     >
-                      Findings
+                      {t('pagesB.services.card.findings')}
                       <IconArrowUpRight className='ml-1 h-3.5 w-3.5' />
                     </Button>
                     {canTrigger && (
@@ -349,7 +363,7 @@ export default function ServicesPage() {
                         }}
                       >
                         <IconPlayerPlay className='mr-1.5 h-3.5 w-3.5' />
-                        Run Scan
+                        {t('pagesB.services.card.runScan')}
                       </Button>
                     )}
                   </div>
@@ -363,41 +377,49 @@ export default function ServicesPage() {
         <Dialog open={modalOpen} onOpenChange={setModalOpen}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>{editing ? 'Edit Service' : 'Add Service'}</DialogTitle>
-              <DialogDescription>
-                Exposure tier directly weights composite RBVM priority scores for this service.
-              </DialogDescription>
+              <DialogTitle>
+                {editing ? t('pagesB.services.dialog.editTitle') : t('pagesB.services.dialog.addTitle')}
+              </DialogTitle>
+              <DialogDescription>{t('pagesB.services.dialog.description')}</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSaveService} className='space-y-4'>
               <div className='space-y-1.5'>
-                <Label htmlFor='svc-name'>Service Name</Label>
+                <Label htmlFor='svc-name'>{t('pagesB.services.form.name')}</Label>
                 <Input id='svc-name' required placeholder='payments-api' value={name} onChange={(e) => setName(e.target.value)} />
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='svc-tier'>Exposure Tier</Label>
+                <Label htmlFor='svc-tier'>{t('pagesB.services.form.tier')}</Label>
                 <select
                   id='svc-tier'
                   value={exposureTier}
                   onChange={(e) => setExposureTier(e.target.value as ExposureTier)}
                   className='bg-background h-9 w-full rounded-md border px-3 text-sm'
                 >
-                  <option value='internet_facing_prod'>Internet-Facing Production</option>
-                  <option value='internal_prod'>Internal Production</option>
-                  <option value='staging'>Staging</option>
-                  <option value='dev'>Development</option>
+                  <option value='internet_facing_prod'>{t('pagesB.services.form.tier.internetFacingProd')}</option>
+                  <option value='internal_prod'>{t('pagesB.services.form.tier.internalProd')}</option>
+                  <option value='staging'>{t('pagesB.services.form.tier.staging')}</option>
+                  <option value='dev'>{t('pagesB.services.form.tier.dev')}</option>
                 </select>
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='svc-repo'>Repository URL (optional)</Label>
+                <Label htmlFor='svc-repo'>{t('pagesB.services.form.repo')}</Label>
                 <Input id='svc-repo' placeholder='https://github.com/org/payments-api' value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} />
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='svc-branch'>Default Branch</Label>
+                <Label htmlFor='svc-branch'>{t('pagesB.services.form.branch')}</Label>
                 <Input id='svc-branch' required value={defaultBranch} onChange={(e) => setDefaultBranch(e.target.value)} />
               </div>
               <DialogFooter>
-                <Button type='button' variant='outline' onClick={() => setModalOpen(false)}>Cancel</Button>
-                <Button type='submit' disabled={saving}>{saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Service'}</Button>
+                <Button type='button' variant='outline' onClick={() => setModalOpen(false)}>
+                  {t('pagesB.services.form.cancel')}
+                </Button>
+                <Button type='submit' disabled={saving}>
+                  {saving
+                    ? t('pagesB.services.form.saving')
+                    : editing
+                      ? t('pagesB.services.form.saveChanges')
+                      : t('pagesB.services.form.create')}
+                </Button>
               </DialogFooter>
             </form>
           </DialogContent>
@@ -407,19 +429,21 @@ export default function ServicesPage() {
         <Dialog open={Boolean(scanTarget)} onOpenChange={(o) => !o && setScanTarget(null)}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>Run Scan: {scanTarget?.name}</DialogTitle>
-              <DialogDescription>
-                Trigger a scan-only pipeline run for this service without deploying.
-              </DialogDescription>
+              <DialogTitle>{t('pagesB.services.scan.title', { name: scanTarget?.name ?? '' })}</DialogTitle>
+              <DialogDescription>{t('pagesB.services.scan.description')}</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleQuickScan} className='space-y-4'>
               <div className='space-y-1.5'>
-                <Label htmlFor='quick-branch'>Branch / Git Ref</Label>
+                <Label htmlFor='quick-branch'>{t('pagesB.services.scan.branch')}</Label>
                 <Input id='quick-branch' required value={scanBranch} onChange={(e) => setScanBranch(e.target.value)} />
               </div>
               <DialogFooter>
-                <Button type='button' variant='outline' onClick={() => setScanTarget(null)}>Cancel</Button>
-                <Button type='submit' disabled={triggering}>{triggering ? 'Queueing...' : 'Trigger Scan'}</Button>
+                <Button type='button' variant='outline' onClick={() => setScanTarget(null)}>
+                  {t('pagesB.services.scan.cancel')}
+                </Button>
+                <Button type='submit' disabled={triggering}>
+                  {triggering ? t('pagesB.services.scan.queueing') : t('pagesB.services.scan.trigger')}
+                </Button>
               </DialogFooter>
             </form>
           </DialogContent>

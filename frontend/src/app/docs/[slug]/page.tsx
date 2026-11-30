@@ -3,6 +3,9 @@ import type { Metadata } from 'next';
 import { DocsShell } from '@/components/docs/docs-shell';
 import { getDocsSections } from '@/lib/docs-content';
 
+// Docs are static content: keep them prerendered even though the global 404 reads the locale cookie.
+export const dynamic = 'force-static';
+
 const DEFAULT_ORIGIN = process.env.NEXT_PUBLIC_APP_URL || 'https://devsecops-hub-beta.vercel.app';
 
 export function generateStaticParams() {

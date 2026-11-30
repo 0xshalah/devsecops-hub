@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconEdit, IconPlus } from '@tabler/icons-react';
 import { toast } from 'sonner';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import { apiFetch, invalidateApiCache } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
 export default function WorkspacesView() {
+  const { t } = useI18n();
   const router = useRouter();
   const { me, loading, refreshPermissions } = usePermissions();
   const [switchingId, setSwitchingId] = useState<string | null>(null);
@@ -46,10 +48,10 @@ export default function WorkspacesView() {
       if (res?.ok) {
         invalidateApiCache();
         await refreshPermissions();
-        toast.success(`Switched to ${workspaceName}`);
+        toast.success(t('pagesD.workspaces.toast.switched', { name: workspaceName }));
         router.refresh();
       } else {
-        toast.error('Failed to switch workspace');
+        toast.error(t('pagesD.workspaces.toast.switchFailed'));
       }
     } finally {
       setSwitchingId(null);
@@ -61,7 +63,7 @@ export default function WorkspacesView() {
     if (!renameTarget) return;
     const clean = renameValue.trim();
     if (clean.length < 2) {
-      toast.error('Workspace name must be at least 2 characters.');
+      toast.error(t('pagesD.workspaces.error.nameTooShort'));
       return;
     }
     setRenaming(true);
@@ -75,10 +77,10 @@ export default function WorkspacesView() {
       invalidateApiCache();
       await refreshPermissions();
       setRenameTarget(null);
-      toast.success('Workspace renamed');
+      toast.success(t('pagesD.workspaces.toast.renamed'));
       router.refresh();
     } else {
-      toast.error('Could not rename workspace');
+      toast.error(t('pagesD.workspaces.toast.renameFailed'));
     }
   }
 
@@ -87,29 +89,29 @@ export default function WorkspacesView() {
       <div className='flex flex-1 flex-col space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>Workspaces</h1>
+            <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesD.workspaces.title')}</h1>
             <p className='text-muted-foreground text-sm'>
-              Manage isolated DevSecOps workspaces, active scope, and role-based access.
+              {t('pagesD.workspaces.subtitle')}
             </p>
           </div>
           <Button onClick={() => setCreateOpen(true)}>
             <IconPlus className='mr-1.5 h-4 w-4' />
-            New Workspace
+            {t('pagesD.workspaces.new')}
           </Button>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Your Workspaces</CardTitle>
+            <CardTitle>{t('pagesD.workspaces.cardTitle')}</CardTitle>
             <CardDescription>
-              Select an active workspace to scope services, findings, connectors, and release gates.
+              {t('pagesD.workspaces.cardDescription')}
             </CardDescription>
           </CardHeader>
           <CardContent className='space-y-3'>
             {loading && workspaces.length === 0 ? (
-              <p className='text-muted-foreground text-sm'>Loading workspaces...</p>
+              <p className='text-muted-foreground text-sm'>{t('pagesD.workspaces.loading')}</p>
             ) : workspaces.length === 0 ? (
-              <p className='text-muted-foreground text-sm'>No workspace memberships found.</p>
+              <p className='text-muted-foreground text-sm'>{t('pagesD.workspaces.empty')}</p>
             ) : (
               workspaces.map((ws) => {
                 const isActive = ws.id === activeWorkspace?.id;
@@ -125,7 +127,7 @@ export default function WorkspacesView() {
                         <Badge variant='secondary' className='capitalize'>
                           {ws.role}
                         </Badge>
-                        {isActive && <Badge variant='outline'>Active</Badge>}
+                        {isActive && <Badge variant='outline'>{t('pagesD.workspaces.active')}</Badge>}
                       </div>
                       <p className='text-muted-foreground text-xs'>
                         {ws.slug} ({ws.mode})
@@ -142,7 +144,7 @@ export default function WorkspacesView() {
                           }}
                         >
                           <IconEdit className='mr-1 h-3.5 w-3.5' />
-                          Rename
+                          {t('pagesD.workspaces.rename')}
                         </Button>
                       )}
                       <Button
@@ -151,7 +153,11 @@ export default function WorkspacesView() {
                         disabled={isActive || switchingId === ws.id}
                         onClick={() => void handleSwitch(ws.id, ws.name)}
                       >
-                        {isActive ? 'Current' : switchingId === ws.id ? 'Switching...' : 'Switch'}
+                        {isActive
+                          ? t('pagesD.workspaces.current')
+                          : switchingId === ws.id
+                            ? t('pagesD.workspaces.switching')
+                            : t('pagesD.workspaces.switch')}
                       </Button>
                     </div>
                   </div>
@@ -167,12 +173,12 @@ export default function WorkspacesView() {
       <Dialog open={Boolean(renameTarget)} onOpenChange={(o) => !o && setRenameTarget(null)}>
         <DialogContent className='sm:max-w-sm'>
           <DialogHeader>
-            <DialogTitle>Rename Workspace</DialogTitle>
-            <DialogDescription>Update the display name for this workspace.</DialogDescription>
+            <DialogTitle>{t('pagesD.workspaces.renameTitle')}</DialogTitle>
+            <DialogDescription>{t('pagesD.workspaces.renameDescription')}</DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => void handleRenameSubmit(e)} className='space-y-4'>
             <div className='space-y-1.5'>
-              <Label htmlFor='rename-ws-input'>Workspace Name</Label>
+              <Label htmlFor='rename-ws-input'>{t('pagesD.workspaces.nameLabel')}</Label>
               <Input
                 id='rename-ws-input'
                 value={renameValue}
@@ -184,10 +190,10 @@ export default function WorkspacesView() {
             </div>
             <DialogFooter>
               <Button type='button' variant='outline' onClick={() => setRenameTarget(null)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button type='submit' disabled={renaming}>
-                {renaming ? 'Saving...' : 'Save Name'}
+                {renaming ? t('pagesD.workspaces.saving') : t('pagesD.workspaces.saveName')}
               </Button>
             </DialogFooter>
           </form>

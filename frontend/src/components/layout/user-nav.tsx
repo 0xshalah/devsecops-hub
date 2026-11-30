@@ -11,11 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { logoutClient } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 import { useRouter } from 'next/navigation';
 
 export function UserNav() {
+  const { t } = useI18n();
   const { me } = usePermissions();
   const router = useRouter();
 
@@ -52,13 +54,13 @@ export function UserNav() {
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem onClick={() => router.push('/dashboard/profile')}>
-            Profile &amp; Security
+            {t('navUser.profileSecurity')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push('/dashboard/workspaces')}>
-            Workspaces
+            {t('nav.workspaces')}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => router.push('/dashboard/settings')}>
-            Settings
+            {t('nav.settings')}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -67,7 +69,7 @@ export function UserNav() {
             className='text-destructive focus:text-destructive'
             onClick={() => logoutClient()}
           >
-            Log out
+            {t('navUser.logout')}
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

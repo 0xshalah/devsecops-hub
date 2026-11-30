@@ -8,6 +8,7 @@ import * as React from 'react';
 import type { DataTableFeatures } from '@/lib/data-table-features';
 
 import { formatDate } from '@/lib/format';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { useDirection } from '@/components/ui/direction';
@@ -76,6 +77,7 @@ function DataTableDateFilterContent<TData extends RowData>({
 }: DataTableDateFilterProps<TData> & {
   columnFilterValue: unknown;
 }) {
+  const { t } = useOptionalI18n();
   const dir = useDirection();
   const selectedDates = React.useMemo<DateSelection>(() => {
     if (!columnFilterValue) {
@@ -143,7 +145,9 @@ function DataTableDateFilterContent<TData extends RowData>({
       if (!getIsDateRange(selectedDates)) return null;
 
       const hasSelectedDates = selectedDates.from || selectedDates.to;
-      const dateText = hasSelectedDates ? formatDateRange(selectedDates) : 'Select date range';
+      const dateText = hasSelectedDates
+        ? formatDateRange(selectedDates)
+        : t('shell.dateFilter.rangePlaceholder');
 
       return (
         <span className='flex items-center gap-2'>
@@ -164,7 +168,7 @@ function DataTableDateFilterContent<TData extends RowData>({
     if (getIsDateRange(selectedDates)) return null;
 
     const hasSelectedDate = selectedDates.length > 0;
-    const dateText = hasSelectedDate ? formatDate(selectedDates[0]) : 'Select date';
+    const dateText = hasSelectedDate ? formatDate(selectedDates[0]) : t('shell.dateFilter.placeholder');
 
     return (
       <span className='flex items-center gap-2'>
@@ -180,7 +184,7 @@ function DataTableDateFilterContent<TData extends RowData>({
         )}
       </span>
     );
-  }, [selectedDates, multiple, formatDateRange, title]);
+  }, [selectedDates, multiple, formatDateRange, title, t]);
 
   return (
     <Popover>
@@ -198,7 +202,12 @@ function DataTableDateFilterContent<TData extends RowData>({
         )}
         {label}
       </PopoverTrigger>
-      <PopoverContent aria-label={`${title} filter`} dir={dir} className='w-auto p-0' align='start'>
+      <PopoverContent
+        aria-label={t('shell.dateFilter.popoverAria', { title })}
+        dir={dir}
+        className='w-auto p-0'
+        align='start'
+      >
         {multiple ? (
           <Calendar
             autoFocus
@@ -220,12 +229,12 @@ function DataTableDateFilterContent<TData extends RowData>({
         {hasValue && (
           <div className='border-t p-3'>
             <Button
-              aria-label={`Clear ${title} filter`}
+              aria-label={t('shell.dateFilter.clearAria', { title })}
               variant='outline'
               className='w-full'
               onClick={onReset}
             >
-              Clear
+              {t('shell.dateFilter.clear')}
             </Button>
           </div>
         )}

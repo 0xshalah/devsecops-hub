@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { IconArrowLeft, IconArrowRight, IconSparkles, IconX } from '@tabler/icons-react';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { Button } from '@/components/ui/button';
 import { useGuidedTour } from './tour-context';
 
@@ -15,6 +16,7 @@ interface SpotlightRect {
 const PADDING = 8;
 
 export function GuidedTourOverlay() {
+  const { t } = useOptionalI18n();
   const { active, currentStep, stepIndex, steps, nextStep, prevStep, skipTour } = useGuidedTour();
   const [rect, setRect] = useState<SpotlightRect | null>(null);
 
@@ -133,7 +135,7 @@ export function GuidedTourOverlay() {
       className='fixed inset-0 z-[100]'
       role='dialog'
       aria-modal='true'
-      aria-label={`Guided tour: ${currentStep.title}`}
+      aria-label={t('shell.tour.ariaLabel', { title: currentStep.title })}
     >
       <svg className='pointer-events-auto fixed inset-0 h-full w-full' aria-hidden='true'>
         <defs>
@@ -198,12 +200,12 @@ export function GuidedTourOverlay() {
           <div className='flex items-center gap-2 font-mono text-[11px] text-amber-200/90 uppercase'>
             <IconSparkles className='h-3.5 w-3.5' />
             <span>
-              Step {stepIndex + 1} of {steps.length}
+              {t('shell.tour.stepProgress', { current: stepIndex + 1, total: steps.length })}
             </span>
           </div>
           <button
             type='button'
-            aria-label='Skip tour'
+            aria-label={t('shell.tour.skipAria')}
             onClick={skipTour}
             className='cursor-pointer rounded p-1 text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100'
           >
@@ -224,7 +226,7 @@ export function GuidedTourOverlay() {
             onClick={skipTour}
             className='cursor-pointer text-xs text-zinc-400 transition-colors hover:text-zinc-200'
           >
-            Skip
+            {t('shell.tour.skip')}
           </button>
           <div className='flex items-center gap-1.5'>
             {stepIndex > 0 && (
@@ -236,7 +238,7 @@ export function GuidedTourOverlay() {
                 className='h-7 px-2.5 text-xs text-zinc-300 hover:bg-white/[0.06] hover:text-zinc-100'
               >
                 <IconArrowLeft className='mr-1 h-3.5 w-3.5' />
-                <span>Back</span>
+                <span>{t('shell.tour.back')}</span>
               </Button>
             )}
             <Button
@@ -245,7 +247,7 @@ export function GuidedTourOverlay() {
               onClick={nextStep}
               className='h-7 border border-amber-300/35 bg-amber-300/15 px-3 text-xs text-amber-100 hover:bg-amber-300/25'
             >
-              <span>{isLast ? 'Finish' : 'Next'}</span>
+              <span>{isLast ? t('shell.tour.finish') : t('shell.tour.next')}</span>
               {!isLast && <IconArrowRight className='ml-1 h-3.5 w-3.5' />}
             </Button>
           </div>

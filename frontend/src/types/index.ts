@@ -10,6 +10,8 @@ export interface PermissionCheck {
 
 export interface NavItem {
   title: string;
+  /** Optional i18n key for the human label; `title` stays the English fallback (also used as kbar keywords). */
+  titleKey?: string;
   url: string;
   disabled?: boolean;
   external?: boolean;
@@ -25,6 +27,8 @@ export interface NavItem {
 
 export interface NavGroup {
   label: string;
+  /** Optional i18n key for the group label; `label` stays the English fallback. */
+  labelKey?: string;
   items: NavItem[];
 }
 

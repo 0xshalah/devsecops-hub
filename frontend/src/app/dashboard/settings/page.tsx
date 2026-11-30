@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { IconTrash, IconUserPlus } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { NotifiersPanel } from '@/components/settings/notifiers-panel';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +34,7 @@ interface MemberItem {
 }
 
 export default function SettingsPage() {
+  const { t } = useI18n();
   const { can, canAny, loading: permLoading } = usePermissions();
   const canReadSettings = can('settings:read');
   const canWritePolicy = can('settings:write_policy');
@@ -185,14 +187,14 @@ export default function SettingsPage() {
   }, [permLoading, canReadSettings, canReadMembers]);
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesD.settings.loadingPermissions')}</div></PageContainer>;
   }
   if (!canReadSettings) {
     return <AccessRestricted requiredPermission='settings:read' />;
   }
 
   async function handleSaveSettings() {
-    setStatusMessage('Saving settings...');
+    setStatusMessage(t('pagesD.settings.status.saving'));
     const hosts = allowlist.split(',').map((h) => h.trim()).filter(Boolean);
     const payload: Record<string, unknown> = {};
     if (canWritePolicy) {
@@ -218,12 +220,12 @@ export default function SettingsPage() {
       body: JSON.stringify(payload)
     }).catch(() => null);
     if (res?.ok) {
-      setStatusMessage('Settings saved and recorded in audit log.');
-      toast.success('Workspace settings saved.');
+      setStatusMessage(t('pagesD.settings.status.saved'));
+      toast.success(t('pagesD.settings.toast.saved'));
     } else {
       const err = res ? await res.json().catch(() => ({})) : {};
-      setStatusMessage(err.detail || 'Failed to save settings.');
-      toast.error(err.detail || 'Failed to save settings.');
+      setStatusMessage(err.detail || t('pagesD.settings.error.save'));
+      toast.error(err.detail || t('pagesD.settings.error.save'));
     }
   }
 
@@ -232,11 +234,11 @@ export default function SettingsPage() {
     const res = await apiFetch('/api/v1/threat-intel/sync', { method: 'POST' }).catch(() => null);
     setSyncingFeeds(false);
     if (res?.ok) {
-      toast.success('EPSS + CISA KEV sync completed.');
-      setStatusMessage('EPSS + CISA KEV sync completed.');
+      toast.success(t('pagesD.settings.toast.syncDone'));
+      setStatusMessage(t('pagesD.settings.status.syncDone'));
       void loadSettings();
     } else {
-      toast.error('Failed to sync threat intel feeds.');
+      toast.error(t('pagesD.settings.error.sync'));
     }
   }
 
@@ -249,11 +251,11 @@ export default function SettingsPage() {
     if (res?.ok) {
       const d = await res.json().catch(() => ({}));
       const pruned = Number(d.pruned_count ?? 0);
-      toast.success(`Retention cleanup complete: ${pruned} expired SARIF archive(s) pruned.`);
-      setStatusMessage(`Retention cleanup pruned ${pruned} expired SARIF archive(s).`);
+      toast.success(t('pagesD.settings.toast.retentionDone', { count: pruned }));
+      setStatusMessage(t('pagesD.settings.status.retentionPruned', { count: pruned }));
     } else {
       const err = res ? await res.json().catch(() => ({})) : {};
-      toast.error(err.detail || 'Retention cleanup failed.');
+      toast.error(err.detail || t('pagesD.settings.error.retention'));
     }
   }
 
@@ -269,10 +271,10 @@ export default function SettingsPage() {
     setInviting(false);
     if (!res?.ok) {
       const err = res ? await res.json().catch(() => ({})) : {};
-      toast.error(err.detail || 'Failed to add member.');
+      toast.error(err.detail || t('pagesD.settings.error.memberAdd'));
       return;
     }
-    toast.success('Workspace member added.');
+    toast.success(t('pagesD.settings.toast.memberAdded'));
     setInviteUserId('');
     setInviteRole('developer');
     setInviteOpen(false);
@@ -288,10 +290,10 @@ export default function SettingsPage() {
     }).catch(() => null);
     if (!res?.ok) {
       const err = res ? await res.json().catch(() => ({})) : {};
-      toast.error(err.detail || 'Failed to update member role.');
+      toast.error(err.detail || t('pagesD.settings.error.memberRole'));
       return;
     }
-    toast.success('Member role updated.');
+    toast.success(t('pagesD.settings.toast.memberRoleUpdated'));
     void loadMembers();
   }
 
@@ -301,26 +303,33 @@ export default function SettingsPage() {
     setConfirmRemoveId(null);
     if (!res?.ok) {
       const err = res ? await res.json().catch(() => ({})) : {};
-      toast.error(err.detail || 'Failed to remove member.');
+      toast.error(err.detail || t('pagesD.settings.error.memberRemove'));
       return;
     }
-    toast.success('Member removed from workspace.');
+    toast.success(t('pagesD.settings.toast.memberRemoved'));
     void loadMembers();
   }
+
+  const slaTiers = [
+    { key: 'P0_CRITICAL', label: t('pagesD.settings.rbvm.sla.kev') },
+    { key: 'P1_HIGH', label: t('pagesD.settings.rbvm.sla.p1') },
+    { key: 'P2_MEDIUM', label: t('pagesD.settings.rbvm.sla.p2') },
+    { key: 'P3_LOW', label: t('pagesD.settings.rbvm.sla.p3') }
+  ] as const;
 
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-6'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div>
-            <h1 className='text-2xl font-semibold tracking-tight'>Workspace Settings</h1>
+            <h1 className='text-2xl font-semibold tracking-tight'>{t('pagesD.settings.title')}</h1>
             <p className='text-muted-foreground text-sm'>
-              Configure RBVM scoring, threat intel feeds, SSRF guardrails, retention, and workspace RBAC.
+              {t('pagesD.settings.subtitle')}
             </p>
           </div>
           <div className='flex items-center gap-2'>
-            {isReadOnly && <Badge variant='outline'>Read-Only</Badge>}
-            <Button onClick={() => void handleSaveSettings()} disabled={isReadOnly}>Save Changes</Button>
+            {isReadOnly && <Badge variant='outline'>{t('pagesD.settings.readOnly')}</Badge>}
+            <Button onClick={() => void handleSaveSettings()} disabled={isReadOnly}>{t('pagesD.settings.saveChanges')}</Button>
           </div>
         </div>
 
@@ -330,12 +339,12 @@ export default function SettingsPage() {
 
         <Tabs defaultValue='general' orientation='vertical' className='flex flex-col gap-6 md:flex-row'>
           <TabsList className='flex h-auto w-full flex-row justify-start overflow-x-auto md:w-60 md:flex-col md:items-stretch'>
-            <TabsTrigger value='general' className='justify-start'>General &amp; Workspace</TabsTrigger>
-            <TabsTrigger value='rbvm' className='justify-start'>RBVM &amp; SLA Policy</TabsTrigger>
-            <TabsTrigger value='threat-intel' className='justify-start'>Threat Intel Feeds</TabsTrigger>
-            <TabsTrigger value='security' className='justify-start'>Security &amp; Guardrails</TabsTrigger>
-            <TabsTrigger value='notifications' className='justify-start'>Notifications</TabsTrigger>
-            <TabsTrigger value='members' className='justify-start'>Members &amp; RBAC</TabsTrigger>
+            <TabsTrigger value='general' className='justify-start'>{t('pagesD.settings.tab.general')}</TabsTrigger>
+            <TabsTrigger value='rbvm' className='justify-start'>{t('pagesD.settings.tab.rbvm')}</TabsTrigger>
+            <TabsTrigger value='threat-intel' className='justify-start'>{t('pagesD.settings.tab.threatIntel')}</TabsTrigger>
+            <TabsTrigger value='security' className='justify-start'>{t('pagesD.settings.tab.security')}</TabsTrigger>
+            <TabsTrigger value='notifications' className='justify-start'>{t('pagesD.settings.tab.notifications')}</TabsTrigger>
+            <TabsTrigger value='members' className='justify-start'>{t('pagesD.settings.tab.members')}</TabsTrigger>
           </TabsList>
 
           <div className='flex-1'>
@@ -343,37 +352,37 @@ export default function SettingsPage() {
               <Card>
                 <CardHeader>
                   <div className='flex items-center justify-between'>
-                    <CardTitle>General &amp; Workspace</CardTitle>
-                    {!canWriteSecurity && <Badge variant='secondary'>Owner Only</Badge>}
+                    <CardTitle>{t('pagesD.settings.tab.general')}</CardTitle>
+                    {!canWriteSecurity && <Badge variant='secondary'>{t('pagesD.settings.general.ownerOnly')}</Badge>}
                   </div>
-                  <CardDescription>Operating mode, timezone, and SARIF artifact retention.</CardDescription>
+                  <CardDescription>{t('pagesD.settings.general.description')}</CardDescription>
                 </CardHeader>
                 <CardContent className='grid gap-4 sm:grid-cols-2'>
                   <div className='space-y-2'>
-                    <Label>Workspace Mode</Label>
+                    <Label>{t('pagesD.settings.general.mode')}</Label>
                     <div className='flex gap-2'>
                       <Button
                         variant={mode === 'personal' ? 'default' : 'outline'}
                         disabled={!canWriteSecurity}
                         onClick={() => setMode('personal')}
                       >
-                        Personal
+                        {t('pagesD.settings.general.mode.personal')}
                       </Button>
                       <Button
                         variant={mode === 'team' ? 'default' : 'outline'}
                         disabled={!canWriteSecurity}
                         onClick={() => setMode('team')}
                       >
-                        Team
+                        {t('pagesD.settings.general.mode.team')}
                       </Button>
                     </div>
                   </div>
                   <div className='space-y-2'>
-                    <Label htmlFor='tz'>Timezone</Label>
+                    <Label htmlFor='tz'>{t('pagesD.settings.general.timezone')}</Label>
                     <Input id='tz' disabled={!canWriteSecurity} value={timezone} onChange={(e) => setTimezone(e.target.value)} />
                   </div>
                   <div className='space-y-2'>
-                    <Label htmlFor='retention'>Raw SARIF Retention (days)</Label>
+                    <Label htmlFor='retention'>{t('pagesD.settings.general.retention')}</Label>
                     <Input
                       id='retention'
                       type='number'
@@ -390,19 +399,19 @@ export default function SettingsPage() {
             <TabsContent value='rbvm' className='mt-0'>
               <Card>
                 <CardHeader>
-                  <CardTitle>RBVM &amp; SLA Policy</CardTitle>
+                  <CardTitle>{t('pagesD.settings.tab.rbvm')}</CardTitle>
                   <CardDescription>
-                    Composite risk weights (CVSS {Math.round((riskWeights.cvss ?? 0.35) * 100)}%, EPSS {Math.round((riskWeights.epss ?? 0.3) * 100)}%, KEV {Math.round((riskWeights.kev ?? 0.25) * 100)}%, Exposure {Math.round((riskWeights.exposure ?? 0.15) * 100)}%) and editable MTTR SLA targets.
+                    {t('pagesD.settings.rbvm.description', {
+                      cvss: Math.round((riskWeights.cvss ?? 0.35) * 100),
+                      epss: Math.round((riskWeights.epss ?? 0.3) * 100),
+                      kev: Math.round((riskWeights.kev ?? 0.25) * 100),
+                      exposure: Math.round((riskWeights.exposure ?? 0.15) * 100)
+                    })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-4'>
                   <div className='grid grid-cols-2 gap-3 text-sm tabular-nums sm:grid-cols-4'>
-                    {([
-                      { key: 'P0_CRITICAL', label: 'KEV / P0 SLA (days)' },
-                      { key: 'P1_HIGH', label: 'P1 High SLA (days)' },
-                      { key: 'P2_MEDIUM', label: 'P2 Medium SLA (days)' },
-                      { key: 'P3_LOW', label: 'P3 Low SLA (days)' }
-                    ] as const).map((tier) => (
+                    {slaTiers.map((tier) => (
                       <div key={tier.key} className='space-y-1.5 rounded-md border p-3'>
                         <Label htmlFor={`sla-${tier.key}`} className='text-xs text-muted-foreground'>
                           {tier.label}
@@ -427,7 +436,7 @@ export default function SettingsPage() {
                     ))}
                   </div>
                   <div className='max-w-xs space-y-2'>
-                    <Label htmlFor='max-accept'>Max Risk Acceptance Duration (days)</Label>
+                    <Label htmlFor='max-accept'>{t('pagesD.settings.rbvm.maxAcceptance')}</Label>
                     <Input
                       id='max-accept'
                       type='number'
@@ -445,21 +454,21 @@ export default function SettingsPage() {
             <TabsContent value='threat-intel' className='mt-0'>
               <Card>
                 <CardHeader>
-                  <CardTitle>Threat Intel Feeds</CardTitle>
-                  <CardDescription>Managed threat-intelligence cache for FIRST EPSS and CISA KEV (no API key required).</CardDescription>
+                  <CardTitle>{t('pagesD.settings.tab.threatIntel')}</CardTitle>
+                  <CardDescription>{t('pagesD.settings.threat.description')}</CardDescription>
                 </CardHeader>
                 <CardContent className='flex flex-wrap items-center justify-between gap-4'>
                   <div className='space-y-1 text-sm tabular-nums'>
-                    <div>Cached CVEs: <span className='font-semibold'>{cachedCves}</span></div>
+                    <div>{t('pagesD.settings.threat.cached')} <span className='font-semibold'>{cachedCves}</span></div>
                     <div className='text-muted-foreground text-xs'>
-                      Last EPSS / KEV Sync:{' '}
+                      {t('pagesD.settings.threat.lastSync')}{' '}
                       <span className='font-mono'>
-                        {lastThreatSyncAt ? new Date(lastThreatSyncAt).toLocaleString() : 'Not synced yet'}
+                        {lastThreatSyncAt ? new Date(lastThreatSyncAt).toLocaleString() : t('pagesD.settings.threat.never')}
                       </span>
                     </div>
                   </div>
                   <Button onClick={() => void handleSyncFeeds()} disabled={syncingFeeds || !can('intel:sync')}>
-                    {syncingFeeds ? 'Syncing Feeds...' : 'Sync Feeds Now'}
+                    {syncingFeeds ? t('pagesD.settings.threat.syncing') : t('pagesD.settings.threat.sync')}
                   </Button>
                 </CardContent>
               </Card>
@@ -469,27 +478,27 @@ export default function SettingsPage() {
               <Card>
                 <CardHeader>
                   <div className='flex items-center justify-between'>
-                    <CardTitle>Security &amp; Guardrails</CardTitle>
-                    {!canWriteSecurity && <Badge variant='secondary'>Owner Only</Badge>}
+                    <CardTitle>{t('pagesD.settings.tab.security')}</CardTitle>
+                    {!canWriteSecurity && <Badge variant='secondary'>{t('pagesD.settings.general.ownerOnly')}</Badge>}
                   </div>
-                  <CardDescription>SSRF allowlist, AES-256-GCM key status, and masked webhook signing secret.</CardDescription>
+                  <CardDescription>{t('pagesD.settings.security.description')}</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-4'>
                   <div className='flex flex-wrap items-center gap-2 text-sm'>
-                    <span>Active Encryption Key:</span>
+                    <span>{t('pagesD.settings.security.activeKey')}</span>
                     <Badge variant='secondary' className='font-mono'>{encryptionKeyVersion} (AES-256-GCM + AAD)</Badge>
                   </div>
                   <div className='space-y-1 text-sm'>
-                    <div className='text-xs font-medium text-muted-foreground'>Webhook Signing Secret (Masked)</div>
+                    <div className='text-xs font-medium text-muted-foreground'>{t('pagesD.settings.security.webhookSecret')}</div>
                     <div className='bg-muted rounded-md px-3 py-2 font-mono text-xs'>
-                      {webhookSecretMasked || 'Not configured (using default environment HMAC key)'}
+                      {webhookSecretMasked || t('pagesD.settings.security.webhookNotConfigured')}
                     </div>
                   </div>
                   <div className='space-y-2'>
-                    <Label htmlFor='ssrf'>Private Connector Allowlist (comma-separated hosts/CIDRs)</Label>
+                    <Label htmlFor='ssrf'>{t('pagesD.settings.security.allowlist')}</Label>
                     <Input id='ssrf' disabled={!canWriteSecurity} value={allowlist} onChange={(e) => setAllowlist(e.target.value)} />
                     <p className='text-muted-foreground text-xs'>
-                      Link-local and cloud metadata ranges are permanently blocked.
+                      {t('pagesD.settings.security.allowlistHint')}
                     </p>
                   </div>
                 </CardContent>
@@ -498,17 +507,17 @@ export default function SettingsPage() {
               {canWriteSecurity && (
                 <Card className='border-amber-500/25'>
                   <CardHeader>
-                    <CardTitle className='text-base'>SARIF Archive Retention Cleanup</CardTitle>
+                    <CardTitle className='text-base'>{t('pagesD.settings.security.cleanup.title')}</CardTitle>
                     <CardDescription>
-                      Prune expired compressed .sarif.gz files older than {retentionDays} days from private storage.
+                      {t('pagesD.settings.security.cleanup.description', { days: retentionDays })}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className='flex flex-wrap items-center justify-between gap-3'>
                     <p className='text-xs text-muted-foreground'>
-                      Findings, audit logs, and remediation speed history remain completely intact.
+                      {t('pagesD.settings.security.cleanup.hint')}
                     </p>
                     <Button variant='outline' onClick={() => setRetentionDialogOpen(true)}>
-                      Run Retention Cleanup
+                      {t('pagesD.settings.security.cleanup.action')}
                     </Button>
                   </CardContent>
                 </Card>
@@ -519,13 +528,13 @@ export default function SettingsPage() {
               <NotifiersPanel />
               <Card>
                 <CardHeader>
-                  <CardTitle className='text-base'>Workspace Alert Defaults</CardTitle>
-                  <CardDescription>Default alert routing thresholds stored in workspace settings.</CardDescription>
+                  <CardTitle className='text-base'>{t('pagesD.settings.notifications.alertTitle')}</CardTitle>
+                  <CardDescription>{t('pagesD.settings.notifications.alertDescription')}</CardDescription>
                 </CardHeader>
                 <CardContent className='space-y-3'>
-                  <div className='flex items-center justify-between'><Label>Instant alert on Policy Gate FAIL</Label><Switch disabled={isReadOnly} checked={routeGateFail} onCheckedChange={setRouteGateFail} /></div>
-                  <div className='flex items-center justify-between'><Label>Instant alert on CISA KEV detected</Label><Switch disabled={isReadOnly} checked={routeKev} onCheckedChange={setRouteKev} /></div>
-                  <div className='flex items-center justify-between'><Label>Alert on P1 High findings</Label><Switch disabled={isReadOnly} checked={routeP1} onCheckedChange={setRouteP1} /></div>
+                  <div className='flex items-center justify-between'><Label>{t('pagesD.settings.notifications.gateFail')}</Label><Switch disabled={isReadOnly} checked={routeGateFail} onCheckedChange={setRouteGateFail} /></div>
+                  <div className='flex items-center justify-between'><Label>{t('pagesD.settings.notifications.kev')}</Label><Switch disabled={isReadOnly} checked={routeKev} onCheckedChange={setRouteKev} /></div>
+                  <div className='flex items-center justify-between'><Label>{t('pagesD.settings.notifications.p1')}</Label><Switch disabled={isReadOnly} checked={routeP1} onCheckedChange={setRouteP1} /></div>
                 </CardContent>
               </Card>
             </TabsContent>
@@ -535,25 +544,25 @@ export default function SettingsPage() {
                 <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-3'>
                   <div>
                     <div className='flex items-center gap-2'>
-                      <CardTitle>Members &amp; RBAC</CardTitle>
-                      {!canWriteMembers && <Badge variant='secondary'>Read-Only</Badge>}
+                      <CardTitle>{t('pagesD.settings.tab.members')}</CardTitle>
+                      {!canWriteMembers && <Badge variant='secondary'>{t('pagesD.settings.members.readOnly')}</Badge>}
                     </div>
                     <CardDescription>
-                      Manage workspace memberships with Segregation of Duties and Last-Owner protection.
+                      {t('pagesD.settings.members.description')}
                     </CardDescription>
                   </div>
                   {canWriteMembers && (
                     <Button size='sm' onClick={() => setInviteOpen(true)}>
                       <IconUserPlus className='mr-1.5 h-4 w-4' />
-                      Invite Member
+                      {t('pagesD.settings.members.invite')}
                     </Button>
                   )}
                 </CardHeader>
                 <CardContent className='space-y-3'>
                   {membersLoading ? (
-                    <div className='text-xs text-muted-foreground'>Loading members...</div>
+                    <div className='text-xs text-muted-foreground'>{t('pagesD.settings.members.loading')}</div>
                   ) : members.length === 0 ? (
-                    <div className='text-xs text-muted-foreground'>No members found for this workspace.</div>
+                    <div className='text-xs text-muted-foreground'>{t('pagesD.settings.members.empty')}</div>
                   ) : (
                     members.map((m) => {
                       const isLastOwner = m.role === 'owner' && ownerCount <= 1;
@@ -565,15 +574,17 @@ export default function SettingsPage() {
                           <div className='min-w-0'>
                             <div className='truncate font-mono text-xs font-medium'>{m.user_id}</div>
                             <div className='text-muted-foreground text-[11px]'>
-                              Added {m.created_at ? new Date(m.created_at).toLocaleDateString() : '-'}
+                              {t('pagesD.settings.members.added', {
+                                date: m.created_at ? new Date(m.created_at).toLocaleDateString() : '-'
+                              })}
                             </div>
                           </div>
                           <div className='flex items-center gap-2'>
                             {canWriteMembers ? (
                               <>
                                 <select
-                                  aria-label={`Role for ${m.user_id}`}
-                                  title={isLastOwner ? 'Workspace must retain at least one active Owner' : 'Change member role'}
+                                  aria-label={t('pagesD.settings.members.roleAria', { userId: m.user_id })}
+                                  title={isLastOwner ? t('pagesD.settings.members.lastOwner') : t('pagesD.settings.members.changeRole')}
                                   disabled={isLastOwner}
                                   value={m.role}
                                   onChange={(e) => void handleRoleChange(m, e.target.value as WorkspaceRole)}
@@ -591,15 +602,15 @@ export default function SettingsPage() {
                                     disabled={isLastOwner}
                                     onClick={() => void handleRemoveMember(m.id)}
                                   >
-                                    Confirm
+                                    {t('pagesD.settings.members.confirm')}
                                   </Button>
                                 ) : (
                                   <Button
                                     size='icon'
                                     variant='ghost'
                                     disabled={isLastOwner}
-                                    title={isLastOwner ? 'Workspace must retain at least one active Owner' : 'Remove member'}
-                                    aria-label='Remove member'
+                                    title={isLastOwner ? t('pagesD.settings.members.lastOwner') : t('pagesD.settings.members.remove')}
+                                    aria-label={t('pagesD.settings.members.remove')}
                                     onClick={() => setConfirmRemoveId(m.id)}
                                   >
                                     <IconTrash className='h-4 w-4 text-destructive' />
@@ -624,14 +635,14 @@ export default function SettingsPage() {
         <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>Invite Workspace Member</DialogTitle>
+              <DialogTitle>{t('pagesD.settings.members.inviteTitle')}</DialogTitle>
               <DialogDescription>
-                Grant a registered user UUID access to this workspace with a specific RBAC role.
+                {t('pagesD.settings.members.inviteDescription')}
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleInviteMember} className='space-y-4'>
               <div className='space-y-1.5'>
-                <Label htmlFor='inv-uid'>User UUID</Label>
+                <Label htmlFor='inv-uid'>{t('pagesD.settings.members.userUuid')}</Label>
                 <Input
                   id='inv-uid'
                   required
@@ -642,7 +653,7 @@ export default function SettingsPage() {
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='inv-role'>Role</Label>
+                <Label htmlFor='inv-role'>{t('pagesD.settings.members.role')}</Label>
                 <select
                   id='inv-role'
                   value={inviteRole}
@@ -656,8 +667,8 @@ export default function SettingsPage() {
                 </select>
               </div>
               <DialogFooter>
-                <Button type='button' variant='outline' onClick={() => setInviteOpen(false)}>Cancel</Button>
-                <Button type='submit' disabled={inviting}>{inviting ? 'Adding...' : 'Add Member'}</Button>
+                <Button type='button' variant='outline' onClick={() => setInviteOpen(false)}>{t('common.cancel')}</Button>
+                <Button type='submit' disabled={inviting}>{inviting ? t('pagesD.settings.members.adding') : t('pagesD.settings.members.add')}</Button>
               </DialogFooter>
             </form>
           </DialogContent>
@@ -667,15 +678,15 @@ export default function SettingsPage() {
         <Dialog open={retentionDialogOpen} onOpenChange={setRetentionDialogOpen}>
           <DialogContent className='sm:max-w-md'>
             <DialogHeader>
-              <DialogTitle>Run SARIF Retention Cleanup?</DialogTitle>
+              <DialogTitle>{t('pagesD.settings.security.cleanup.dialogTitle')}</DialogTitle>
               <DialogDescription>
-                Only expired compressed .sarif.gz archives older than {retentionDays} days will be permanently deleted from private storage. All findings, audit logs, and MTTR history remain intact.
+                {t('pagesD.settings.security.cleanup.dialogDescription', { days: retentionDays })}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button type='button' variant='outline' onClick={() => setRetentionDialogOpen(false)}>Cancel</Button>
+              <Button type='button' variant='outline' onClick={() => setRetentionDialogOpen(false)}>{t('common.cancel')}</Button>
               <Button onClick={() => void handleRunRetentionCleanup()} disabled={runningRetention}>
-                {runningRetention ? 'Pruning...' : 'Run Cleanup Now'}
+                {runningRetention ? t('pagesD.settings.security.cleanup.running') : t('pagesD.settings.security.cleanup.runNow')}
               </Button>
             </DialogFooter>
           </DialogContent>

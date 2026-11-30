@@ -2,8 +2,10 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { usePermissions } from '@/lib/permissions';
 import type { WorkspaceRole } from '@/lib/auth-client';
+import type { DictKey, Translator } from '@/lib/i18n/config';
 
 export interface TourStep {
   id: string;
@@ -13,131 +15,132 @@ export interface TourStep {
   description: string;
 }
 
-const OWNER_APPSEC_STEPS: TourStep[] = [
+/** Step data stays at module level; only the copy is resolved through the translator. */
+interface TourStepCopy {
+  id: string;
+  target: string;
+  route: string;
+  titleKey: DictKey;
+  descriptionKey: DictKey;
+}
+
+const OWNER_APPSEC_STEPS: TourStepCopy[] = [
   {
     id: 'workspace-switcher',
     target: 'workspace-switcher',
     route: '/dashboard/overview',
-    title: 'Workspaces & Tenant Isolation',
-    description:
-      'Switch between isolated environments or create a new workspace anytime. Each workspace maintains separate services, policies, and audit trails.'
+    titleKey: 'shell.tour.owner.workspace.title',
+    descriptionKey: 'shell.tour.owner.workspace.desc'
   },
   {
     id: 'overview-kpi',
     target: 'overview-kpi',
     route: '/dashboard/overview',
-    title: 'Prioritized Security Posture',
-    description:
-      'Monitor actively exploited risks (KEV), critical fix speed, release gate pass rates, and overdue backlog in one executive view.'
+    titleKey: 'shell.tour.owner.posture.title',
+    descriptionKey: 'shell.tour.owner.posture.desc'
   },
   {
     id: 'nav-services',
     target: 'nav-services',
     route: '/dashboard/services',
-    title: 'Services & Exposure Tiers',
-    description:
-      'Register microservices and set exposure tiers (internet-facing vs internal) so risk scoring weights real-world blast radius accurately.'
+    titleKey: 'shell.tour.owner.services.title',
+    descriptionKey: 'shell.tour.owner.services.desc'
   },
   {
     id: 'nav-scan-runs',
     target: 'nav-scan-runs',
     route: '/dashboard/scan-runs',
-    title: 'Scan Runs & SARIF Upload',
-    description:
-      'Inspect automated CI security runs or upload a SARIF 2.1.0 report directly to evaluate findings against your workspace policy.'
+    titleKey: 'shell.tour.owner.scanRuns.title',
+    descriptionKey: 'shell.tour.owner.scanRuns.desc'
   },
   {
     id: 'nav-policy-gates',
     target: 'nav-policy-gates',
     route: '/dashboard/policy-gates',
-    title: 'Fail-Closed Policy Gates',
-    description:
-      'Define release rules that block deployments automatically when actively exploited CVEs, secret leaks, or high-EPSS issues are detected.'
+    titleKey: 'shell.tour.owner.gates.title',
+    descriptionKey: 'shell.tour.owner.gates.desc'
   },
   {
     id: 'notification-bell',
     target: 'notification-bell',
     route: '/dashboard/mcp-tokens',
-    title: 'AI Coding Agents & Real-Time Alerts',
-    description:
-      'Issue scoped MCP tokens for Cursor, Claude Code, or Codex and stay informed with real-time security alerts in your topbar.'
+    titleKey: 'shell.tour.owner.alerts.title',
+    descriptionKey: 'shell.tour.owner.alerts.desc'
   }
 ];
 
-const DEVELOPER_STEPS: TourStep[] = [
+const DEVELOPER_STEPS: TourStepCopy[] = [
   {
     id: 'overview-kpi',
     target: 'overview-kpi',
     route: '/dashboard/overview',
-    title: 'Prioritized Security Posture',
-    description:
-      'Focus on high-impact vulnerabilities first rather than noisy scanner counts.'
+    titleKey: 'shell.tour.dev.posture.title',
+    descriptionKey: 'shell.tour.dev.posture.desc'
   },
   {
     id: 'nav-findings',
     target: 'nav-findings',
     route: '/dashboard/findings',
-    title: 'Triage & Fix Findings',
-    description:
-      'Inspect code locations, remediation hints, and move issues to In Progress or Resolved as you ship fixes.'
+    titleKey: 'shell.tour.dev.findings.title',
+    descriptionKey: 'shell.tour.dev.findings.desc'
   },
   {
     id: 'nav-scan-runs',
     target: 'nav-scan-runs',
     route: '/dashboard/scan-runs',
-    title: 'Scan Runs & Manual Upload',
-    description:
-      'Verify pipeline gate verdicts or upload a local SARIF report before opening a pull request.'
+    titleKey: 'shell.tour.dev.scanRuns.title',
+    descriptionKey: 'shell.tour.dev.scanRuns.desc'
   },
   {
     id: 'notification-bell',
     target: 'notification-bell',
     route: '/dashboard/overview',
-    title: 'Real-Time Alerts & Docs',
-    description:
-      'Receive instant alerts when a release gate blocks your branch, and open Documentation anytime from the ? menu.'
+    titleKey: 'shell.tour.dev.alerts.title',
+    descriptionKey: 'shell.tour.dev.alerts.desc'
   }
 ];
 
-const AUDITOR_STEPS: TourStep[] = [
+const AUDITOR_STEPS: TourStepCopy[] = [
   {
     id: 'overview-kpi',
     target: 'overview-kpi',
     route: '/dashboard/overview',
-    title: 'Executive Security Posture',
-    description:
-      'Review remediation velocity, active exceptions, and release gate compliance across the workspace.'
+    titleKey: 'shell.tour.auditor.posture.title',
+    descriptionKey: 'shell.tour.auditor.posture.desc'
   },
   {
     id: 'nav-evidence',
     target: 'nav-evidence',
     route: '/dashboard/evidence',
-    title: 'Export Compliance Reports',
-    description:
-      'Generate SHA-256 verified Markdown or PDF audit packages covering posture, exceptions, and supply-chain proofs.'
+    titleKey: 'shell.tour.auditor.evidence.title',
+    descriptionKey: 'shell.tour.auditor.evidence.desc'
   },
   {
     id: 'nav-audit-logs',
     target: 'nav-audit-logs',
     route: '/dashboard/audit-logs',
-    title: 'Immutable Audit Trail',
-    description:
-      'Inspect append-only records of every triage decision, policy change, and risk acceptance approval.'
+    titleKey: 'shell.tour.auditor.audit.title',
+    descriptionKey: 'shell.tour.auditor.audit.desc'
   },
   {
     id: 'nav-supply-chain',
     target: 'nav-supply-chain',
     route: '/dashboard/supply-chain',
-    title: 'SBOM & Cosign Verification',
-    description:
-      'Verify CycloneDX/SPDX software bills of materials and cryptographic container image signatures.'
+    titleKey: 'shell.tour.auditor.supplyChain.title',
+    descriptionKey: 'shell.tour.auditor.supplyChain.desc'
   }
 ];
 
-function getStepsForRole(role: WorkspaceRole | undefined): TourStep[] {
-  if (role === 'developer') return DEVELOPER_STEPS;
-  if (role === 'auditor') return AUDITOR_STEPS;
-  return OWNER_APPSEC_STEPS;
+function getStepsForRole(role: WorkspaceRole | undefined, t: Translator): TourStep[] {
+  const copy =
+    role === 'developer' ? DEVELOPER_STEPS : role === 'auditor' ? AUDITOR_STEPS : OWNER_APPSEC_STEPS;
+  return copy.map((step) => ({
+    id: step.id,
+    target: step.target,
+    route: step.route,
+    title: t(step.titleKey),
+    description: t(step.descriptionKey)
+  }));
 }
 
 function getTourStorageKey(userId?: string | null, workspaceId?: string | null): string {
@@ -162,7 +165,7 @@ interface GuidedTourContextValue {
 const GuidedTourContext = createContext<GuidedTourContextValue>({
   active: false,
   stepIndex: 0,
-  steps: OWNER_APPSEC_STEPS,
+  steps: [],
   currentStep: null,
   tourDismissedOrCompleted: true,
   startTour: () => {},
@@ -175,8 +178,9 @@ const GuidedTourContext = createContext<GuidedTourContextValue>({
 export function GuidedTourProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { me } = usePermissions();
+  const { t } = useOptionalI18n();
   const storageKey = getTourStorageKey(me?.user?.id, me?.active_workspace?.id);
-  const steps = useMemo(() => getStepsForRole(me?.role), [me?.role]);
+  const steps = useMemo(() => getStepsForRole(me?.role, t), [me?.role, t]);
 
   const storedDone = useSyncExternalStore(
     emptySubscribe,

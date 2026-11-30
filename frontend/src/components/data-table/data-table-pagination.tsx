@@ -8,6 +8,7 @@ import * as React from 'react';
 import type { DataTableFeatures } from '@/lib/data-table-features';
 
 import { getVisibleSelectedRows } from '@/lib/data-table-utils';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { Button } from '@/components/ui/button';
 import { useDirection } from '@/components/ui/direction';
 import {
@@ -82,6 +83,7 @@ function DataTablePaginationContent<TData extends RowData>({
   className,
   ...props
 }: DataTablePaginationContentProps<TData>) {
+  const { t } = useOptionalI18n();
   const pageSizeLabelId = React.useId();
   const pageCount = table.getPageCount();
   const canPreviousPage = table.getCanPreviousPage();
@@ -98,16 +100,22 @@ function DataTablePaginationContent<TData extends RowData>({
       {...props}
     >
       <div role='status' className='text-sm whitespace-nowrap text-muted-foreground'>
-        {selectedRowCount} {selectedRowCount === 1 ? 'row' : 'rows'} selected
+        {t('shell.pagination.selected', {
+          count: selectedRowCount,
+          unit:
+            selectedRowCount === 1
+              ? t('shell.pagination.unit.row')
+              : t('shell.pagination.unit.rows')
+        })}
         {selectedRowCount > visibleSelectedRowCount
-          ? ` (${selectedRowCount - visibleSelectedRowCount} not shown)`
+          ? ` ${t('shell.pagination.notShown', { count: selectedRowCount - visibleSelectedRowCount })}`
           : ''}
         .
       </div>
       <div className='flex items-center gap-2 sm:gap-6 lg:gap-8'>
         <div className='hidden items-center gap-2 sm:flex'>
           <p id={pageSizeLabelId} className='text-sm font-medium whitespace-nowrap'>
-            Rows per page
+            {t('shell.pagination.rowsPerPage')}
           </p>
           <Select
             value={`${pageSize}`}
@@ -137,11 +145,11 @@ function DataTablePaginationContent<TData extends RowData>({
           role='status'
           className='flex items-center justify-center text-sm font-medium whitespace-nowrap'
         >
-          Page {pageIndex + 1} of {pageCount}
+          {t('shell.pagination.page', { page: pageIndex + 1, count: pageCount })}
         </div>
         <div className='flex items-center gap-1'>
           <Button
-            aria-label='Go to first page'
+            aria-label={t('shell.pagination.first')}
             variant='outline'
             size='icon'
             className='hidden size-8 lg:flex'
@@ -151,7 +159,7 @@ function DataTablePaginationContent<TData extends RowData>({
             <IconChevronsLeft className='rtl:rotate-180' />
           </Button>
           <Button
-            aria-label='Go to previous page'
+            aria-label={t('shell.pagination.prev')}
             variant='outline'
             size='icon'
             className='size-8'
@@ -161,7 +169,7 @@ function DataTablePaginationContent<TData extends RowData>({
             <IconChevronLeft className='rtl:rotate-180' />
           </Button>
           <Button
-            aria-label='Go to next page'
+            aria-label={t('shell.pagination.next')}
             variant='outline'
             size='icon'
             className='size-8'
@@ -171,7 +179,7 @@ function DataTablePaginationContent<TData extends RowData>({
             <IconChevronRight className='rtl:rotate-180' />
           </Button>
           <Button
-            aria-label='Go to last page'
+            aria-label={t('shell.pagination.last')}
             variant='outline'
             size='icon'
             className='hidden size-8 lg:flex'

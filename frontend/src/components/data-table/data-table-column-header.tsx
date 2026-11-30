@@ -12,6 +12,7 @@ import * as React from 'react';
 
 import type { DataTableFeatures } from '@/lib/data-table-features';
 
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { useDirection } from '@/components/ui/direction';
 import {
   DropdownMenu,
@@ -76,6 +77,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
   sortDirection,
   ...props
 }: DataTableColumnHeaderMenuProps<TData, TValue>) {
+  const { t } = useOptionalI18n();
   const dir = useDirection();
 
   function onSortDirectionChange(direction: SortDirection) {
@@ -115,7 +117,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
               onClick={() => onSortDirectionChange('asc')}
             >
               <IconChevronUp />
-              Asc
+              {t('shell.columnHeader.asc')}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
               className='[&_svg]:text-muted-foreground'
@@ -123,7 +125,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
               onClick={() => onSortDirectionChange('desc')}
             >
               <IconChevronDown />
-              Desc
+              {t('shell.columnHeader.desc')}
             </DropdownMenuCheckboxItem>
           </>
         )}
@@ -134,7 +136,7 @@ function DataTableColumnHeaderMenu<TData extends RowData, TValue>({
             onClick={() => column.toggleVisibility(false)}
           >
             <IconEyeClosed />
-            Hide
+            {t('shell.columnHeader.hide')}
           </DropdownMenuCheckboxItem>
         )}
       </DropdownMenuContent>

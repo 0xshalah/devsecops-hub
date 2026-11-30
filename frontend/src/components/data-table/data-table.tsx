@@ -22,6 +22,7 @@ import {
   getVisibleSelectedRows
 } from '@/lib/data-table-utils';
 import { DataTablePagination } from '@/components/data-table/data-table-pagination';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import { useDirection } from '@/components/ui/direction';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import {
@@ -175,6 +176,7 @@ interface DataTableBodyProps<TData extends RowData> {
 }
 
 function DataTableBody<TData extends RowData>({ table }: DataTableBodyProps<TData>) {
+  const { t } = useOptionalI18n();
   const rows = table.getRowModel().rows;
 
   if (!rows.length) {
@@ -187,7 +189,7 @@ function DataTableBody<TData extends RowData>({ table }: DataTableBodyProps<TDat
                 colSpan={table.getVisibleLeafColumns().length || 1}
                 className='h-24 text-center'
               >
-                No results.
+                {t('shell.table.empty')}
               </TableCell>
             </TableRow>
           </TableBody>

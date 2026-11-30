@@ -9,6 +9,7 @@ import {
   IconTrash
 } from '@tabler/icons-react';
 import { AccessRestricted } from '@/components/access-restricted';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ interface PolicyGateItem {
 }
 
 export default function PolicyGatesPage() {
+  const { t } = useOptionalI18n();
   const { can, loading: permLoading } = usePermissions();
   const canRead = can('policies:read');
   const canWrite = can('policies:write');
@@ -63,14 +65,14 @@ export default function PolicyGatesPage() {
     setError(null);
     const res = await apiFetch('/api/v1/policies').catch(() => null);
     if (!res || !res.ok) {
-      setError('Failed to load policy gates.');
+      setError(t('pagesC.policyGates.error.load'));
       setLoading(false);
       return;
     }
     const data = await res.json();
     setItems(Array.isArray(data.items) ? data.items : []);
     setLoading(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (permLoading || !canRead) return;
@@ -79,7 +81,7 @@ export default function PolicyGatesPage() {
       .then(async (res) => {
         if (!active) return;
         if (!res.ok) {
-          setError('Failed to load policy gates.');
+          setError(t('pagesC.policyGates.error.load'));
           setLoading(false);
           return;
         }
@@ -90,16 +92,16 @@ export default function PolicyGatesPage() {
       })
       .catch(() => {
         if (!active) return;
-        setError('Failed to load policy gates.');
+        setError(t('pagesC.policyGates.error.load'));
         setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [permLoading, canRead]);
+  }, [permLoading, canRead, t]);
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesC.common.loadingPermissions')}</div></PageContainer>;
   }
   if (!canRead) {
     return <AccessRestricted requiredPermission='policies:read' />;
@@ -156,14 +158,16 @@ export default function PolicyGatesPage() {
 
     if (!res || !res.ok) {
       const body = res ? await res.json().catch(() => ({})) : {};
-      setError(body.detail || 'Failed to save policy gate.');
+      setError(body.detail || t('pagesC.policyGates.error.save'));
       setSaving(false);
       return;
     }
 
     setSaving(false);
     setFormOpen(false);
-    setNotice(editingId ? 'Policy gate updated.' : 'Policy gate created.');
+    setNotice(
+      editingId ? t('pagesC.policyGates.notice.updated') : t('pagesC.policyGates.notice.created')
+    );
     await loadPolicies();
   }
 
@@ -175,10 +179,10 @@ export default function PolicyGatesPage() {
       body: JSON.stringify({ [field]: !pol[field] })
     }).catch(() => null);
     if (res?.ok) {
-      setNotice(`Policy "${pol.name}" updated.`);
+      setNotice(t('pagesC.policyGates.notice.toggled', { name: pol.name }));
       await loadPolicies();
     } else {
-      setError('Failed to toggle policy setting.');
+      setError(t('pagesC.policyGates.error.toggle'));
     }
   }
 
@@ -187,10 +191,10 @@ export default function PolicyGatesPage() {
     const res = await apiFetch(`/api/v1/policies/${id}`, { method: 'DELETE' }).catch(() => null);
     setConfirmDeleteId(null);
     if (res?.ok) {
-      setNotice('Policy gate deleted.');
+      setNotice(t('pagesC.policyGates.notice.deleted'));
       await loadPolicies();
     } else {
-      setError('Failed to delete policy gate.');
+      setError(t('pagesC.policyGates.error.delete'));
     }
   }
 
@@ -200,22 +204,20 @@ export default function PolicyGatesPage() {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
             <div className='flex items-center gap-2'>
-              <h1 className='text-2xl font-bold tracking-tight'>Policy Gates</h1>
+              <h1 className='text-2xl font-bold tracking-tight'>{t('pagesC.policyGates.title')}</h1>
               {!canWrite && (
                 <Badge variant='secondary' className='gap-1'>
                   <IconLock className='h-3 w-3' />
-                  Read-Only
+                  {t('pagesC.policyGates.readOnly')}
                 </Badge>
               )}
             </div>
-            <p className='text-sm text-muted-foreground'>
-              Fail-closed CI/CD release rules evaluated on every SARIF scan and supply-chain attestation.
-            </p>
+            <p className='text-sm text-muted-foreground'>{t('pagesC.policyGates.description')}</p>
           </div>
           {canWrite && (
             <Button onClick={openCreate}>
               <IconPlus className='mr-2 h-4 w-4' />
-              New Policy Gate
+              {t('pagesC.policyGates.actions.create')}
             </Button>
           )}
         </div>
@@ -234,26 +236,28 @@ export default function PolicyGatesPage() {
         {formOpen && canWrite && (
           <Card className='border-primary/30'>
             <CardHeader>
-              <CardTitle>{editingId ? 'Edit Policy Gate' : 'Create Policy Gate'}</CardTitle>
-              <CardDescription>
-                Configure fail-closed enforcement thresholds for your workspace pipelines.
-              </CardDescription>
+              <CardTitle>
+                {editingId
+                  ? t('pagesC.policyGates.form.titleEdit')
+                  : t('pagesC.policyGates.form.titleCreate')}
+              </CardTitle>
+              <CardDescription>{t('pagesC.policyGates.form.description')}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSave} className='space-y-4'>
                 <div className='grid gap-4 md:grid-cols-2'>
                   <div className='space-y-1.5'>
-                    <Label htmlFor='pol-name'>Gate Name</Label>
+                    <Label htmlFor='pol-name'>{t('pagesC.policyGates.form.name')}</Label>
                     <Input
                       id='pol-name'
                       required
-                      placeholder='Production Fail-Closed Gate'
+                      placeholder={t('pagesC.policyGates.form.namePlaceholder')}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                     />
                   </div>
                   <div className='space-y-1.5'>
-                    <Label htmlFor='pol-epss'>EPSS Risk Threshold (0.05 - 0.99)</Label>
+                    <Label htmlFor='pol-epss'>{t('pagesC.policyGates.form.epssThreshold')}</Label>
                     <Input
                       id='pol-epss'
                       type='number'
@@ -265,41 +269,51 @@ export default function PolicyGatesPage() {
                     />
                   </div>
                   <div className='space-y-1.5'>
-                    <Label htmlFor='pol-sev'>Severity Threshold</Label>
+                    <Label htmlFor='pol-sev'>
+                      {t('pagesC.policyGates.form.severityThreshold')}
+                    </Label>
                     <select
                       id='pol-sev'
                       value={severityThreshold}
                       onChange={(e) => setSeverityThreshold(e.target.value)}
                       className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
                     >
-                      <option value='critical'>Critical only</option>
-                      <option value='high'>High &amp; Critical</option>
-                      <option value='medium'>Medium &amp; above</option>
+                      <option value='critical'>
+                        {t('pagesC.policyGates.form.severityCritical')}
+                      </option>
+                      <option value='high'>{t('pagesC.policyGates.form.severityHigh')}</option>
+                      <option value='medium'>
+                        {t('pagesC.policyGates.form.severityMedium')}
+                      </option>
                     </select>
                   </div>
                 </div>
 
                 <div className='grid gap-3 md:grid-cols-3'>
                   <div className='flex items-center justify-between rounded-lg border p-3 text-sm'>
-                    <Label htmlFor='pol-fc'>Fail-Closed Mode</Label>
+                    <Label htmlFor='pol-fc'>{t('pagesC.policyGates.form.failClosed')}</Label>
                     <Switch id='pol-fc' checked={failClosed} onCheckedChange={setFailClosed} />
                   </div>
                   <div className='flex items-center justify-between rounded-lg border p-3 text-sm'>
-                    <Label htmlFor='pol-kev'>Block Active CISA KEV</Label>
+                    <Label htmlFor='pol-kev'>{t('pagesC.policyGates.form.blockKev')}</Label>
                     <Switch id='pol-kev' checked={blockOnKev} onCheckedChange={setBlockOnKev} />
                   </div>
                   <div className='flex items-center justify-between rounded-lg border p-3 text-sm'>
-                    <Label htmlFor='pol-sec'>Block Hardcoded Secrets</Label>
+                    <Label htmlFor='pol-sec'>{t('pagesC.policyGates.form.blockSecrets')}</Label>
                     <Switch id='pol-sec' checked={blockOnSecrets} onCheckedChange={setBlockOnSecrets} />
                   </div>
                 </div>
 
                 <div className='flex justify-end gap-2'>
                   <Button type='button' variant='outline' onClick={() => setFormOpen(false)}>
-                    Cancel
+                    {t('common.cancel')}
                   </Button>
                   <Button type='submit' disabled={saving}>
-                    {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Policy Gate'}
+                    {saving
+                      ? t('pagesC.policyGates.form.saving')
+                      : editingId
+                        ? t('pagesC.policyGates.form.saveChanges')
+                        : t('pagesC.policyGates.form.submitCreate')}
                   </Button>
                 </div>
               </form>
@@ -308,14 +322,14 @@ export default function PolicyGatesPage() {
         )}
 
         {loading ? (
-          <div className='text-sm text-muted-foreground'>Loading policy gates...</div>
+          <div className='text-sm text-muted-foreground'>{t('pagesC.policyGates.loading')}</div>
         ) : items.length === 0 ? (
           <Card>
             <CardContent className='flex flex-col items-center justify-center py-12 text-center'>
               <IconShieldCheck className='mb-3 h-10 w-10 text-muted-foreground/60' />
-              <p className='text-sm font-medium'>No policy gates configured yet.</p>
+              <p className='text-sm font-medium'>{t('pagesC.policyGates.empty.title')}</p>
               <p className='mt-1 text-xs text-muted-foreground'>
-                Create a fail-closed policy gate to block KEV exploits, secrets, and high-EPSS risks.
+                {t('pagesC.policyGates.empty.body')}
               </p>
             </CardContent>
           </Card>
@@ -325,31 +339,37 @@ export default function PolicyGatesPage() {
               <Card key={pol.id}>
                 <CardHeader className='flex flex-row items-start justify-between gap-3 space-y-0'>
                   <div>
-                    <CardTitle className='text-base'>{pol.name || 'Unnamed Gate'}</CardTitle>
+                    <CardTitle className='text-base'>
+                      {pol.name || t('pagesC.policyGates.card.unnamed')}
+                    </CardTitle>
                     <CardDescription className='mt-1 flex flex-wrap gap-1.5'>
                       <Badge variant={pol.enabled ? 'default' : 'secondary'}>
-                        {pol.enabled ? 'Active' : 'Disabled'}
+                        {pol.enabled
+                          ? t('pagesC.policyGates.card.active')
+                          : t('pagesC.policyGates.card.disabled')}
                       </Badge>
                       <Badge variant={pol.fail_closed ? 'destructive' : 'outline'}>
-                        {pol.fail_closed ? 'Fail-Closed' : 'Warn-Only'}
+                        {pol.fail_closed
+                          ? t('pagesC.policyGates.card.failClosed')
+                          : t('pagesC.policyGates.card.warnOnly')}
                       </Badge>
                     </CardDescription>
                   </div>
                   {canWrite && (
                     <div className='flex items-center gap-1'>
-                      <Button size='icon' variant='ghost' onClick={() => openEdit(pol)} aria-label='Edit policy'>
+                      <Button size='icon' variant='ghost' onClick={() => openEdit(pol)} aria-label={t('pagesC.policyGates.card.editAria')}>
                         <IconEdit className='h-4 w-4' />
                       </Button>
                       {confirmDeleteId === pol.id ? (
                         <Button size='sm' variant='destructive' onClick={() => void handleDelete(pol.id)}>
-                          Confirm
+                          {t('pagesC.policyGates.card.confirmDelete')}
                         </Button>
                       ) : (
                         <Button
                           size='icon'
                           variant='ghost'
                           onClick={() => setConfirmDeleteId(pol.id)}
-                          aria-label='Delete policy'
+                          aria-label={t('pagesC.policyGates.card.deleteAria')}
                         >
                           <IconTrash className='h-4 w-4 text-destructive' />
                         </Button>
@@ -360,25 +380,33 @@ export default function PolicyGatesPage() {
                 <CardContent className='space-y-3 text-xs'>
                   <div className='grid grid-cols-2 gap-2 rounded-md border bg-muted/30 p-3 font-mono tabular-nums'>
                     <div>
-                      <span className='text-muted-foreground'>EPSS Threshold:</span>{' '}
+                      <span className='text-muted-foreground'>
+                        {t('pagesC.policyGates.card.epssThreshold')}
+                      </span>{' '}
                       <span className='font-semibold'>
                         {Number(pol.rules_json?.epss_threshold ?? 0.7).toFixed(2)}
                       </span>
                     </div>
                     <div>
-                      <span className='text-muted-foreground'>Severity:</span>{' '}
+                      <span className='text-muted-foreground'>
+                        {t('pagesC.policyGates.card.severity')}
+                      </span>{' '}
                       <span className='font-semibold uppercase'>
                         {String(pol.rules_json?.severity_threshold ?? 'critical')}
                       </span>
                     </div>
                     <div>
-                      <span className='text-muted-foreground'>CISA KEV:</span>{' '}
+                      <span className='text-muted-foreground'>
+                        {t('pagesC.policyGates.card.kev')}
+                      </span>{' '}
                       <span className='font-semibold'>
                         {pol.rules_json?.block_on_kev === false ? 'ALLOW' : 'BLOCK'}
                       </span>
                     </div>
                     <div>
-                      <span className='text-muted-foreground'>Secrets:</span>{' '}
+                      <span className='text-muted-foreground'>
+                        {t('pagesC.policyGates.card.secrets')}
+                      </span>{' '}
                       <span className='font-semibold'>
                         {pol.rules_json?.block_on_secrets === false ? 'ALLOW' : 'BLOCK'}
                       </span>
@@ -393,7 +421,9 @@ export default function PolicyGatesPage() {
                           checked={pol.enabled}
                           onCheckedChange={() => void handleToggle(pol, 'enabled')}
                         />
-                        <Label htmlFor={`pol-en-${pol.id}`} className='text-xs'>Enabled</Label>
+                        <Label htmlFor={`pol-en-${pol.id}`} className='text-xs'>
+                          {t('pagesC.policyGates.card.enabled')}
+                        </Label>
                       </div>
                       <div className='flex items-center gap-2'>
                         <Switch
@@ -401,7 +431,9 @@ export default function PolicyGatesPage() {
                           checked={pol.fail_closed}
                           onCheckedChange={() => void handleToggle(pol, 'fail_closed')}
                         />
-                        <Label htmlFor={`pol-fc-${pol.id}`} className='text-xs'>Fail-Closed</Label>
+                        <Label htmlFor={`pol-fc-${pol.id}`} className='text-xs'>
+                          {t('pagesC.policyGates.card.failClosed')}
+                        </Label>
                       </div>
                     </div>
                   )}

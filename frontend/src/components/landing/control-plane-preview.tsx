@@ -13,6 +13,8 @@ import {
 } from '@tabler/icons-react';
 import { CountUp } from './crayon-typography';
 import { GlassSurface } from './glass-primitives';
+import { useI18n } from '@/components/i18n/locale-provider';
+import type { Translator } from '@/lib/i18n/config';
 import { cn } from '@/lib/utils';
 
 type PresetId = 'zero-day' | 'clean' | 'unsigned';
@@ -40,98 +42,100 @@ interface ScenarioState {
   findings: FindingRecord[];
 }
 
-const SCENARIOS: Record<PresetId, ScenarioState> = {
-  'zero-day': {
-    label: 'Zero-Day KEV Exploit',
-    shortLabel: 'Zero-Day KEV',
-    commit: 'payments-api @ 8f3a1c2',
-    digest: 'sha256:9f86d081884c7d65...e4b2',
-    cosignVerified: true,
-    cosignNote: 'Sigstore Rekor #14820411 (Fulcio OIDC)',
-    secretsCount: 0,
-    secretNote: '0 secrets detected in diff',
-    findings: [
-      {
-        id: 'CVE-2020-8203',
-        target: 'lodash@4.17.20',
-        cvss: 7.4,
-        epss: 0.84,
-        kev: true,
-        exposure: 9.2,
-        statusNote: 'Active exploitation in CISA KEV'
-      },
-      {
-        id: 'CVE-2024-3094',
-        target: 'image layer (xz-utils)',
-        cvss: 8.1,
-        epss: 0.42,
-        kev: false,
-        exposure: 6.5,
-        statusNote: 'Backdoor signature in container layer'
-      }
-    ]
-  },
-  clean: {
-    label: 'Production Release (Clean)',
-    shortLabel: 'Production Clean',
-    commit: 'payments-api @ 4c9e2b7',
-    digest: 'sha256:4a91f7b2c019a8d3...c801',
-    cosignVerified: true,
-    cosignNote: 'Sigstore Rekor #14820994 (Fulcio OIDC)',
-    secretsCount: 0,
-    secretNote: '0 secrets detected in diff',
-    findings: [
-      {
-        id: 'CVE-2020-8203',
-        target: 'lodash@4.17.21 (patched)',
-        cvss: 2.1,
-        epss: 0.02,
-        kev: false,
-        exposure: 2.0,
-        statusNote: 'Upgraded beyond affected semver range'
-      },
-      {
-        id: 'CVE-2024-3094',
-        target: 'image layer (hardened)',
-        cvss: 3.1,
-        epss: 0.08,
-        kev: false,
-        exposure: 2.5,
-        statusNote: 'Rebuilt from pinned distroless digest'
-      }
-    ]
-  },
-  unsigned: {
-    label: 'Unsigned Image Drift',
-    shortLabel: 'Unsigned Drift',
-    commit: 'checkout-svc @ d17b04a',
-    digest: 'unpinned (:latest mutable tag)',
-    cosignVerified: false,
-    cosignNote: 'Missing Cosign bundle & Rekor log entry',
-    secretsCount: 1,
-    secretNote: '1 live credential token in .env.staging',
-    findings: [
-      {
-        id: 'CVE-2020-8203',
-        target: 'lodash@4.17.21 (patched)',
-        cvss: 2.1,
-        epss: 0.04,
-        kev: false,
-        exposure: 2.0,
-        statusNote: 'Dependency updated in lockfile'
-      },
-      {
-        id: 'CVE-2024-3094',
-        target: 'image layer (alpine-3.19)',
-        cvss: 8.1,
-        epss: 0.42,
-        kev: false,
-        exposure: 7.0,
-        statusNote: 'Base layer exceeds strict EPSS thresholds'
-      }
-    ]
-  }
-};
+function buildScenarios(t: Translator): Record<PresetId, ScenarioState> {
+  return {
+    'zero-day': {
+      label: t('landingExtras.sandbox.preset.zeroDay.label'),
+      shortLabel: t('landingExtras.sandbox.preset.zeroDay.short'),
+      commit: 'payments-api @ 8f3a1c2',
+      digest: 'sha256:9f86d081884c7d65...e4b2',
+      cosignVerified: true,
+      cosignNote: 'Sigstore Rekor #14820411 (Fulcio OIDC)',
+      secretsCount: 0,
+      secretNote: t('landingExtras.sandbox.secrets.none'),
+      findings: [
+        {
+          id: 'CVE-2020-8203',
+          target: 'lodash@4.17.20',
+          cvss: 7.4,
+          epss: 0.84,
+          kev: true,
+          exposure: 9.2,
+          statusNote: t('landingExtras.sandbox.finding.note.kevActive')
+        },
+        {
+          id: 'CVE-2024-3094',
+          target: 'image layer (xz-utils)',
+          cvss: 8.1,
+          epss: 0.42,
+          kev: false,
+          exposure: 6.5,
+          statusNote: t('landingExtras.sandbox.finding.note.backdoor')
+        }
+      ]
+    },
+    clean: {
+      label: t('landingExtras.sandbox.preset.clean.label'),
+      shortLabel: t('landingExtras.sandbox.preset.clean.short'),
+      commit: 'payments-api @ 4c9e2b7',
+      digest: 'sha256:4a91f7b2c019a8d3...c801',
+      cosignVerified: true,
+      cosignNote: 'Sigstore Rekor #14820994 (Fulcio OIDC)',
+      secretsCount: 0,
+      secretNote: t('landingExtras.sandbox.secrets.none'),
+      findings: [
+        {
+          id: 'CVE-2020-8203',
+          target: 'lodash@4.17.21 (patched)',
+          cvss: 2.1,
+          epss: 0.02,
+          kev: false,
+          exposure: 2.0,
+          statusNote: t('landingExtras.sandbox.finding.note.upgraded')
+        },
+        {
+          id: 'CVE-2024-3094',
+          target: 'image layer (hardened)',
+          cvss: 3.1,
+          epss: 0.08,
+          kev: false,
+          exposure: 2.5,
+          statusNote: t('landingExtras.sandbox.finding.note.rebuilt')
+        }
+      ]
+    },
+    unsigned: {
+      label: t('landingExtras.sandbox.preset.unsigned.label'),
+      shortLabel: t('landingExtras.sandbox.preset.unsigned.short'),
+      commit: 'checkout-svc @ d17b04a',
+      digest: 'unpinned (:latest mutable tag)',
+      cosignVerified: false,
+      cosignNote: t('landingExtras.sandbox.cosign.note.unsigned'),
+      secretsCount: 1,
+      secretNote: t('landingExtras.sandbox.secrets.live'),
+      findings: [
+        {
+          id: 'CVE-2020-8203',
+          target: 'lodash@4.17.21 (patched)',
+          cvss: 2.1,
+          epss: 0.04,
+          kev: false,
+          exposure: 2.0,
+          statusNote: t('landingExtras.sandbox.finding.note.lockfile')
+        },
+        {
+          id: 'CVE-2024-3094',
+          target: 'image layer (alpine-3.19)',
+          cvss: 8.1,
+          epss: 0.42,
+          kev: false,
+          exposure: 7.0,
+          statusNote: t('landingExtras.sandbox.finding.note.baseLayerEpss')
+        }
+      ]
+    }
+  };
+}
 
 function computeRbvmScore(f: FindingRecord, epssThreshold: number): number {
   // Weighted RBVM formula: CVSS 35% + EPSS 30% + KEV 25% + Exposure 10%
@@ -145,6 +149,7 @@ function computeRbvmScore(f: FindingRecord, epssThreshold: number): number {
 }
 
 export function ControlPlanePreview() {
+  const { t } = useI18n();
   const [preset, setPreset] = useState<PresetId>('zero-day');
   const [epssThreshold, setEpssThreshold] = useState<number>(0.7);
   const [blockKev, setBlockKev] = useState<boolean>(true);
@@ -152,7 +157,8 @@ export function ControlPlanePreview() {
   const [blockSecrets, setBlockSecrets] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<ViewTab>('gate');
 
-  const scenario = SCENARIOS[preset];
+  const scenarios = useMemo(() => buildScenarios(t), [t]);
+  const scenario = scenarios[preset];
 
   const evaluation = useMemo(() => {
     const evaluatedFindings = scenario.findings.map((f) => {
@@ -173,8 +179,8 @@ export function ControlPlanePreview() {
     evaluatedFindings.forEach((f) => {
       if (f.blocked) blockingReasons.push(`${f.id} (${f.reasons.join(' + ')})`);
     });
-    if (cosignBlocked) blockingReasons.push('Unverified Cosign digest');
-    if (secretsBlocked) blockingReasons.push('Hardcoded secret in diff');
+    if (cosignBlocked) blockingReasons.push(t('landingExtras.sandbox.reason.cosign'));
+    if (secretsBlocked) blockingReasons.push(t('landingExtras.sandbox.reason.secret'));
 
     const isFail = blockingReasons.length > 0;
     const maxRbvm = Math.max(...evaluatedFindings.map((f) => f.rbvm));
@@ -187,7 +193,7 @@ export function ControlPlanePreview() {
       isFail,
       maxRbvm
     };
-  }, [blockKev, blockSecrets, epssThreshold, requireCosign, scenario]);
+  }, [blockKev, blockSecrets, epssThreshold, requireCosign, scenario, t]);
 
   return (
     <div className='space-y-6'>
@@ -203,17 +209,17 @@ export function ControlPlanePreview() {
             <div className='flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3.5'>
               <div className='flex items-center gap-2 font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.16em] text-amber-200/90 uppercase'>
                 <IconAdjustmentsHorizontal className='h-3.5 w-3.5 text-amber-300' />
-                POLICY GATE CONTROLS
+                {t('landingExtras.sandbox.controls.title')}
               </div>
               <span className='font-[family-name:var(--font-jetbrains-mono)] text-[10px] text-zinc-400'>
-                0ms client eval
+                {t('landingExtras.sandbox.controls.eval')}
               </span>
             </div>
 
             {/* 3 Quick Presets */}
             <div>
               <div className='mb-2 font-[family-name:var(--font-jetbrains-mono)] text-[10px] tracking-[0.16em] text-zinc-400 uppercase'>
-                Release Scenario Preset
+                {t('landingExtras.sandbox.preset.label')}
               </div>
               <div className='grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1'>
                 {(['zero-day', 'clean', 'unsigned'] as PresetId[]).map((id) => {
@@ -231,9 +237,11 @@ export function ControlPlanePreview() {
                           : 'border-white/[0.08] bg-white/[0.02] text-zinc-300 hover:border-white/[0.18] hover:text-zinc-100'
                       )}
                     >
-                      <span>{SCENARIOS[id].label}</span>
+                      <span>{scenarios[id].label}</span>
                       <span className='font-[family-name:var(--font-jetbrains-mono)] text-[10px] opacity-75'>
-                        {active ? 'ACTIVE' : 'LOAD'}
+                        {active
+                          ? t('landingExtras.sandbox.preset.active')
+                          : t('landingExtras.sandbox.preset.load')}
                       </span>
                     </button>
                   );
@@ -248,7 +256,7 @@ export function ControlPlanePreview() {
                   htmlFor='epss-threshold-slider'
                   className='text-xs font-medium text-zinc-200'
                 >
-                  EPSS Risk Threshold
+                  {t('landingExtras.sandbox.threshold.label')}
                 </label>
                 <span className='rounded-[4px] border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 font-[family-name:var(--font-jetbrains-mono)] text-xs font-semibold text-amber-200 tabular-nums'>
                   {epssThreshold.toFixed(2)}
@@ -265,9 +273,9 @@ export function ControlPlanePreview() {
                 className='mt-3 h-2 w-full min-h-[28px] cursor-pointer appearance-none rounded-lg bg-white/10 accent-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
               />
               <div className='mt-1 flex justify-between font-[family-name:var(--font-jetbrains-mono)] text-[10px] text-zinc-400 tabular-nums'>
-                <span>0.10 (Strict)</span>
-                <span>0.50</span>
-                <span>0.95 (Permissive)</span>
+                <span>{t('landingExtras.sandbox.threshold.min')}</span>
+                <span>{t('landingExtras.sandbox.threshold.mid')}</span>
+                <span>{t('landingExtras.sandbox.threshold.max')}</span>
               </div>
             </div>
 
@@ -276,22 +284,22 @@ export function ControlPlanePreview() {
               {[
                 {
                   id: 'toggle-kev',
-                  label: 'Block Active CISA KEV',
-                  sub: 'Halt release on known exploited CVEs',
+                  label: t('landingExtras.sandbox.toggle.kev.label'),
+                  sub: t('landingExtras.sandbox.toggle.kev.hint'),
                   checked: blockKev,
                   onToggle: () => setBlockKev((v) => !v)
                 },
                 {
                   id: 'toggle-cosign',
-                  label: 'Require Verified Cosign Digest',
-                  sub: 'Reject unsigned or mutable :latest tags',
+                  label: t('landingExtras.sandbox.toggle.cosign.label'),
+                  sub: t('landingExtras.sandbox.toggle.cosign.hint'),
                   checked: requireCosign,
                   onToggle: () => setRequireCosign((v) => !v)
                 },
                 {
                   id: 'toggle-secrets',
-                  label: 'Block Hardcoded Secrets',
-                  sub: 'Fail gate when live tokens enter diffs',
+                  label: t('landingExtras.sandbox.toggle.secrets.label'),
+                  sub: t('landingExtras.sandbox.toggle.secrets.hint'),
                   checked: blockSecrets,
                   onToggle: () => setBlockSecrets((v) => !v)
                 }
@@ -345,7 +353,7 @@ export function ControlPlanePreview() {
             <div className='flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4'>
               <div>
                 <div className='font-[family-name:var(--font-jetbrains-mono)] text-[10px] tracking-[0.16em] text-zinc-400 uppercase'>
-                  LIVE EVALUATION {'\u00B7'} {scenario.commit}
+                  {t('landingExtras.sandbox.verdict.live')} {'\u00B7'} {scenario.commit}
                 </div>
                 <div
                   aria-live='polite'
@@ -361,8 +369,8 @@ export function ControlPlanePreview() {
                   )}
                   <span>
                     {evaluation.isFail
-                      ? 'FAIL \u00B7 DEPLOY BLOCKED'
-                      : 'PASS \u00B7 DIGEST APPROVED'}
+                      ? t('landingExtras.sandbox.verdict.fail')
+                      : t('landingExtras.sandbox.verdict.pass')}
                   </span>
                 </div>
               </div>
@@ -370,13 +378,13 @@ export function ControlPlanePreview() {
               {/* Secondary Tabs inside Sandbox */}
               <div
                 role='tablist'
-                aria-label='Control plane inspection views'
+                aria-label={t('landingExtras.sandbox.tabs.aria')}
                 className='flex flex-wrap gap-1 rounded-xl border border-white/[0.08] bg-black/45 p-1'
               >
                 {[
-                  { id: 'gate' as const, label: 'Policy Gate' },
-                  { id: 'sbom' as const, label: 'SBOM & Cosign Digest' },
-                  { id: 'mcp' as const, label: 'MCP Agent Tool Call' }
+                  { id: 'gate' as const, label: t('landingExtras.sandbox.tabs.gate') },
+                  { id: 'sbom' as const, label: t('landingExtras.sandbox.tabs.sbom') },
+                  { id: 'mcp' as const, label: t('landingExtras.sandbox.tabs.mcp') }
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -430,7 +438,7 @@ export function ControlPlanePreview() {
                     <div className='flex shrink-0 items-center gap-3'>
                       <div className='text-right'>
                         <div className='font-[family-name:var(--font-jetbrains-mono)] text-[10px] text-zinc-400 uppercase'>
-                          RBVM Score
+                          {t('landingExtras.sandbox.finding.rbvm')}
                         </div>
                         <div
                           className={cn(
@@ -449,7 +457,9 @@ export function ControlPlanePreview() {
                             : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                         )}
                       >
-                        {f.blocked ? 'BLOCK' : 'ALLOW'}
+                        {f.blocked
+                          ? t('landingExtras.sandbox.finding.block')
+                          : t('landingExtras.sandbox.finding.allow')}
                       </span>
                     </div>
                   </div>
@@ -467,7 +477,7 @@ export function ControlPlanePreview() {
                   <div className='min-w-0'>
                     <div className='flex flex-wrap items-center gap-2 font-[family-name:var(--font-jetbrains-mono)] text-xs'>
                       <span className='font-semibold text-zinc-100'>
-                        Cosign Sigstore Bundle status
+                        {t('landingExtras.sandbox.cosign.title')}
                       </span>
                       <span className='text-zinc-500'>{'\u00B7'}</span>
                       <span className='truncate text-zinc-300'>{scenario.digest}</span>
@@ -490,8 +500,8 @@ export function ControlPlanePreview() {
                     )}
                   >
                     {evaluation.cosignBlocked || evaluation.secretsBlocked
-                      ? 'BLOCK'
-                      : 'VERIFIED'}
+                      ? t('landingExtras.sandbox.finding.block')
+                      : t('landingExtras.sandbox.cosign.verified')}
                   </span>
                 </div>
               </div>
@@ -503,29 +513,41 @@ export function ControlPlanePreview() {
                 <div className='rounded-xl border border-white/[0.08] bg-black/45 p-4'>
                   <div className='flex items-center gap-2 text-amber-200/90'>
                     <IconPackage className='h-4 w-4' />
-                    CYCLONEDX 1.6 / SPDX 2.3 ARTIFACT GRAPH
+                    {t('landingExtras.sandbox.sbom.graph')}
                   </div>
                   <div className='mt-3 space-y-2 text-zinc-300'>
                     <div className='flex justify-between gap-2 border-b border-white/[0.06] pb-1.5'>
-                      <span className='text-zinc-400'>Pinned Digest</span>
+                      <span className='text-zinc-400'>
+                        {t('landingExtras.sandbox.sbom.pinnedDigest')}
+                      </span>
                       <span className='truncate text-zinc-100'>{scenario.digest}</span>
                     </div>
                     <div className='flex justify-between gap-2 border-b border-white/[0.06] pb-1.5'>
-                      <span className='text-zinc-400'>Sigstore Bundle</span>
+                      <span className='text-zinc-400'>
+                        {t('landingExtras.sandbox.sbom.sigstore')}
+                      </span>
                       <span
                         className={
                           scenario.cosignVerified ? 'text-emerald-300' : 'text-rose-300'
                         }
                       >
-                        {scenario.cosignVerified ? 'VERIFIED' : 'MISSING ATTESTATION'}
+                        {scenario.cosignVerified
+                          ? t('landingExtras.sandbox.cosign.verified')
+                          : t('landingExtras.sandbox.cosign.missing')}
                       </span>
                     </div>
                     <div className='flex justify-between gap-2 border-b border-white/[0.06] pb-1.5'>
-                      <span className='text-zinc-400'>Indexed Packages</span>
-                      <span className='tabular-nums text-zinc-100'>418 PURLs</span>
+                      <span className='text-zinc-400'>
+                        {t('landingExtras.sandbox.sbom.packages')}
+                      </span>
+                      <span className='tabular-nums text-zinc-100'>
+                        {t('landingExtras.sandbox.sbom.purls')}
+                      </span>
                     </div>
                     <div className='flex justify-between gap-2'>
-                      <span className='text-zinc-400'>Zero-Day Blast Radius</span>
+                      <span className='text-zinc-400'>
+                        {t('landingExtras.sandbox.sbom.blastRadius')}
+                      </span>
                       <span className='text-amber-200'>
                         {scenario.findings[0].target}
                       </span>
@@ -533,7 +555,7 @@ export function ControlPlanePreview() {
                   </div>
                 </div>
                 <div className='rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5 text-[11px] leading-relaxed text-zinc-300'>
-                  Query any PURL or CVE across all microservices in one pass and export SHA-256 verified Markdown or PDF audit evidence.
+                  {t('landingExtras.sandbox.sbom.help')}
                 </div>
               </div>
             )}
@@ -545,7 +567,7 @@ export function ControlPlanePreview() {
                   <div className='mb-2 flex items-center justify-between text-[10px] text-amber-200/90 uppercase'>
                     <span className='inline-flex items-center gap-1.5'>
                       <IconCpu className='h-3.5 w-3.5' />
-                      THIN-WRAPPER MCP TOOL CALL
+                      {t('landingExtras.sandbox.mcp.title')}
                     </span>
                     <span className='text-zinc-400'>scope: policy:read</span>
                   </div>
@@ -569,9 +591,7 @@ export function ControlPlanePreview() {
                 </div>
                 <div className='flex items-center gap-2 text-xs text-zinc-400'>
                   <IconCheck className='h-3.5 w-3.5 shrink-0 text-emerald-400' />
-                  <span>
-                    AI coding agents query posture and propose fixes via scoped tokens{'\u2014'}never bypassing Segregation of Duties.
-                  </span>
+                  <span>{t('landingExtras.sandbox.mcp.note')}</span>
                 </div>
               </div>
             )}
@@ -587,12 +607,15 @@ export function ControlPlanePreview() {
               )}
               <span>
                 {evaluation.isFail
-                  ? `Exit code 1 \u2014 ${evaluation.blockingReasons.length} policy rule(s) breached`
-                  : 'Exit code 0 \u2014 All fail-closed release criteria satisfied'}
+                  ? t('landingExtras.sandbox.summary.fail', {
+                      count: evaluation.blockingReasons.length
+                    })
+                  : t('landingExtras.sandbox.summary.pass')}
               </span>
             </div>
             <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-zinc-400 tabular-nums'>
-              Peak RBVM: <span className='text-zinc-100'>{evaluation.maxRbvm}/100</span>
+              {t('landingExtras.sandbox.summary.peak')}{' '}
+              <span className='text-zinc-100'>{evaluation.maxRbvm}/100</span>
             </div>
           </div>
         </GlassSurface>
@@ -604,24 +627,24 @@ export function ControlPlanePreview() {
           {
             value: 4,
             suffix: '',
-            label: 'Built-in RBAC Roles',
-            sub: 'Owner, AppSec, Dev, Auditor'
+            label: t('landingExtras.sandbox.metric.rbac.label'),
+            sub: t('landingExtras.sandbox.metric.rbac.sub')
           },
           {
             textValue: 'ASVS v5.0',
-            label: 'Continuous Assurance',
-            sub: 'Fail-closed SoD & tenant tests'
+            label: t('landingExtras.sandbox.metric.asvs.label'),
+            sub: t('landingExtras.sandbox.metric.asvs.sub')
           },
           {
             textValue: 'HMAC-256',
-            label: 'Signed CI Ingestion',
-            sub: '5-min anti-replay verification'
+            label: t('landingExtras.sandbox.metric.hmac.label'),
+            sub: t('landingExtras.sandbox.metric.hmac.sub')
           },
           {
             value: 0,
             suffix: '',
-            label: 'Direct Client DB Writes',
-            sub: 'Audited control plane boundary'
+            label: t('landingExtras.sandbox.metric.writes.label'),
+            sub: t('landingExtras.sandbox.metric.writes.sub')
           }
         ].map((m) => (
           <GlassSurface

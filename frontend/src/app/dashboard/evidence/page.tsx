@@ -9,6 +9,7 @@ import {
   IconShieldCheck
 } from '@tabler/icons-react';
 import { AccessRestricted } from '@/components/access-restricted';
+import { useOptionalI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ interface ExportAuditRow {
 }
 
 export default function EvidenceReportsPage() {
+  const { t } = useOptionalI18n();
   const { can, loading: permLoading } = usePermissions();
   const canExport = can('evidence:export');
   const canReadAudit = can('audit:read');
@@ -91,7 +93,7 @@ export default function EvidenceReportsPage() {
   }, [permLoading, canExport, canReadAudit]);
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesC.common.loadingPermissions')}</div></PageContainer>;
   }
   if (!canExport) {
     return <AccessRestricted requiredPermission='evidence:export' />;
@@ -115,7 +117,7 @@ export default function EvidenceReportsPage() {
 
     if (!res || !res.ok) {
       const body = res ? await res.json().catch(() => ({})) : {};
-      setError(body.detail || 'Failed to generate evidence package.');
+      setError(body.detail || t('pagesC.evidence.error.export'));
       setExporting(false);
       return;
     }
@@ -150,57 +152,53 @@ export default function EvidenceReportsPage() {
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-6'>
         <div>
-          <h1 className='text-2xl font-bold tracking-tight'>Audit Evidence Reports</h1>
-          <p className='text-sm text-muted-foreground'>
-            Generate SHA-256 verified Markdown or PDF compliance packages for auditors and leadership.
-          </p>
+          <h1 className='text-2xl font-bold tracking-tight'>{t('pagesC.evidence.title')}</h1>
+          <p className='text-sm text-muted-foreground'>{t('pagesC.evidence.description')}</p>
         </div>
 
         <div className='grid gap-6 lg:grid-cols-12'>
           <Card className='lg:col-span-7'>
             <CardHeader>
-              <CardTitle>Generate Evidence Package</CardTitle>
-              <CardDescription>
-                Select output format, reporting window, and optional service scope.
-              </CardDescription>
+              <CardTitle>{t('pagesC.evidence.form.title')}</CardTitle>
+              <CardDescription>{t('pagesC.evidence.form.description')}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleExport} className='space-y-4'>
                 <div className='grid gap-4 sm:grid-cols-3'>
                   <div className='space-y-1.5'>
-                    <Label htmlFor='ev-format'>Format</Label>
+                    <Label htmlFor='ev-format'>{t('pagesC.evidence.form.format')}</Label>
                     <select
                       id='ev-format'
                       value={format}
                       onChange={(e) => setFormat(e.target.value as 'pdf' | 'markdown')}
                       className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
                     >
-                      <option value='pdf'>PDF Report (.pdf)</option>
-                      <option value='markdown'>Markdown (.md)</option>
+                      <option value='pdf'>{t('pagesC.evidence.form.formatPdf')}</option>
+                      <option value='markdown'>{t('pagesC.evidence.form.formatMarkdown')}</option>
                     </select>
                   </div>
                   <div className='space-y-1.5'>
-                    <Label htmlFor='ev-window'>Window</Label>
+                    <Label htmlFor='ev-window'>{t('pagesC.evidence.form.window')}</Label>
                     <select
                       id='ev-window'
                       value={windowRange}
                       onChange={(e) => setWindowRange(e.target.value as '7d' | '30d' | '90d')}
                       className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
                     >
-                      <option value='7d'>Last 7 days</option>
-                      <option value='30d'>Last 30 days</option>
-                      <option value='90d'>Last 90 days</option>
+                      <option value='7d'>{t('pagesC.evidence.form.window7d')}</option>
+                      <option value='30d'>{t('pagesC.evidence.form.window30d')}</option>
+                      <option value='90d'>{t('pagesC.evidence.form.window90d')}</option>
                     </select>
                   </div>
                   <div className='space-y-1.5'>
-                    <Label htmlFor='ev-service'>Service Scope</Label>
+                    <Label htmlFor='ev-service'>{t('pagesC.evidence.form.serviceScope')}</Label>
                     <select
                       id='ev-service'
                       value={serviceId}
                       onChange={(e) => setServiceId(e.target.value)}
                       className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
                     >
-                      <option value=''>All Services</option>
+                      <option value=''>{t('pagesC.evidence.form.allServices')}</option>
                       {services.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
@@ -218,18 +216,22 @@ export default function EvidenceReportsPage() {
 
                 <Button type='submit' disabled={exporting} className='w-full sm:w-auto'>
                   <IconDownload className='mr-2 h-4 w-4' />
-                  {exporting ? 'Generating Package...' : `Download ${format.toUpperCase()} Evidence`}
+                  {exporting
+                    ? t('pagesC.evidence.action.generating')
+                    : t('pagesC.evidence.action.generate', { format: format.toUpperCase() })}
                 </Button>
 
                 {lastSha256 && (
                   <div className='rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs'>
                     <div className='flex items-center justify-between gap-2'>
                       <span className='font-medium text-emerald-400'>
-                        Export complete: {lastFilename}
+                        {t('pagesC.evidence.result.complete', { filename: lastFilename ?? '' })}
                       </span>
                       <Button type='button' variant='outline' size='sm' onClick={() => void copySha()}>
                         {copied ? <IconCheck className='mr-1 h-3.5 w-3.5' /> : <IconCopy className='mr-1 h-3.5 w-3.5' />}
-                        {copied ? 'Copied' : 'Copy SHA-256'}
+                        {copied
+                          ? t('common.copied')
+                          : t('pagesC.evidence.result.copySha')}
                       </Button>
                     </div>
                     <div className='mt-2 break-all font-mono text-[11px] text-muted-foreground'>
@@ -245,25 +247,33 @@ export default function EvidenceReportsPage() {
             <CardHeader>
               <CardTitle className='flex items-center gap-2 text-base'>
                 <IconShieldCheck className='h-4 w-4 text-emerald-400' />
-                Included in Every Package
+                {t('pagesC.evidence.included.title')}
               </CardTitle>
             </CardHeader>
             <CardContent className='space-y-2.5 text-xs text-muted-foreground'>
               <div className='rounded-md border bg-muted/30 p-2.5'>
-                <span className='font-medium text-foreground'>1. Executive Posture &amp; Remediation Speed</span>
-                <p className='mt-0.5'>Open findings, KEV count, SLA overdue metrics, and Gate Pass Rate.</p>
+                <span className='font-medium text-foreground'>
+                  {t('pagesC.evidence.included.executive.title')}
+                </span>
+                <p className='mt-0.5'>{t('pagesC.evidence.included.executive.body')}</p>
               </div>
               <div className='rounded-md border bg-muted/30 p-2.5'>
-                <span className='font-medium text-foreground'>2. OWASP / CWE Findings &amp; Risk Acceptances</span>
-                <p className='mt-0.5'>Prioritized risk list with approved exceptions and expiration dates.</p>
+                <span className='font-medium text-foreground'>
+                  {t('pagesC.evidence.included.owasp.title')}
+                </span>
+                <p className='mt-0.5'>{t('pagesC.evidence.included.owasp.body')}</p>
               </div>
               <div className='rounded-md border bg-muted/30 p-2.5'>
-                <span className='font-medium text-foreground'>3. Supply Chain SBOM &amp; Cosign Digests</span>
-                <p className='mt-0.5'>Pinned sha256 image digests, CycloneDX/SPDX counts, and Sigstore verification.</p>
+                <span className='font-medium text-foreground'>
+                  {t('pagesC.evidence.included.supplyChain.title')}
+                </span>
+                <p className='mt-0.5'>{t('pagesC.evidence.included.supplyChain.body')}</p>
               </div>
               <div className='rounded-md border bg-muted/30 p-2.5'>
-                <span className='font-medium text-foreground'>4. Immutable Audit Trail &amp; Checksum</span>
-                <p className='mt-0.5'>Export event logged in audit_logs with cryptographic SHA-256 header.</p>
+                <span className='font-medium text-foreground'>
+                  {t('pagesC.evidence.included.audit.title')}
+                </span>
+                <p className='mt-0.5'>{t('pagesC.evidence.included.audit.body')}</p>
               </div>
             </CardContent>
           </Card>
@@ -273,14 +283,14 @@ export default function EvidenceReportsPage() {
           <CardHeader>
             <CardTitle className='flex items-center gap-2 text-base'>
               <IconFileDescription className='h-4 w-4' />
-              Recent Evidence Exports
+              {t('pagesC.evidence.recent.title')}
             </CardTitle>
-            <CardDescription>Audit log history of generated compliance packages.</CardDescription>
+            <CardDescription>{t('pagesC.evidence.recent.description')}</CardDescription>
           </CardHeader>
           <CardContent>
             {recentExports.length === 0 ? (
               <div className='py-6 text-center text-xs text-muted-foreground'>
-                No evidence exports recorded in recent audit logs yet.
+                {t('pagesC.evidence.recent.empty')}
               </div>
             ) : (
               <div className='divide-y text-xs'>
@@ -292,9 +302,11 @@ export default function EvidenceReportsPage() {
                         <Badge variant='outline' className='font-mono uppercase'>
                           {String(meta.format ?? 'report')}
                         </Badge>
-                        <span className='font-medium'>{row.actor_email || row.actor_id || 'user'}</span>
+                        <span className='font-medium'>{row.actor_email || row.actor_id || t('pagesC.evidence.recent.actorFallback')}</span>
                         {meta.window ? (
-                          <span className='text-muted-foreground'>window: {String(meta.window)}</span>
+                          <span className='text-muted-foreground'>
+                            {t('pagesC.evidence.recent.window', { window: String(meta.window) })}
+                          </span>
                         ) : null}
                       </div>
                       <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>

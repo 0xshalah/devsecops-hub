@@ -14,6 +14,8 @@ import {
   IconShieldLock,
   IconX
 } from '@tabler/icons-react';
+import { LocaleToggle } from '@/components/i18n/locale-toggle';
+import { useI18n } from '@/components/i18n/locale-provider';
 import { ArchitectureTopology } from './architecture-topology';
 import {
   PerspectiveHeroWrap,
@@ -45,13 +47,6 @@ const STANDARDS_MARQUEE = [
   'AES-256-GCM'
 ];
 
-const NAV_LINKS = [
-  { label: 'Capabilities', href: '#capabilities' },
-  { label: 'Policy Sandbox', href: '#sandbox' },
-  { label: 'Architecture', href: '#architecture' },
-  { label: 'Docs', href: '/docs' }
-];
-
 export function LandingPage({
   isAuthenticated = false,
   allowSelfSignup = false
@@ -59,11 +54,19 @@ export function LandingPage({
   isAuthenticated?: boolean;
   allowSelfSignup?: boolean;
 }) {
+  const { t } = useI18n();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const primaryHref = isAuthenticated ? '/dashboard/overview' : '/login';
-  const primaryLabel = isAuthenticated ? 'Open Console' : 'Launch Control Plane';
+  const primaryLabel = isAuthenticated ? t('common.openConsole') : t('landing.hero.cta.primary');
   const signupHref = allowSelfSignup ? '/register' : '/setup';
-  const signupLabel = allowSelfSignup ? 'Create Account' : 'Initialize Workspace';
+  const signupLabel = allowSelfSignup ? t('common.createAccount') : t('common.initializeWorkspace');
+
+  const navLinks = [
+    { label: t('landing.nav.capabilities'), href: '#capabilities' },
+    { label: t('landing.nav.sandbox'), href: '#sandbox' },
+    { label: t('landing.nav.architecture'), href: '#architecture' },
+    { label: t('landing.nav.docs'), href: '/docs' }
+  ];
 
   return (
     <div className='relative min-h-screen overflow-x-clip bg-[#07090D] text-zinc-100 selection:bg-amber-200/20 selection:text-amber-100'>
@@ -86,10 +89,10 @@ export function LandingPage({
 
           {/* Desktop Nav */}
           <nav
-            aria-label='Primary navigation'
+            aria-label={t('landing.nav.aria.primary')}
             className='hidden items-center gap-7 md:flex'
           >
-            {NAV_LINKS.map((item) => (
+            {navLinks.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
@@ -101,44 +104,48 @@ export function LandingPage({
           </nav>
 
           {/* Desktop Actions */}
-          <div className='hidden items-center gap-3 md:flex'>
+          <div className='hidden items-center gap-2 md:flex'>
+            <LocaleToggle variant='landing' className='h-9' />
             <Link
               href='/login'
               className='inline-flex min-h-[44px] items-center rounded-lg px-3.5 text-xs font-medium text-zinc-300 transition-colors hover:text-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
             >
-              Sign In
+              {t('common.signIn')}
             </Link>
             <SpecularButton
               href={primaryHref}
               className='px-4 py-2 text-xs'
             >
-              <span>{isAuthenticated ? 'Open Console' : 'Get Started'}</span>
+              <span>{isAuthenticated ? t('common.openConsole') : t('common.getStarted')}</span>
               <IconArrowRight className='h-3.5 w-3.5' />
             </SpecularButton>
           </div>
 
           {/* Mobile Menu Toggle (44x44 touch target) */}
-          <button
-            type='button'
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className='inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.03] text-zinc-200 transition-colors hover:border-white/[0.2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 md:hidden'
-          >
-            {mobileMenuOpen ? (
-              <IconX className='h-5 w-5' />
-            ) : (
-              <IconMenu2 className='h-5 w-5' />
-            )}
-          </button>
+          <div className='flex items-center gap-2 md:hidden'>
+            <LocaleToggle variant='landing' className='h-11' />
+            <button
+              type='button'
+              aria-label={mobileMenuOpen ? t('landing.nav.closeMenu') : t('landing.nav.openMenu')}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className='inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.03] text-zinc-200 transition-colors hover:border-white/[0.2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
+            >
+              {mobileMenuOpen ? (
+                <IconX className='h-5 w-5' />
+              ) : (
+                <IconMenu2 className='h-5 w-5' />
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Glass Menu Drawer */}
         {mobileMenuOpen && (
           <div className='border-t border-white/[0.07] bg-[#07090D]/95 px-4 py-4 backdrop-blur-2xl md:hidden'>
             <GlassSurface borderRadius={18} intensity={6} className='p-4'>
-              <nav aria-label='Mobile navigation' className='flex flex-col gap-1'>
-                {NAV_LINKS.map((item) => (
+              <nav aria-label={t('landing.nav.aria.mobile')} className='flex flex-col gap-1'>
+                {navLinks.map((item) => (
                   <a
                     key={item.href}
                     href={item.href}
@@ -154,7 +161,7 @@ export function LandingPage({
                   onClick={() => setMobileMenuOpen(false)}
                   className='flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.05] hover:text-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                 >
-                  Sign In
+                  {t('common.signIn')}
                 </Link>
                 <div className='pt-2'>
                   <SpecularButton
@@ -182,21 +189,21 @@ export function LandingPage({
               {/* Editorial Hairline Eyebrow */}
               <div className='inline-flex items-center gap-3 font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.22em] text-zinc-400 uppercase'>
                 <span className='h-px w-6 bg-amber-300/60' />
-                <DecryptedText text='FAIL-CLOSED DEVSECOPS CONTROL PLANE' />
+                <DecryptedText text={t('landing.hero.eyebrow')} />
                 <span className='h-px w-6 bg-amber-300/60' />
               </div>
 
               {/* Single Page H1 with Clamp & Tight Display Tracking */}
               <h1 className='mt-6 font-[family-name:var(--font-outfit)] text-[clamp(2.25rem,5.2vw,4.35rem)] leading-[1.05] font-semibold tracking-[-0.03em] text-zinc-50'>
-                Block real exploit paths,{' '}
+                {t('landing.hero.title.before')}{' '}
                 <span className='font-[family-name:var(--font-playfair-display)] font-normal italic text-amber-200'>
-                  not
+                  {t('landing.hero.title.accent')}
                 </span>{' '}
-                <StabiloHighlight tone='amber'>alert noise</StabiloHighlight>.
+                <StabiloHighlight tone='amber'>{t('landing.hero.title.highlight')}</StabiloHighlight>.
               </h1>
 
               <p className='mx-auto mt-6 max-w-2xl text-base leading-relaxed text-zinc-300 sm:text-lg'>
-                Correlate SARIF findings with FIRST EPSS, CISA KEV, CycloneDX SBOMs, and Cosign v3 digests inside one audited control plane{'\u2014'}so every release gate fails closed with cryptographic proof.
+                {t('landing.hero.subtitle')}
               </p>
 
               {/* Primary CTAs */}
@@ -212,20 +219,20 @@ export function LandingPage({
                   href='#sandbox'
                   className='inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.03] px-6 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-amber-300/40 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 sm:w-auto'
                 >
-                  <span>Try Policy Gate Sandbox</span>
+                  <span>{t('landing.hero.cta.sandbox')}</span>
                 </a>
               </div>
 
               {/* Compact Editorial Posture Strip */}
               <div className='mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-zinc-400'>
                 <span className='inline-flex items-center gap-2'>
-                  <SplitFlapBadge text='FAIL-CLOSED' tone='emerald' />
-                  <span>CI Exit-Code Enforcement</span>
+                  <SplitFlapBadge text={t('landing.hero.posture.failClosed')} tone='emerald' />
+                  <span>{t('landing.hero.posture.exitCode')}</span>
                 </span>
                 <span className='hidden text-zinc-600 sm:inline'>{'\u00B7'}</span>
-                <span>HMAC-SHA256 Signed Ingestion</span>
+                <span>{t('landing.hero.posture.hmac')}</span>
                 <span className='hidden text-zinc-600 sm:inline'>{'\u00B7'}</span>
-                <span>OWASP ASVS v5.0 Verified</span>
+                <span>{t('landing.hero.posture.asvs')}</span>
               </div>
             </div>
           </div>
@@ -246,10 +253,10 @@ export function LandingPage({
         <div className='mx-auto max-w-6xl px-4 sm:px-6'>
           <div className='mb-12 max-w-2xl'>
             <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.22em] text-zinc-400 uppercase'>
-              <span className='text-amber-200/80'>01</span> {'\u2014'} CORE CAPABILITIES
+              <span className='text-amber-200/80'>01</span> {'\u00B7'} {t('landing.capabilities.kicker')}
             </div>
             <h2 className='mt-2 font-[family-name:var(--font-outfit)] text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.03em] text-zinc-50'>
-              Built for AppSec rigor, designed for developer speed.
+              {t('landing.capabilities.title')}
             </h2>
           </div>
 
@@ -267,14 +274,14 @@ export function LandingPage({
                     <IconShieldCheck className='h-5 w-5' />
                   </span>
                   <span className='font-[family-name:var(--font-jetbrains-mono)] text-[10px] tracking-[0.16em] text-zinc-400 uppercase'>
-                    GATE ENGINE {'\u00B7'} EXIT 0 / 1
+                    {t('landing.capabilities.gate.badge')}
                   </span>
                 </div>
                 <h3 className='mt-5 font-[family-name:var(--font-outfit)] text-xl font-semibold tracking-[-0.02em] text-zinc-50 sm:text-2xl'>
-                  Fail-Closed Policy Gate
+                  {t('landing.capabilities.gate.title')}
                 </h3>
                 <p className='mt-2.5 max-w-xl text-sm leading-relaxed text-zinc-300'>
-                  Evaluate every pull request and release candidate against central thresholds. Un-triaged KEV CVEs, leaked secrets, unsigned digests, or an unreachable control plane immediately halt deployment.
+                  {t('landing.capabilities.gate.body')}
                 </p>
               </div>
 
@@ -282,7 +289,7 @@ export function LandingPage({
               <div className='mt-6 rounded-xl border border-white/[0.07] bg-black/45 p-4 font-[family-name:var(--font-jetbrains-mono)] text-[11px]'>
                 <div className='flex flex-wrap items-center justify-between gap-2 text-zinc-300'>
                   <span>release/v2.14.0-rc3</span>
-                  <span className='text-rose-300'>FAIL {'\u00B7'} 1 KEV BREACH</span>
+                  <span className='text-rose-300'>{t('landing.capabilities.gate.run')}</span>
                 </div>
                 <div className='mt-3 grid grid-cols-4 gap-1.5'>
                   <div className='h-1.5 rounded-[2px] bg-emerald-400/75' />
@@ -291,10 +298,10 @@ export function LandingPage({
                   <div className='h-1.5 rounded-[2px] bg-amber-300/60' />
                 </div>
                 <div className='mt-2.5 flex flex-wrap justify-between gap-2 text-[10px] text-zinc-400 tabular-nums'>
-                  <span>SECRETS: 0</span>
-                  <span>COSIGN: OK</span>
-                  <span className='text-rose-300'>KEV: 1 BLOCK</span>
-                  <span>EPSS MAX: 0.84</span>
+                  <span>{t('landing.capabilities.gate.secrets')}</span>
+                  <span>{t('landing.capabilities.gate.cosign')}</span>
+                  <span className='text-rose-300'>{t('landing.capabilities.gate.kev')}</span>
+                  <span>{t('landing.capabilities.gate.epss')}</span>
                 </div>
               </div>
             </GlassSurface>
@@ -310,16 +317,16 @@ export function LandingPage({
                   <IconFlame className='h-5 w-5' />
                 </span>
                 <h3 className='mt-5 font-[family-name:var(--font-outfit)] text-xl font-semibold tracking-[-0.02em] text-zinc-50'>
-                  RBVM Prioritization: EPSS + CISA KEV
+                  {t('landing.capabilities.rbvm.title')}
                 </h3>
                 <p className='mt-2.5 text-sm leading-relaxed text-zinc-300'>
-                  Move beyond flat CVSS severity. Weight every finding by exploit probability, active exploitation status, and internet exposure while keeping MTTR honest with persistent first-seen timestamps.
+                  {t('landing.capabilities.rbvm.body')}
                 </p>
               </div>
               <div className='mt-6 space-y-2 border-t border-white/[0.07] pt-4 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-zinc-300 tabular-nums'>
                 <div className='flex justify-between'>
-                  <span className='text-zinc-400'>CVSS + EPSS + KEV + Exposure</span>
-                  <span className='text-amber-200'>0{'\u2013'}100 Score</span>
+                  <span className='text-zinc-400'>{t('landing.capabilities.rbvm.formula')}</span>
+                  <span className='text-amber-200'>{t('landing.capabilities.rbvm.score')}</span>
                 </div>
               </div>
             </GlassSurface>
@@ -335,14 +342,14 @@ export function LandingPage({
                   <IconPackage className='h-5 w-5' />
                 </span>
                 <h3 className='mt-5 font-[family-name:var(--font-outfit)] text-xl font-semibold tracking-[-0.02em] text-zinc-50'>
-                  CycloneDX/SPDX SBOM &amp; Cosign Attestation
+                  {t('landing.capabilities.sbom.title')}
                 </h3>
                 <p className='mt-2.5 text-sm leading-relaxed text-zinc-300'>
-                  Index every container and dependency PURL for instant zero-day blast-radius queries, and enforce immutable sha256 digests backed by Sigstore Rekor transparency logs.
+                  {t('landing.capabilities.sbom.body')}
                 </p>
               </div>
               <div className='mt-6 rounded-lg border border-white/[0.07] bg-black/40 px-3 py-2 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-zinc-300'>
-                sha256:9f86d081...e4b2 {'\u00B7'} Rekor Verified
+                {t('landing.capabilities.sbom.digest')}
               </div>
             </GlassSurface>
 
@@ -358,14 +365,14 @@ export function LandingPage({
                     <IconCpu className='h-5 w-5' />
                   </span>
                   <span className='font-[family-name:var(--font-jetbrains-mono)] text-[10px] tracking-[0.16em] text-zinc-400 uppercase'>
-                    SCOPED AGENT TOKENS
+                    {t('landing.capabilities.mcp.badge')}
                   </span>
                 </div>
                 <h3 className='mt-5 font-[family-name:var(--font-outfit)] text-xl font-semibold tracking-[-0.02em] text-zinc-50 sm:text-2xl'>
-                  Thin-Wrapper MCP Control Plane
+                  {t('landing.capabilities.mcp.title')}
                 </h3>
                 <p className='mt-2.5 max-w-xl text-sm leading-relaxed text-zinc-300'>
-                  Let Cursor, Claude Code, or OpenCode inspect security posture and draft remediations through hashed, least-privilege tokens{'\u2014'}with zero direct database access and strict Segregation of Duties.
+                  {t('landing.capabilities.mcp.body')}
                 </p>
               </div>
 
@@ -374,7 +381,7 @@ export function LandingPage({
                 <span className='text-amber-200'>mcp.call</span>(
                 <span className='text-emerald-300'>&apos;list_blocking_findings&apos;</span>,{' '}
                 {'{ service: "payments-api", kev_only: true }'})
-                <span className='text-zinc-500'> {'//'} audited &amp; scope-checked</span>
+                <span className='text-zinc-500'> {'//'} {t('landing.capabilities.mcp.comment')}</span>
               </div>
             </GlassSurface>
 
@@ -389,14 +396,14 @@ export function LandingPage({
                   <IconFileDescription className='h-5 w-5' />
                 </span>
                 <h3 className='mt-5 font-[family-name:var(--font-outfit)] text-xl font-semibold tracking-[-0.02em] text-zinc-50'>
-                  One-Click Audit Evidence MD/PDF
+                  {t('landing.capabilities.evidence.title')}
                 </h3>
                 <p className='mt-2.5 text-sm leading-relaxed text-zinc-300'>
-                  Generate auditor-ready Markdown or PDF compliance packages containing policy verdicts, risk-acceptance approvals, SBOM digests, and SHA-256 package checksums in one click.
+                  {t('landing.capabilities.evidence.body')}
                 </p>
               </div>
               <div className='mt-5 border-t border-white/[0.07] pt-3.5 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-zinc-400'>
-                SHA-256 Checksum {'\u00B7'} Executive &amp; Auditor Export
+                {t('landing.capabilities.evidence.footer')}
               </div>
             </GlassSurface>
 
@@ -411,14 +418,14 @@ export function LandingPage({
                   <IconLock className='h-5 w-5' />
                 </span>
                 <h3 className='mt-5 font-[family-name:var(--font-outfit)] text-xl font-semibold tracking-[-0.02em] text-zinc-50'>
-                  Multi-Tenant Isolation &amp; Immutable Audit
+                  {t('landing.capabilities.isolation.title')}
                 </h3>
                 <p className='mt-2.5 text-sm leading-relaxed text-zinc-300'>
-                  Database-enforced Row-Level Security, server-managed HttpOnly sessions, and append-only audit trails ensure every triage decision and risk waiver is attributable and tamper-evident.
+                  {t('landing.capabilities.isolation.body')}
                 </p>
               </div>
               <div className='mt-5 border-t border-white/[0.07] pt-3.5 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-zinc-400'>
-                Row-Level Security {'\u00B7'} Segregation of Duties
+                {t('landing.capabilities.isolation.footer')}
               </div>
             </GlassSurface>
           </div>
@@ -433,13 +440,13 @@ export function LandingPage({
         <div className='mx-auto max-w-6xl px-4 sm:px-6'>
           <div className='mb-10 max-w-2xl'>
             <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.22em] text-zinc-400 uppercase'>
-              <span className='text-amber-200/80'>02</span> {'\u2014'} INTERACTIVE SANDBOX
+              <span className='text-amber-200/80'>02</span> {'\u00B7'} {t('landing.sandbox.kicker')}
             </div>
             <h2 className='mt-2 font-[family-name:var(--font-outfit)] text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.03em] text-zinc-50'>
-              Test the Fail-Closed Policy Gate live.
+              {t('landing.sandbox.title')}
             </h2>
             <p className='mt-3 text-sm leading-relaxed text-zinc-300'>
-              Tune the EPSS threshold, toggle CISA KEV or Cosign digest requirements, and switch release presets to inspect real-time RBVM scoring and gate verdicts.
+              {t('landing.sandbox.body')}
             </p>
           </div>
           <ControlPlanePreview />
@@ -470,27 +477,27 @@ export function LandingPage({
             className='p-8 text-center sm:p-12'
           >
             <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.22em] text-amber-200/90 uppercase'>
-              READY FOR PRODUCTION GATES
+              {t('landing.cta.kicker')}
             </div>
             <h2 className='mx-auto mt-3 max-w-2xl font-[family-name:var(--font-outfit)] text-[clamp(1.75rem,3.4vw,2.75rem)] font-semibold tracking-[-0.03em] text-zinc-50'>
-              Enforce risk-based releases before the next commit ships.
+              {t('landing.cta.title')}
             </h2>
             <p className='mx-auto mt-4 max-w-xl text-sm leading-relaxed text-zinc-300'>
-              Initialize your workspace in minutes, connect GitHub Actions or Jenkins via HMAC-signed ingestion, and start gating on real exploitability.
+              {t('landing.cta.body')}
             </p>
             <div className='mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row'>
               <SpecularButton
                 href={isAuthenticated ? '/dashboard/overview' : signupHref}
                 className='w-full px-6 py-3 text-sm sm:w-auto'
               >
-                <span>{isAuthenticated ? 'Open Console' : signupLabel}</span>
+                <span>{isAuthenticated ? t('common.openConsole') : signupLabel}</span>
                 <IconArrowRight className='h-4 w-4' />
               </SpecularButton>
               <Link
                 href='/login'
                 className='inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.03] px-6 py-3 text-sm font-medium text-zinc-200 transition-colors hover:border-amber-300/40 hover:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 sm:w-auto'
               >
-                Sign In to Console
+                {t('common.signInToConsole')}
               </Link>
             </div>
           </GlassSurface>
@@ -515,14 +522,14 @@ export function LandingPage({
                 </span>
               </Link>
               <p className='mt-3 max-w-xs text-xs leading-relaxed text-zinc-400'>
-                Fail-closed security control plane for RBVM prioritization, software supply-chain attestation, and audited release gates.
+                {t('landing.footer.tagline')}
               </p>
             </div>
 
             {/* Column 1: Product */}
             <div className='md:col-span-3'>
               <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.18em] text-zinc-300 uppercase'>
-                Product
+                {t('landing.footer.product')}
               </div>
               <ul className='mt-4 space-y-2.5 text-xs text-zinc-400'>
                 <li>
@@ -530,7 +537,7 @@ export function LandingPage({
                     href='#sandbox'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Policy Gate Sandbox
+                    {t('landing.footer.product.sandbox')}
                   </a>
                 </li>
                 <li>
@@ -538,7 +545,7 @@ export function LandingPage({
                     href='#pipeline'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Pipeline Choreography
+                    {t('landing.footer.product.pipeline')}
                   </a>
                 </li>
                 <li>
@@ -546,7 +553,7 @@ export function LandingPage({
                     href='#architecture'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Security Architecture
+                    {t('landing.footer.product.architecture')}
                   </a>
                 </li>
                 <li>
@@ -554,7 +561,7 @@ export function LandingPage({
                     href='/docs'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Documentation
+                    {t('common.documentation')}
                   </Link>
                 </li>
               </ul>
@@ -563,7 +570,7 @@ export function LandingPage({
             {/* Column 2: Capabilities */}
             <div className='md:col-span-3'>
               <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.18em] text-zinc-300 uppercase'>
-                Capabilities
+                {t('landing.footer.capabilities')}
               </div>
               <ul className='mt-4 space-y-2.5 text-xs text-zinc-400'>
                 <li>
@@ -571,7 +578,7 @@ export function LandingPage({
                     href='#capabilities'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Fail-Closed Policy Gate
+                    {t('landing.footer.capabilities.gate')}
                   </a>
                 </li>
                 <li>
@@ -579,7 +586,7 @@ export function LandingPage({
                     href='#capabilities'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    EPSS &amp; CISA KEV Scoring
+                    {t('landing.footer.capabilities.epss')}
                   </a>
                 </li>
                 <li>
@@ -587,7 +594,7 @@ export function LandingPage({
                     href='#capabilities'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    SBOM &amp; Cosign Attestation
+                    {t('landing.footer.capabilities.sbom')}
                   </a>
                 </li>
                 <li>
@@ -595,7 +602,7 @@ export function LandingPage({
                     href='#capabilities'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Thin-Wrapper MCP Agents
+                    {t('landing.footer.capabilities.mcp')}
                   </a>
                 </li>
               </ul>
@@ -604,7 +611,7 @@ export function LandingPage({
             {/* Column 3: Access */}
             <div className='md:col-span-2'>
               <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.18em] text-zinc-300 uppercase'>
-                Access
+                {t('landing.footer.access')}
               </div>
               <ul className='mt-4 space-y-2.5 text-xs text-zinc-400'>
                 <li>
@@ -612,7 +619,7 @@ export function LandingPage({
                     href='/login'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Sign In
+                    {t('common.signIn')}
                   </Link>
                 </li>
                 <li>
@@ -620,7 +627,7 @@ export function LandingPage({
                     href='/setup'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Workspace Setup
+                    {t('landing.footer.access.setup')}
                   </Link>
                 </li>
                 <li>
@@ -628,7 +635,7 @@ export function LandingPage({
                     href='/register'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Registration Status
+                    {t('landing.footer.access.status')}
                   </Link>
                 </li>
                 <li>
@@ -636,7 +643,7 @@ export function LandingPage({
                     href='/dashboard/overview'
                     className='inline-flex min-h-[32px] items-center rounded transition-colors hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
                   >
-                    Open Console
+                    {t('common.openConsole')}
                   </Link>
                 </li>
               </ul>
@@ -644,7 +651,7 @@ export function LandingPage({
           </div>
 
           <div className='mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-6 font-[family-name:var(--font-jetbrains-mono)] text-[11px] text-zinc-500'>
-            <span>DevSecOps Hub {'\u00B7'} Fail-Closed Security Control Plane</span>
+            <span>{t('landing.footer.legal')}</span>
             <span>SARIF 2.1.0 {'\u00B7'} CycloneDX 1.6 {'\u00B7'} Cosign v3 {'\u00B7'} ASVS v5.0</span>
           </div>
         </div>

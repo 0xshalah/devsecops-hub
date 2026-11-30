@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { DocsShell } from '@/components/docs/docs-shell';
 
+// Docs are static content: keep them prerendered even though the global 404 reads the locale cookie.
+export const dynamic = 'force-static';
+
 export const metadata: Metadata = {
   title: 'Documentation | DevSecOps Hub',
   description:

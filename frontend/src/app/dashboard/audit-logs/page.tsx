@@ -9,6 +9,7 @@ import {
   IconRefresh
 } from '@tabler/icons-react';
 import { AccessRestricted } from '@/components/access-restricted';
+import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ function downloadFile(content: string, filename: string, mime: string) {
 }
 
 export default function AuditLogsPage() {
+  const { t } = useI18n();
   const { can, loading: permLoading } = usePermissions();
   const canRead = can('audit:read');
 
@@ -82,14 +84,14 @@ export default function AuditLogsPage() {
     } finally {
       inFlightRef.current = false;
     }
-  }, []);
+  }, [t]);
 
   const loadLogs = useCallback(async (pageOffset: number) => {
     setLoading(true);
     setError(null);
     const res = await apiFetch(`/api/v1/audit-logs?limit=${limit}&offset=${pageOffset}`).catch(() => null);
     if (!res || !res.ok) {
-      setError('Failed to load audit logs.');
+      setError(t('pagesD.audit.error.load'));
       setLoading(false);
       return;
     }
@@ -97,7 +99,7 @@ export default function AuditLogsPage() {
     setItems(Array.isArray(data.items) ? data.items : []);
     setFetchedAt(Date.now());
     setLoading(false);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (permLoading || !canRead) return;
@@ -106,7 +108,7 @@ export default function AuditLogsPage() {
       .then(async (res) => {
         if (!active) return;
         if (!res.ok) {
-          setError('Failed to load audit logs.');
+          setError(t('pagesD.audit.error.load'));
           setLoading(false);
           return;
         }
@@ -118,7 +120,7 @@ export default function AuditLogsPage() {
       })
       .catch(() => {
         if (!active) return;
-        setError('Failed to load audit logs.');
+        setError(t('pagesD.audit.error.load'));
         setLoading(false);
       });
     return () => {
@@ -170,7 +172,7 @@ export default function AuditLogsPage() {
   }, [items, actionFilter, actorFilter, windowFilter, fetchedAt]);
 
   if (permLoading) {
-    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>Loading permissions...</div></PageContainer>;
+    return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesD.audit.loadingPermissions')}</div></PageContainer>;
   }
   if (!canRead) {
     return <AccessRestricted requiredPermission='audit:read' />;
@@ -206,67 +208,75 @@ export default function AuditLogsPage() {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <div>
             <div className='flex items-center gap-2'>
-              <h1 className='text-2xl font-bold tracking-tight'>Audit Logs</h1>
+              <h1 className='text-2xl font-bold tracking-tight'>{t('pagesD.audit.title')}</h1>
               <Badge variant='secondary' className='gap-1 font-mono text-[11px]'>
                 <IconLock className='h-3 w-3' />
-                Immutable {'\u00B7'} Append-Only
+                {t('pagesD.audit.badge')}
               </Badge>
             </div>
             <p className='text-sm text-muted-foreground'>
-              Tamper-evident record of triage decisions, policy mutations, SSO logins, and MCP agent activity.
+              {t('pagesD.audit.subtitle')}
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
             <div className='flex items-center gap-2 rounded-md border px-2.5 py-1'>
               <Switch id='audit-live-tail' checked={liveTail} onCheckedChange={setLiveTail} />
               <Label htmlFor='audit-live-tail' className='cursor-pointer text-xs'>
-                Live Tail (15s)
+                {t('pagesD.audit.liveTail')}
               </Label>
             </div>
             <Button variant='outline' size='sm' onClick={() => void loadLogs(offset)}>
               <IconRefresh className='mr-1.5 h-4 w-4' />
-              Refresh
+              {t('pagesD.audit.refresh')}
             </Button>
             <Button variant='outline' size='sm' onClick={exportCsv} disabled={filtered.length === 0}>
               <IconDownload className='mr-1.5 h-4 w-4' />
-              Export CSV
+              {t('pagesD.audit.exportCsv')}
             </Button>
             <Button variant='outline' size='sm' onClick={exportJson} disabled={filtered.length === 0}>
               <IconDownload className='mr-1.5 h-4 w-4' />
-              Export JSON
+              {t('pagesD.audit.exportJson')}
             </Button>
           </div>
         </div>
 
         <Card>
           <CardHeader className='pb-3'>
-            <CardTitle className='text-sm'>Filter Events</CardTitle>
+            <CardTitle className='text-sm'>{t('pagesD.audit.filter.title')}</CardTitle>
             <CardDescription className='text-xs tabular-nums'>
-              Showing {filtered.length} of {items.length} loaded events (page offset {offset})
-              {fetchedAt > 0 ? ` \u00B7 Last updated ${new Date(fetchedAt).toLocaleTimeString()}` : ''}.
+              {t('pagesD.audit.filter.summary', {
+                shown: filtered.length,
+                total: items.length,
+                offset
+              })}
+              {fetchedAt > 0
+                ? ` \u00B7 ${t('pagesD.audit.filter.lastUpdated', {
+                    time: new Date(fetchedAt).toLocaleTimeString()
+                  })}`
+                : ''}
             </CardDescription>
           </CardHeader>
           <CardContent className='grid gap-3 md:grid-cols-3'>
             <Input
-              placeholder='Filter by action (e.g. policy.updated, evidence_exported)'
+              placeholder={t('pagesD.audit.filter.actionPlaceholder')}
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
             />
             <Input
-              placeholder='Filter by actor (email or mcp_token:...)'
+              placeholder={t('pagesD.audit.filter.actorPlaceholder')}
               value={actorFilter}
               onChange={(e) => setActorFilter(e.target.value)}
             />
             <select
-              aria-label='Time range filter'
+              aria-label={t('pagesD.audit.filter.timeRangeAria')}
               value={windowFilter}
               onChange={(e) => setWindowFilter(e.target.value as 'all' | '24h' | '7d' | '30d')}
               className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
             >
-              <option value='all'>All time</option>
-              <option value='24h'>Last 24 hours</option>
-              <option value='7d'>Last 7 days</option>
-              <option value='30d'>Last 30 days</option>
+              <option value='all'>{t('pagesD.audit.filter.allTime')}</option>
+              <option value='24h'>{t('pagesD.audit.filter.last24h')}</option>
+              <option value='7d'>{t('pagesD.audit.filter.last7d')}</option>
+              <option value='30d'>{t('pagesD.audit.filter.last30d')}</option>
             </select>
           </CardContent>
         </Card>
@@ -280,10 +290,10 @@ export default function AuditLogsPage() {
         <Card>
           <CardContent className='p-0'>
             {loading ? (
-              <div className='p-6 text-sm text-muted-foreground'>Loading audit trail...</div>
+              <div className='p-6 text-sm text-muted-foreground'>{t('pagesD.audit.loading')}</div>
             ) : filtered.length === 0 ? (
               <div className='p-8 text-center text-sm text-muted-foreground'>
-                No audit events match the current filters.
+                {t('pagesD.audit.empty')}
               </div>
             ) : (
               <div className='divide-y'>
@@ -333,7 +343,7 @@ export default function AuditLogsPage() {
                         <div className='border-t bg-muted/20 px-11 py-3'>
                           {row.reason && (
                             <div className='mb-2 text-xs'>
-                              <span className='font-medium'>Reason:</span> {row.reason}
+                              <span className='font-medium'>{t('pagesD.audit.reason')}</span> {row.reason}
                             </div>
                           )}
                           <pre className='overflow-x-auto rounded-md border bg-background p-3 font-mono text-[11px]'>
@@ -356,10 +366,10 @@ export default function AuditLogsPage() {
             disabled={offset === 0}
             onClick={() => setOffset((o) => Math.max(0, o - limit))}
           >
-            Previous Page
+            {t('pagesD.audit.prev')}
           </Button>
           <span className='font-mono text-xs text-muted-foreground tabular-nums'>
-            Offset {offset}
+            {t('pagesD.audit.offset', { offset })}
           </span>
           <Button
             variant='outline'
@@ -367,7 +377,7 @@ export default function AuditLogsPage() {
             disabled={items.length < limit}
             onClick={() => setOffset((o) => o + limit)}
           >
-            Next Page
+            {t('pagesD.audit.next')}
           </Button>
         </div>
       </div>

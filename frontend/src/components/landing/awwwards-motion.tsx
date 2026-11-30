@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useSyncExternalStore } from 'react';
+import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   motion,
   type MotionValue,
@@ -15,6 +15,8 @@ import {
   IconTerminal2
 } from '@tabler/icons-react';
 import { GlassSurface } from './glass-primitives';
+import { useI18n } from '@/components/i18n/locale-provider';
+import type { DictKey, Translator } from '@/lib/i18n/config';
 import { cn } from '@/lib/utils';
 
 const emptySubscribe = () => () => {};
@@ -126,28 +128,28 @@ export function PerspectiveHeroWrap({
 /**
  * 5. ScrollRevealManifesto (olivierlarose text-gradient-opacity-on-scroll + codrops .hx-13 selection bracket).
  */
-const MANIFESTO_TOKENS: { word: string; style?: 'bracket' | 'stabilo' }[] = [
-  { word: 'Security' },
-  { word: 'teams' },
-  { word: 'drown' },
-  { word: 'in' },
-  { word: 'flat' },
-  { word: 'CVSS' },
-  { word: 'alerts.' },
-  { word: 'DevSecOps' },
-  { word: 'Hub' },
-  { word: 'correlates' },
-  { word: 'SARIF 2.1.0,', style: 'bracket' },
-  { word: 'FIRST EPSS,', style: 'bracket' },
-  { word: 'CISA KEV,', style: 'stabilo' },
-  { word: 'and' },
-  { word: 'immutable' },
-  { word: 'Cosign digests', style: 'bracket' },
-  { word: 'so' },
-  { word: 'only' },
-  { word: 'real exploit paths', style: 'stabilo' },
-  { word: 'block' },
-  { word: 'production.' }
+const MANIFESTO_TOKEN_KEYS: { key: DictKey; style?: 'bracket' | 'stabilo' }[] = [
+  { key: 'landingExtras.manifesto.word.security' },
+  { key: 'landingExtras.manifesto.word.teams' },
+  { key: 'landingExtras.manifesto.word.drown' },
+  { key: 'landingExtras.manifesto.word.in' },
+  { key: 'landingExtras.manifesto.word.flat' },
+  { key: 'landingExtras.manifesto.word.cvss' },
+  { key: 'landingExtras.manifesto.word.alerts' },
+  { key: 'landingExtras.manifesto.word.brand' },
+  { key: 'landingExtras.manifesto.word.brandHub' },
+  { key: 'landingExtras.manifesto.word.correlates' },
+  { key: 'landingExtras.manifesto.word.sarif', style: 'bracket' },
+  { key: 'landingExtras.manifesto.word.epss', style: 'bracket' },
+  { key: 'landingExtras.manifesto.word.kev', style: 'stabilo' },
+  { key: 'landingExtras.manifesto.word.and' },
+  { key: 'landingExtras.manifesto.word.immutable' },
+  { key: 'landingExtras.manifesto.word.cosign', style: 'bracket' },
+  { key: 'landingExtras.manifesto.word.so' },
+  { key: 'landingExtras.manifesto.word.only' },
+  { key: 'landingExtras.manifesto.word.exploitPaths', style: 'stabilo' },
+  { key: 'landingExtras.manifesto.word.block' },
+  { key: 'landingExtras.manifesto.word.production' }
 ];
 
 function ManifestoWord({
@@ -192,6 +194,7 @@ function ManifestoWord({
 }
 
 export function ScrollRevealManifesto() {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const hydrated = useIsHydrated();
@@ -200,20 +203,25 @@ export function ScrollRevealManifesto() {
     offset: ['start 0.85', 'end 0.45']
   });
   const disabled = !hydrated || Boolean(reduced);
+  const tokens = useMemo(
+    () => MANIFESTO_TOKEN_KEYS.map((tok) => ({ word: t(tok.key), style: tok.style })),
+    [t]
+  );
 
   return (
     <section ref={ref} className='relative border-b border-white/[0.06] bg-[#07090D] py-24 lg:py-32'>
       <div className='mx-auto max-w-5xl px-4'>
         <div className='mb-5 font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.22em] text-zinc-400 uppercase'>
-          <span className='text-amber-200/80'>00</span> {'\u2014'} WHY RISK-BASED CONTROL PLANE
+          <span className='text-amber-200/80'>00</span> {t('landingExtras.separator')}{' '}
+          {t('landingExtras.manifesto.kicker')}
         </div>
         <p className='text-2xl leading-[1.45] font-medium tracking-tight text-zinc-100 sm:text-4xl sm:leading-[1.42]'>
-          {MANIFESTO_TOKENS.map((tok, idx) => (
+          {tokens.map((tok, idx) => (
             <ManifestoWord
               key={`${tok.word}-${idx}`}
               token={tok}
               index={idx}
-              total={MANIFESTO_TOKENS.length}
+              total={tokens.length}
               progress={scrollYProgress}
               disabled={disabled}
             />
@@ -228,44 +236,56 @@ export function ScrollRevealManifesto() {
  * 6. StickyPipelineStack (olivierlarose cards-parallax + codrops StickySections).
  * 4 Liquid Glass pipeline stage cards that stack with smooth depth scaling on scroll.
  */
-const PIPELINE_STAGES = [
-  {
-    step: '01',
-    tag: 'SARIF 2.1.0 + HMAC',
-    title: 'Signed CI Ingestion with 4-Tuple Idempotency',
-    body: 'GitHub Actions and Jenkins push Semgrep & Trivy SARIF payloads signed with HMAC-SHA256 and 5-minute anti-replay timestamps. Duplicate CI retries never inflate finding counts.',
-    meta: 'POST /api/v1/ingest/sarif  \u00B7  Private gzip archive',
-    accent: 'emerald' as const,
-    icon: IconTerminal2
-  },
-  {
-    step: '02',
-    tag: 'FIRST EPSS + CISA KEV',
-    title: 'Composite RBVM Prioritization & Honest MTTR',
-    body: 'Every finding is enriched against threat-intel feeds and weighted by service exposure. Persistent first-seen timestamps keep MTTR accurate across rescans.',
-    meta: 'CVSS 35% + EPSS 30% + KEV 25% + Exposure 15%',
-    accent: 'amber' as const,
-    icon: IconFlame
-  },
-  {
-    step: '03',
-    tag: 'FAIL-CLOSED VERDICT',
-    title: 'Central Policy Gate Blocks Exploit Paths',
-    body: 'Un-triaged KEV findings, hardcoded secrets, or unreachable control planes immediately return FAIL (exit 1). Risk acceptances require AppSec/Owner SoD approval with expiry caps.',
-    meta: 'Segregation of Duties  \u00B7  Immutable Audit Trail',
-    accent: 'emerald' as const,
-    icon: IconShieldCheck
-  },
-  {
-    step: '04',
-    tag: 'SUPPLY CHAIN + EVIDENCE',
-    title: 'Cosign v3 Digests, SBOM Search & One-Click PDF',
-    body: 'Pin production deploys to immutable sha256 digests, trace new CVEs across every microservice SBOM in one query, and export SHA-256 verified Markdown or PDF audit packages.',
-    meta: 'CycloneDX 1.6  \u00B7  SPDX 2.3  \u00B7  Sigstore Rekor',
-    accent: 'amber' as const,
-    icon: IconFileDescription
-  }
-];
+interface PipelineStage {
+  step: string;
+  tag: string;
+  title: string;
+  body: string;
+  meta: string;
+  accent: 'emerald' | 'amber';
+  icon: typeof IconTerminal2;
+}
+
+function buildPipelineStages(t: Translator): PipelineStage[] {
+  return [
+    {
+      step: '01',
+      tag: t('landingExtras.pipeline.stage1.tag'),
+      title: t('landingExtras.pipeline.stage1.title'),
+      body: t('landingExtras.pipeline.stage1.body'),
+      meta: t('landingExtras.pipeline.stage1.meta'),
+      accent: 'emerald',
+      icon: IconTerminal2
+    },
+    {
+      step: '02',
+      tag: t('landingExtras.pipeline.stage2.tag'),
+      title: t('landingExtras.pipeline.stage2.title'),
+      body: t('landingExtras.pipeline.stage2.body'),
+      meta: t('landingExtras.pipeline.stage2.meta'),
+      accent: 'amber',
+      icon: IconFlame
+    },
+    {
+      step: '03',
+      tag: t('landingExtras.pipeline.stage3.tag'),
+      title: t('landingExtras.pipeline.stage3.title'),
+      body: t('landingExtras.pipeline.stage3.body'),
+      meta: t('landingExtras.pipeline.stage3.meta'),
+      accent: 'emerald',
+      icon: IconShieldCheck
+    },
+    {
+      step: '04',
+      tag: t('landingExtras.pipeline.stage4.tag'),
+      title: t('landingExtras.pipeline.stage4.title'),
+      body: t('landingExtras.pipeline.stage4.body'),
+      meta: t('landingExtras.pipeline.stage4.meta'),
+      accent: 'amber',
+      icon: IconFileDescription
+    }
+  ];
+}
 
 function StickyStageCard({
   stage,
@@ -274,12 +294,13 @@ function StickyStageCard({
   progress,
   disabled
 }: {
-  stage: (typeof PIPELINE_STAGES)[number];
+  stage: PipelineStage;
   index: number;
   total: number;
   progress: MotionValue<number>;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   const Icon = stage.icon;
   const targetScale = 1 - (total - 1 - index) * 0.035;
   const rangeStart = index / total;
@@ -310,7 +331,7 @@ function StickyStageCard({
               </span>
               <div>
                 <div className='font-mono text-[11px] tracking-wider text-amber-200/90 uppercase'>
-                  Stage {stage.step} {'\u00B7'} {stage.tag}
+                  {t('landingExtras.pipeline.stage')} {stage.step} {'\u00B7'} {stage.tag}
                 </div>
                 <h3 className='mt-0.5 text-lg font-semibold text-zinc-50 sm:text-xl'>{stage.title}</h3>
               </div>
@@ -330,6 +351,7 @@ function StickyStageCard({
 }
 
 export function StickyPipelineStack() {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const hydrated = useIsHydrated();
@@ -338,28 +360,30 @@ export function StickyPipelineStack() {
     offset: ['start start', 'end end']
   });
   const disabled = !hydrated || Boolean(reduced);
+  const stages = useMemo(() => buildPipelineStages(t), [t]);
 
   return (
     <section ref={ref} className='relative border-t border-white/[0.06] bg-[#07090D] py-24 lg:py-32'>
       <div className='mx-auto max-w-5xl px-4'>
         <div className='mb-12 max-w-2xl'>
           <div className='font-[family-name:var(--font-jetbrains-mono)] text-[11px] tracking-[0.22em] text-zinc-400 uppercase'>
-            <span className='text-amber-200/80'>01B</span> {'\u2014'} PIPELINE CHOREOGRAPHY
+            <span className='text-amber-200/80'>01B</span> {t('landingExtras.separator')}{' '}
+            {t('landingExtras.pipeline.kicker')}
           </div>
           <h2 className='mt-2 font-[family-name:var(--font-outfit)] text-[clamp(1.75rem,3vw,2.5rem)] font-semibold tracking-[-0.03em] text-zinc-50'>
-            Four stages from commit to verified deploy.
+            {t('landingExtras.pipeline.title')}
           </h2>
           <p className='mt-3 text-sm text-zinc-300'>
-            Scroll through the exact trust chain enforced on every pull request and release.
+            {t('landingExtras.pipeline.body')}
           </p>
         </div>
         <div className='relative'>
-          {PIPELINE_STAGES.map((stage, idx) => (
+          {stages.map((stage, idx) => (
             <StickyStageCard
               key={stage.step}
               stage={stage}
               index={idx}
-              total={PIPELINE_STAGES.length}
+              total={stages.length}
               progress={scrollYProgress}
               disabled={disabled}
             />
@@ -369,4 +393,3 @@ export function StickyPipelineStack() {
     </section>
   );
 }
-
