@@ -8,9 +8,13 @@ import { getServerT } from '@/lib/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getServerT();
+  const title = t('meta.landing.title');
+  const description = t('meta.landing.description');
   return {
-    title: { absolute: t('meta.landing.title') },
-    description: t('meta.landing.description')
+    title: { absolute: title },
+    description,
+    openGraph: { title, description, siteName: 'DevSecOps Hub', type: 'website' },
+    twitter: { card: 'summary_large_image', title, description }
   };
 }
 
