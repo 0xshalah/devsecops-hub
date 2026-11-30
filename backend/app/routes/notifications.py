@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,15 +34,19 @@ class NotificationPrefsPatchRequest(BaseModel):
 @router.get("/notifications")
 async def get_notifications(
     unread_only: bool = Query(default=False),
+    event_type: str | None = Query(default=None, max_length=64),
     limit: int = Query(default=30, ge=1, le=50),
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.AUTH_SESSION)),
 ) -> dict[str, Any]:
+    if event_type is not None and event_type not in VALID_EVENT_TYPES:
+        raise HTTPException(status_code=422, detail="Unknown notification event type")
     return await list_user_notifications(
         db,
         workspace_id=ctx.workspace_id,
         user_id=ctx.user.id,
         unread_only=unread_only,
+        event_type=event_type,
         limit=limit,
     )
 

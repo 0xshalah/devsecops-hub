@@ -155,6 +155,14 @@ export const navGroups: NavGroup[] = [
     labelKey: 'nav.group.workspace',
     items: [
       {
+        title: 'Notifications',
+        titleKey: 'nav.notifications',
+        url: '/dashboard/notifications',
+        icon: 'notification',
+        isActive: false,
+        items: []
+      },
+      {
         title: 'Workspaces',
         titleKey: 'nav.workspaces',
         url: '/dashboard/workspaces',

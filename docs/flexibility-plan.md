@@ -70,7 +70,7 @@ Urutan kerja dan kriteria selesai. Setiap item: edit, `tsc --noEmit`, `bun run l
 | 2 | Supply Chain | sambungkan filter attestation: service, verification status, image digest | daftar attestation menyempit sesuai filter, tanpa reload penuh | selesai |
 | 3 | Evidence | filter aksi + paging pada riwayat ekspor | 100 ekspor terakhir bisa dicari dan dihalaman | selesai |
 | 4 | Overview | tombol unduh JSON dari payload metrik | file berisi window, service, dan angka yang sama dengan layar | selesai |
-| 5 | Notifikasi | filter jenis (gate fail, KEV, P1) dan tandai semua dibaca | filter bekerja di server, aksi massal mengubah unread_count | belum |
+| 5 | Notifikasi | filter jenis (gate fail, KEV, P1) dan tandai semua dibaca | filter bekerja di server, aksi massal mengubah unread_count | selesai |
 | 6 | Profile | preferensi tampilan (densitas tabel, halaman mendarat) | pilihan bertahan setelah reload | belum |
 | 7 | Workspaces | ringkasan anggota dan peran per workspace | daftar anggota tampil tanpa pindah ke Settings | belum |
 | 8 | Settings | tombol "kembalikan ke default" untuk SLA, bobot, retensi | nilai kembali ke default dan tercatat di audit | belum |
@@ -97,6 +97,6 @@ bukti endpoint atau test di kolom terakhir.
 | Supply Chain | 10 | `/attestations?service_id=&verification_status=&image_digest=` + `test_attestation_filters_narrow_the_list` + filter bar pada tab attestations |
 | Evidence | 10 | `/audit-logs?action=evidence_exported&limit=20&offset=` + `total` + pager dan filter pelaku di kartu riwayat ekspor |
 | Overview | 10 | payload `/metrics/overview` (berisi `window` dan `service_id`) diunduh apa adanya lewat tombol JSON + assert echo di `test_metrics_overview.py` |
-| Notifikasi | 6 | tab semua/belum dibaca, hitungan unread |
+| Notifikasi | 10 | `GET /notifications?event_type=` (422 untuk jenis asing) + `POST /notifications/read-all` mengubah `unread_count`, `test_notification_type_filter_and_read_all`, halaman `/dashboard/notifications` memakai API |
 | Profile | 6 | edit profil, pindah/buat workspace |
 | Workspaces | 6 | edit profil, pindah/buat workspace |

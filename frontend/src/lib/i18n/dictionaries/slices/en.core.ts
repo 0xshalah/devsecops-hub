@@ -138,6 +138,7 @@ export const coreEn = {
   'nav.connectors': 'CI Connectors',
   'nav.mcpTokens': 'MCP & API Tokens',
   'nav.auditLogs': 'Audit Logs',
+  'nav.notifications': 'Notifications',
   'nav.workspaces': 'Workspaces',
   'nav.profile': 'Profile',
   'nav.settings': 'Settings',

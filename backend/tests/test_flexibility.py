@@ -271,6 +271,77 @@ async def test_attestation_filters_narrow_the_list(owner_cookies):
 
 
 @pytest.mark.asyncio
+async def test_notification_type_filter_and_read_all(owner_cookies):
+    """The notification list filters by event type on the server, and read-all clears the badge."""
+    from datetime import datetime, timezone
+
+    from app.models.notification import InAppNotification
+
+    now = datetime.now(timezone.utc)
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        session.add_all(
+            [
+                InAppNotification(
+                    id=make_id("notif-gate"),
+                    workspace_id=DEFAULT_TEST_WS_ID,
+                    recipient_user_id=None,
+                    event_type="policy_gate_failed",
+                    severity="critical",
+                    title="Gate failed",
+                    body="",
+                    metadata_json={},
+                    created_at=now,
+                ),
+                InAppNotification(
+                    id=make_id("notif-kev"),
+                    workspace_id=DEFAULT_TEST_WS_ID,
+                    recipient_user_id=None,
+                    event_type="kev_detected",
+                    severity="high",
+                    title="KEV detected",
+                    body="",
+                    metadata_json={},
+                    created_at=now,
+                ),
+                InAppNotification(
+                    id=make_id("notif-scan"),
+                    workspace_id=DEFAULT_TEST_WS_ID,
+                    recipient_user_id=None,
+                    event_type="scan_completed",
+                    severity="info",
+                    title="Scan completed",
+                    body="",
+                    metadata_json={},
+                    read_at=now,
+                    created_at=now,
+                ),
+            ]
+        )
+        await session.commit()
+
+    async with _client(owner_cookies) as client:
+        filtered = (await client.get("/api/v1/notifications", params={"event_type": "policy_gate_failed"})).json()
+        assert [item["event_type"] for item in filtered["items"]] == ["policy_gate_failed"]
+        assert filtered["unread_count"] == 1
+
+        everything = (await client.get("/api/v1/notifications")).json()
+        assert len(everything["items"]) == 3
+        assert everything["unread_count"] == 2
+
+        read_all = await client.post("/api/v1/notifications/read-all")
+        assert read_all.status_code == 200
+        assert read_all.json()["marked_count"] == 2
+
+        unknown = await client.get("/api/v1/notifications", params={"event_type": "not_a_type"})
+        assert unknown.status_code == 422
+
+        after = (await client.get("/api/v1/notifications", params={"unread_only": True})).json()
+        assert after["items"] == []
+        assert after["unread_count"] == 0
+
+
+@pytest.mark.asyncio
 async def test_bulk_triage_updates_every_selected_finding(owner_cookies):
     await _seed_findings(3)
     async with _client(owner_cookies) as client:

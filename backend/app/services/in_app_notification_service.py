@@ -193,19 +193,22 @@ async def list_user_notifications(
     workspace_id: str,
     user_id: str,
     unread_only: bool = False,
+    event_type: str | None = None,
     limit: int = 30,
 ) -> dict[str, Any]:
     base_filter = _recipient_filter(workspace_id, user_id)
-    items_stmt = select(InAppNotification).where(base_filter)
+    type_filter = [InAppNotification.event_type == event_type] if event_type else []
+    items_stmt = select(InAppNotification).where(base_filter, *type_filter)
     if unread_only:
         items_stmt = items_stmt.where(InAppNotification.read_at.is_(None))
     items_stmt = items_stmt.order_by(desc(InAppNotification.created_at)).limit(max(1, min(limit, 50)))
     rows = (await db.execute(items_stmt)).scalars().all()
 
-    # Bounded unread count (cap at 100 for fast partial index scan; UI renders 99+)
+    # Bounded unread count (cap at 100 for fast partial index scan; UI renders 99+).
+    # It follows the active event-type filter so the badge matches the list on screen.
     unread_subq = (
         select(InAppNotification.id)
-        .where(base_filter, InAppNotification.read_at.is_(None))
+        .where(base_filter, *type_filter, InAppNotification.read_at.is_(None))
         .limit(100)
         .subquery()
     )

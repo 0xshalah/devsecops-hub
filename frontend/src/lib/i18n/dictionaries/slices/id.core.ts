@@ -140,6 +140,7 @@ export const coreId: Record<keyof typeof coreEn, string> = {
   'nav.connectors': 'Connector CI',
   'nav.mcpTokens': 'Token MCP & API',
   'nav.auditLogs': 'Audit Log',
+  'nav.notifications': 'Notifikasi',
   'nav.workspaces': 'Workspace',
   'nav.profile': 'Profil',
   'nav.settings': 'Pengaturan',
