@@ -45,6 +45,7 @@ export default function ConnectorsPage() {
   const canWrite = can('connectors:write');
   const [items, setItems] = useState<ConnectorCardItem[]>([]);
   const [search, setSearch] = useState('');
+  const [providerFilter, setProviderFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
@@ -302,9 +303,11 @@ export default function ConnectorsPage() {
   }
 
   const searchTerm = search.trim().toLowerCase();
-  const shown = searchTerm
-    ? items.filter((row: ConnectorCardItem) => JSON.stringify(row).toLowerCase().includes(searchTerm))
-    : items;
+  const shown = items
+    .filter((row: ConnectorCardItem) => (providerFilter ? row.provider === providerFilter : true))
+    .filter((row: ConnectorCardItem) =>
+      searchTerm ? JSON.stringify(row).toLowerCase().includes(searchTerm) : true
+    );
 
   return (
     <PageContainer>
@@ -335,13 +338,28 @@ export default function ConnectorsPage() {
           </Card>
         ) : (
           <div className='grid gap-4 md:grid-cols-2'>
-            <div className='md:col-span-2'>
+            <div className='md:col-span-2 flex flex-wrap items-center gap-2'>
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('flex.search.connectors')}
                 className='max-w-sm'
               />
+              <select
+                aria-label={t('flex.connectors.provider')}
+                value={providerFilter}
+                onChange={(e) => setProviderFilter(e.target.value)}
+                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+              >
+                <option value=''>{t('flex.connectors.anyProvider')}</option>
+                <option value='jenkins'>jenkins</option>
+                <option value='github_actions'>github_actions</option>
+                <option value='gitlab'>gitlab</option>
+                <option value='sarif'>sarif</option>
+                <option value='sonarqube'>sonarqube</option>
+                <option value='snyk'>snyk</option>
+                <option value='trivy'>trivy</option>
+              </select>
             </div>
             {shown.map((item) => (
               <Card key={item.id} className='flex flex-col justify-between'>

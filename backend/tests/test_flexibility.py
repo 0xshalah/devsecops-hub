@@ -194,3 +194,89 @@ async def test_saved_views_are_private_to_their_owner(owner_cookies):
         listed = (await client.get("/api/v1/views", params={"scope": "findings"})).json()
         assert listed["items"] == []
         assert (await client.delete(f"/api/v1/views/{view_id}")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_bulk_triage_updates_every_selected_finding(owner_cookies):
+    await _seed_findings(3)
+    async with _client(owner_cookies) as client:
+        listed = (await client.get("/api/v1/findings", params={"page_size": 10})).json()
+        ids = [row["id"] for row in listed["items"]]
+
+        res = await client.post(
+            "/api/v1/findings/bulk-triage",
+            json={"ids": ids, "status": "resolved", "triage_reason": "fixed in batch"},
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["updated_count"] == 3
+        assert body["failed"] == []
+
+        after = (await client.get("/api/v1/findings", params={"page_size": 10})).json()
+        assert {row["status"] for row in after["items"]} == {"resolved"}
+
+
+@pytest.mark.asyncio
+async def test_bulk_triage_reports_missing_ids_without_failing_the_batch(owner_cookies):
+    await _seed_findings(1)
+    async with _client(owner_cookies) as client:
+        real = (await client.get("/api/v1/findings", params={"page_size": 1})).json()["items"][0]["id"]
+        res = await client.post(
+            "/api/v1/findings/bulk-triage",
+            json={"ids": [real, "00000000-0000-4000-8000-000000000000"], "status": "in_progress"},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["updated_count"] == 1
+        assert len(body["failed"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_bulk_revoke_tokens(owner_cookies):
+    async with _client(owner_cookies) as client:
+        ids = []
+        for name in ("token-a", "token-b"):
+            created = await client.post(
+                "/api/v1/mcp-tokens", json={"name": name, "scopes": ["mcp:read"], "expires_in_days": 7}
+            )
+            assert created.status_code == 201, created.text
+            ids.append(created.json()["id"])
+
+        res = await client.post("/api/v1/mcp-tokens/bulk-revoke", json={"ids": ids})
+        assert res.status_code == 200, res.text
+        assert res.json()["revoked_count"] == 2
+
+        listed = (await client.get("/api/v1/mcp-tokens")).json()["items"]
+        assert {row["status"] for row in listed if row["id"] in ids} == {"revoked"}
+
+
+@pytest.mark.asyncio
+async def test_bulk_enable_policies(owner_cookies):
+    async with _client(owner_cookies) as client:
+        created = await client.post(
+            "/api/v1/policies", json={"name": "Batch policy", "rules_json": {"severity_threshold": "high"}}
+        )
+        assert created.status_code == 201, created.text
+        policy_id = created.json()["id"]
+
+        res = await client.post(
+            "/api/v1/policies/bulk-enable", json={"ids": [policy_id], "enabled": False}
+        )
+        assert res.status_code == 200, res.text
+        assert res.json()["updated_count"] == 1
+
+        listed = (await client.get("/api/v1/policies")).json()["items"]
+        target = next(row for row in listed if row["id"] == policy_id)
+        assert target["enabled"] is False
+
+
+@pytest.mark.asyncio
+async def test_scan_runs_csv_export(owner_cookies):
+    await _seed_runs()
+    async with _client(owner_cookies) as client:
+        res = await client.get("/api/v1/scan-runs/export", params={"gate_decision": "FAIL"})
+        assert res.status_code == 200
+        assert res.headers["content-type"].startswith("text/csv")
+        lines = [line for line in res.text.strip().splitlines() if line]
+        assert lines[0].startswith("id,service_name,scanner_name")
+        assert len(lines) == 2

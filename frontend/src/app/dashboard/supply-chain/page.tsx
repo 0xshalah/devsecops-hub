@@ -130,6 +130,8 @@ export default function SupplyChainPage() {
   const [query, setQuery] = useState('');
   const [ecosystem, setEcosystem] = useState('');
   const [kevOnly, setKevOnly] = useState(false);
+  const [licenseFilter, setLicenseFilter] = useState('');
+  const [serviceFilter, setServiceFilter] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchItems, setSearchItems] = useState<SearchItem[]>([]);
 
@@ -168,13 +170,15 @@ export default function SupplyChainPage() {
     if (query.trim()) params.set('q', query.trim());
     if (ecosystem) params.set('ecosystem', ecosystem);
     if (kevOnly) params.set('kev_only', 'true');
+    if (licenseFilter.trim()) params.set('license', licenseFilter.trim());
+    if (serviceFilter) params.set('service_id', serviceFilter);
     const res = await apiFetch(`/api/v1/sbom/search?${params.toString()}`).catch(() => null);
     if (res?.ok) {
       const body = await res.json();
       setSearchItems(body.items ?? []);
     }
     setSearchLoading(false);
-  }, [ecosystem, kevOnly, query]);
+  }, [ecosystem, kevOnly, query, licenseFilter, serviceFilter]);
 
   const loadDocs = useCallback(async () => {
     setDocsLoading(true);
@@ -419,6 +423,24 @@ export default function SupplyChainPage() {
                     <option value=''>{t('pagesC.supplyChain.search.allEcosystems')}</option>
                     {['npm', 'pypi', 'golang', 'maven', 'apk', 'deb', 'cargo', 'oci'].map((eco) => (
                       <option key={eco} value={eco}>{eco}</option>
+                    ))}
+                  </select>
+                  <Input
+                    value={licenseFilter}
+                    onChange={(e) => setLicenseFilter(e.target.value)}
+                    placeholder={t('flex.supply.license')}
+                    className='h-9 w-40'
+                    aria-label={t('flex.supply.license')}
+                  />
+                  <select
+                    aria-label={t('flex.supply.service')}
+                    value={serviceFilter}
+                    onChange={(e) => setServiceFilter(e.target.value)}
+                    className='bg-background h-9 rounded-md border px-3 text-sm'
+                  >
+                    <option value=''>{t('flex.supply.allServices')}</option>
+                    {services.map((svc) => (
+                      <option key={svc.id} value={svc.id}>{svc.name}</option>
                     ))}
                   </select>
                   <div className='flex items-center gap-2'>

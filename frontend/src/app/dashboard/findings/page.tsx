@@ -3,11 +3,19 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AccessRestricted } from '@/components/access-restricted';
+import { ColumnPicker, useColumnVisibility } from '@/components/column-picker';
 import { useI18n, useOptionalI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FindingDetailDrawer, type FindingItem, type FindingStatus } from '@/features/findings/finding-detail-drawer';
@@ -65,6 +73,12 @@ function FindingsContent() {
   const [views, setViews] = useState<{ id: string; name: string; query: Record<string, string>; is_shared: boolean }[]>([]);
   const [viewName, setViewName] = useState('');
   const [savingView, setSavingView] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkStatus, setBulkStatus] = useState<'resolved' | 'in_progress' | 'false_positive'>('resolved');
+  const [bulkReason, setBulkReason] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const columns = useColumnVisibility('dsh.findings.columns');
 
   const loadViews = useCallback(async () => {
     const res = await apiFetch('/api/v1/views?scope=findings').catch(() => null);
@@ -289,6 +303,39 @@ function FindingsContent() {
     }
   }
 
+  async function submitBulkTriage() {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    const res = await apiFetch('/api/v1/findings/bulk-triage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ids: selectedIds,
+        status: bulkStatus,
+        triage_reason: bulkReason.trim() || undefined
+      })
+    }).catch(() => null);
+    if (res?.ok) {
+      const data = await res.json();
+      toast.success(t('flex.bulk.done', { count: data.updated_count ?? selectedIds.length }));
+      setSelectedIds([]);
+      setBulkOpen(false);
+      setBulkReason('');
+      void fetchFindingsSilent(queryString);
+    } else {
+      toast.error(t('pagesA.findings.triage.failed'));
+    }
+    setBulkBusy(false);
+  }
+
+  function toggleRow(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  function toggleAll() {
+    setSelectedIds((prev) => (prev.length === items.length ? [] : items.map((row) => row.id)));
+  }
+
   function downloadCsv() {
     window.open(`/api/backend/api/v1/findings/export?${queryString}`, '_blank');
   }
@@ -386,6 +433,18 @@ function FindingsContent() {
           <Button size='sm' variant='outline' onClick={downloadCsv}>
             {t('flex.findings.csv')}
           </Button>
+          <ColumnPicker
+            label={t('flex.columns.label')}
+            hidden={columns.hidden}
+            toggle={columns.toggle}
+            columns={[
+              { key: 'risk', label: t('flex.columns.risk') },
+              { key: 'finding', label: t('flex.columns.finding') },
+              { key: 'service', label: t('flex.columns.service') },
+              { key: 'signals', label: t('flex.columns.signals') },
+              { key: 'status', label: t('flex.columns.status') }
+            ]}
+          />
           <div className='ml-auto flex flex-wrap items-center gap-2'>
             <Input
               value={viewName}
@@ -455,21 +514,44 @@ function FindingsContent() {
         )}
 
         <div className='rounded-md border'>
+        {selectedIds.length > 0 && (
+          <div className='flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2'>
+            <p className='text-xs tabular-nums'>{t('flex.bulk.selected', { count: selectedIds.length })}</p>
+            <div className='flex items-center gap-2'>
+              <Button size='sm' variant='ghost' onClick={() => setSelectedIds([])}>
+                {t('flex.bulk.clear')}
+              </Button>
+              <Button size='sm' onClick={() => setBulkOpen(true)}>
+                {t('flex.bulk.triage')}
+              </Button>
+            </div>
+          </div>
+        )}
+
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className='w-28'>{t('pagesA.findings.columns.riskScore')}</TableHead>
-                <TableHead>{t('pagesA.findings.columns.finding')}</TableHead>
-                <TableHead>{t('pagesA.findings.columns.service')}</TableHead>
-                <TableHead>{t('pagesA.findings.columns.signals')}</TableHead>
-                <TableHead className='w-40'>{t('pagesA.findings.columns.status')}</TableHead>
+                <TableHead className='w-8'>
+                  <input
+                    type='checkbox'
+                    aria-label={t('flex.bulk.selectAll')}
+                    className='size-3.5'
+                    checked={items.length > 0 && selectedIds.length === items.length}
+                    onChange={toggleAll}
+                  />
+                </TableHead>
+                {columns.isVisible('risk') && <TableHead className='w-28'>{t('pagesA.findings.columns.riskScore')}</TableHead>}
+                {columns.isVisible('finding') && <TableHead>{t('pagesA.findings.columns.finding')}</TableHead>}
+                {columns.isVisible('service') && <TableHead>{t('pagesA.findings.columns.service')}</TableHead>}
+                {columns.isVisible('signals') && <TableHead>{t('pagesA.findings.columns.signals')}</TableHead>}
+                {columns.isVisible('status') && <TableHead className='w-40'>{t('pagesA.findings.columns.status')}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={5} className='text-muted-foreground py-8 text-center text-sm'>{t('pagesA.findings.loading')}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className='text-muted-foreground py-8 text-center text-sm'>{t('pagesA.findings.loading')}</TableCell></TableRow>
               ) : items.length === 0 ? (
-                <TableRow><TableCell colSpan={5} className='text-muted-foreground py-8 text-center text-sm'>{t('pagesA.findings.empty')}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className='text-muted-foreground py-8 text-center text-sm'>{t('pagesA.findings.empty')}</TableCell></TableRow>
               ) : (
                 items.map((item) => (
                   <TableRow
@@ -477,35 +559,44 @@ function FindingsContent() {
                     className='cursor-pointer'
                     onClick={() => void handleSelectRow(item)}
                   >
-                    <TableCell className='tabular-nums'>
+                    <TableCell onClick={(event) => event.stopPropagation()}>
+                      <input
+                        type='checkbox'
+                        className='size-3.5'
+                        aria-label={item.title}
+                        checked={selectedIds.includes(item.id)}
+                        onChange={() => toggleRow(item.id)}
+                      />
+                    </TableCell>
+                    {columns.isVisible('risk') && <TableCell className='tabular-nums'>
                       <div className='font-mono text-sm font-semibold'>{item.composite_risk_score.toFixed(1)}</div>
                       <Badge variant={item.priority_band === 'P0_CRITICAL' ? 'destructive' : 'secondary'} className='mt-0.5 text-[10px]'>
                         {item.priority_band}
                       </Badge>
-                    </TableCell>
-                    <TableCell>
+                    </TableCell>}
+                    {columns.isVisible('finding') && <TableCell>
                       <div className='font-medium'>{item.title}</div>
                       <div className='text-muted-foreground font-mono text-xs'>
                         {item.cve_id ? `${item.cve_id} \u00B7 ` : ''}{item.rule_id} ({item.scanner_name})
                       </div>
-                    </TableCell>
-                    <TableCell className='font-mono text-xs'>
+                    </TableCell>}
+                    {columns.isVisible('service') && <TableCell className='font-mono text-xs'>
                       <div className='font-sans font-medium'>{item.service_name}</div>
                       <div className='text-muted-foreground'>{item.file_path}:{item.start_line}</div>
-                    </TableCell>
-                    <TableCell className='tabular-nums'>
+                    </TableCell>}
+                    {columns.isVisible('signals') && <TableCell className='tabular-nums'>
                       <div className='flex flex-wrap gap-1'>
                         <Badge variant='outline'>CVSS {item.cvss_score.toFixed(1)}</Badge>
                         <Badge variant='outline'>EPSS {(item.epss_score * 100).toFixed(0)}%</Badge>
                         {item.is_kev && <Badge variant='destructive'>KEV</Badge>}
                       </div>
-                    </TableCell>
-                    <TableCell className='tabular-nums'>
+                    </TableCell>}
+                    {columns.isVisible('status') && <TableCell className='tabular-nums'>
                       <Badge variant='secondary'>{item.status}</Badge>
                       <div className={item.sla_overdue ? 'text-destructive mt-1 text-xs font-medium' : 'text-muted-foreground mt-1 text-xs'}>
                         {formatSlaLabel(item, lastSyncedAt, t)}
                       </div>
-                    </TableCell>
+                    </TableCell>}
                   </TableRow>
                 ))
               )}
@@ -539,6 +630,55 @@ function FindingsContent() {
           </div>
         </div>
       </div>
+
+      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>{t('flex.bulk.triage')}</DialogTitle>
+          </DialogHeader>
+          <div className='space-y-3'>
+            <p className='text-muted-foreground text-xs tabular-nums'>
+              {t('flex.bulk.selected', { count: selectedIds.length })}
+            </p>
+            <div className='space-y-1.5'>
+              <label htmlFor='bulk-status' className='text-sm font-medium'>
+                {t('flex.bulk.status')}
+              </label>
+              <select
+                id='bulk-status'
+                value={bulkStatus}
+                onChange={(e) => setBulkStatus(e.target.value as 'resolved' | 'in_progress' | 'false_positive')}
+                className='border-input bg-background h-9 w-full rounded-md border px-2 text-sm'
+              >
+                <option value='in_progress'>in_progress</option>
+                <option value='resolved'>resolved</option>
+                <option value='false_positive'>false_positive</option>
+              </select>
+            </div>
+            <div className='space-y-1.5'>
+              <label htmlFor='bulk-reason' className='text-sm font-medium'>
+                {t('flex.bulk.reason')}
+              </label>
+              <Input
+                id='bulk-reason'
+                value={bulkReason}
+                onChange={(e) => setBulkReason(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant='outline' onClick={() => setBulkOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              disabled={bulkBusy || (bulkStatus === 'false_positive' && bulkReason.trim().length === 0)}
+              onClick={() => void submitBulkTriage()}
+            >
+              {t('flex.bulk.apply')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <FindingDetailDrawer
         key={selected?.id ?? 'none'}

@@ -58,6 +58,7 @@ export default function ServicesPage() {
 
   const [items, setItems] = useState<ServiceItem[]>([]);
   const [search, setSearch] = useState('');
+  const [exposure, setExposure] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -234,9 +235,11 @@ export default function ServicesPage() {
   }
 
   const searchTerm = search.trim().toLowerCase();
-  const shown = searchTerm
-    ? items.filter((row: ServiceItem) => JSON.stringify(row).toLowerCase().includes(searchTerm))
-    : items;
+  const shown = items
+    .filter((row: ServiceItem) => (exposure ? row.exposure_tier === exposure : true))
+    .filter((row: ServiceItem) =>
+      searchTerm ? JSON.stringify(row).toLowerCase().includes(searchTerm) : true
+    );
 
   return (
     <PageContainer>
@@ -293,13 +296,25 @@ export default function ServicesPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>            <div className='md:col-span-2 lg:col-span-3'>
+          <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>            <div className='md:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-2'>
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('flex.search.services')}
                 className='max-w-sm'
               />
+              <select
+                aria-label={t('flex.services.exposure')}
+                value={exposure}
+                onChange={(e) => setExposure(e.target.value)}
+                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+              >
+                <option value=''>{t('flex.services.anyExposure')}</option>
+                <option value='internet_facing_prod'>internet_facing_prod</option>
+                <option value='internal_prod'>internal_prod</option>
+                <option value='staging'>staging</option>
+                <option value='dev'>dev</option>
+              </select>
             </div>
 
             {shown.map((svc) => (

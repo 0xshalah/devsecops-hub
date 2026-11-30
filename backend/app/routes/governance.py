@@ -1,5 +1,7 @@
+import csv
+import io
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -282,6 +284,57 @@ async def list_scan_runs(
     )
 
 
+@router.get("/scan-runs/export")
+async def export_scan_runs(
+    service_id: str | None = Query(default=None),
+    gate_decision: Literal["FAIL", "PASS", "WARN"] | None = Query(default=None),
+    status: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
+    date_from: datetime | None = Query(default=None),
+    date_to: datetime | None = Query(default=None),
+    sort: Literal["newest", "oldest", "gate"] = Query(default="newest"),
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.SCANS_READ)),
+) -> Response:
+    """CSV of the same rows the scan-runs table would show, filtered the same way."""
+    result = await list_scan_runs_db(
+        db,
+        ctx.workspace_id,
+        page=1,
+        page_size=200,
+        service_id=service_id,
+        gate_decision=gate_decision,
+        status=status,
+        q=q,
+        date_from=date_from,
+        date_to=date_to,
+        sort=sort,
+    )
+    columns = [
+        "id",
+        "service_name",
+        "scanner_name",
+        "branch",
+        "git_sha",
+        "status",
+        "gate_decision",
+        "findings_count",
+        "external_run_id",
+        "started_at",
+    ]
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(columns)
+    for row in result["items"]:
+        writer.writerow(["" if row.get(col) is None else row.get(col) for col in columns])
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="scan-runs-{stamp}.csv"'},
+    )
+
+
 @router.get("/scan-runs/{run_id}")
 async def get_scan_run(
     run_id: str,
@@ -444,6 +497,45 @@ async def create_policy(
         "fail_closed": pol.fail_closed,
         "rules_json": dict(pol.rules_json or {}),
     }
+
+
+class PolicyBulkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[str] = Field(min_length=1, max_length=200)
+    enabled: bool
+
+
+@router.post("/policies/bulk-enable")
+async def bulk_enable_policies(
+    req: PolicyBulkRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.POLICIES_WRITE)),
+) -> dict[str, Any]:
+    rows = (
+        await db.execute(
+            select(PolicyGate).where(
+                PolicyGate.workspace_id == ctx.workspace_id,
+                PolicyGate.id.in_(req.ids),
+                PolicyGate.scan_run_id.is_(None),
+            )
+        )
+    ).scalars().all()
+    for pol in rows:
+        pol.enabled = req.enabled
+        pol.evaluated_at = utcnow()
+        append_audit_log(
+            db,
+            workspace_id=ctx.workspace_id,
+            action="policy.updated",
+            resource_type="policy_gate",
+            resource_id=pol.id,
+            actor_id=ctx.user.id,
+            actor_email=ctx.user.email,
+            metadata={"fields": ["enabled"], "enabled": req.enabled, "bulk": True},
+        )
+    if rows:
+        await db.commit()
+    return {"updated": [p.id for p in rows], "updated_count": len(rows)}
 
 
 @router.patch("/policies/{policy_id}")

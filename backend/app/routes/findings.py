@@ -3,7 +3,7 @@ import io
 from datetime import datetime, timezone
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +18,14 @@ from app.services.findings_service import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["findings"])
+
+
+class BulkTriageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[str] = Field(min_length=1, max_length=200)
+    status: Literal["open", "in_progress", "resolved", "false_positive", "risk_accepted"]
+    triage_reason: str | None = Field(default=None, max_length=1000)
+    risk_accepted_until: datetime | None = None
 
 
 class TriagePatchRequest(BaseModel):
@@ -60,6 +68,42 @@ async def list_findings(
         page_size=page_size,
         sort=sort,
     )
+
+
+@router.post("/findings/bulk-triage")
+async def bulk_triage_findings(
+    req: BulkTriageRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(
+        require_any_permission(Permission.FINDINGS_TRIAGE_FIX, Permission.FINDINGS_TRIAGE_RISK)
+    ),
+) -> dict[str, Any]:
+    """Apply one triage decision to many findings. Per-finding failures are reported, not fatal."""
+    if req.status in {"false_positive", "risk_accepted"}:
+        ensure_permission(ctx, Permission.FINDINGS_TRIAGE_RISK)
+    else:
+        ensure_permission(ctx, Permission.FINDINGS_TRIAGE_FIX)
+
+    updated: list[str] = []
+    failed: list[dict[str, str]] = []
+    for finding_id in req.ids:
+        try:
+            await triage_finding_db(
+                db,
+                workspace_id=ctx.workspace_id,
+                finding_id=finding_id,
+                new_status=req.status,
+                reason=req.triage_reason,
+                risk_accepted_until=req.risk_accepted_until,
+                actor_id=str(ctx.user.id),
+                actor_email=ctx.user.email,
+            )
+            updated.append(finding_id)
+        except HTTPException as exc:
+            await db.rollback()
+            failed.append({"id": finding_id, "detail": str(exc.detail)})
+
+    return {"updated": updated, "failed": failed, "updated_count": len(updated)}
 
 
 @router.get("/findings/export")

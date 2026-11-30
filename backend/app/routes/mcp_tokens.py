@@ -116,6 +116,44 @@ async def create_mcp_token(
     return data
 
 
+class MCPBulkRevokeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[str] = Field(min_length=1, max_length=200)
+
+
+@router.post("/mcp-tokens/bulk-revoke")
+async def bulk_revoke_mcp_tokens(
+    req: MCPBulkRevokeRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_WRITE)),
+) -> dict[str, Any]:
+    rows = (
+        await db.execute(
+            select(MCPToken).where(
+                MCPToken.workspace_id == ctx.workspace_id,
+                MCPToken.id.in_(req.ids),
+                MCPToken.revoked_at.is_(None),
+            )
+        )
+    ).scalars().all()
+    now = _utcnow()
+    for tok in rows:
+        tok.revoked_at = now
+        append_audit_log(
+            db,
+            workspace_id=ctx.workspace_id,
+            action="mcp_token_revoked",
+            resource_type="mcp_token",
+            resource_id=tok.id,
+            actor_id=ctx.user.id,
+            actor_email=ctx.user.email,
+            metadata={"name": tok.name, "bulk": True},
+        )
+    if rows:
+        await db.commit()
+    return {"revoked": [t.id for t in rows], "revoked_count": len(rows)}
+
+
 @router.delete("/mcp-tokens/{token_id}")
 async def revoke_mcp_token(
     token_id: str,

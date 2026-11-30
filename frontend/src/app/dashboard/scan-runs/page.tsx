@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { IconPlayerPlay, IconUpload } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
+import { ColumnPicker, useColumnVisibility } from '@/components/column-picker';
 import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
@@ -93,6 +94,7 @@ export default function ScanRunsPage() {
   const [filterFrom, setFilterFrom] = useState('');
   const [filterTo, setFilterTo] = useState('');
   const [filterSort, setFilterSort] = useState<'newest' | 'oldest' | 'gate'>('newest');
+  const columns = useColumnVisibility('dsh.scan-runs.columns');
 
   function runQuery(page: number) {
     const params = new URLSearchParams();
@@ -465,6 +467,26 @@ export default function ScanRunsPage() {
           >
             {t('flex.scanRuns.filter.reset')}
           </Button>
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={() => window.open(`/api/backend/api/v1/scan-runs/export?${runQuery(1)}`, '_blank')}
+          >
+            {t('flex.findings.csv')}
+          </Button>
+          <ColumnPicker
+            label={t('flex.columns.label')}
+            hidden={columns.hidden}
+            toggle={columns.toggle}
+            columns={[
+              { key: 'service', label: t('flex.columns.service') },
+              { key: 'scanner', label: t('flex.columns.scanner') },
+              { key: 'branch', label: t('flex.columns.branch') },
+              { key: 'verdict', label: t('flex.columns.verdict') },
+              { key: 'findings', label: t('flex.columns.findings') },
+              { key: 'sarif', label: t('flex.columns.sarif') }
+            ]}
+          />
         </div>
 
         {notice && (
@@ -487,23 +509,23 @@ export default function ScanRunsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t('pagesB.scanRuns.table.service')}</TableHead>
-                    <TableHead>{t('pagesB.scanRuns.table.scanner')}</TableHead>
-                    <TableHead>{t('pagesB.scanRuns.table.branchSha')}</TableHead>
-                    <TableHead>{t('pagesB.scanRuns.table.verdict')}</TableHead>
-                    <TableHead className='text-right'>{t('pagesB.scanRuns.table.findings')}</TableHead>
-                    <TableHead>{t('pagesB.scanRuns.table.sarif')}</TableHead>
+                    {columns.isVisible('service') && <TableHead>{t('pagesB.scanRuns.table.service')}</TableHead>}
+                    {columns.isVisible('scanner') && <TableHead>{t('pagesB.scanRuns.table.scanner')}</TableHead>}
+                    {columns.isVisible('branch') && <TableHead>{t('pagesB.scanRuns.table.branchSha')}</TableHead>}
+                    {columns.isVisible('verdict') && <TableHead>{t('pagesB.scanRuns.table.verdict')}</TableHead>}
+                    {columns.isVisible('findings') && <TableHead className='text-right'>{t('pagesB.scanRuns.table.findings')}</TableHead>}
+                    {columns.isVisible('sarif') && <TableHead>{t('pagesB.scanRuns.table.sarif')}</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {runs.map((run) => (
                     <TableRow key={run.id}>
-                      <TableCell className='font-medium'>{run.service_name}</TableCell>
-                      <TableCell className='uppercase text-xs'>{run.scanner_name}</TableCell>
-                      <TableCell className='font-mono text-xs'>
+                      {columns.isVisible('service') && <TableCell className='font-medium'>{run.service_name}</TableCell>}
+                      {columns.isVisible('scanner') && <TableCell className='uppercase text-xs'>{run.scanner_name}</TableCell>}
+                      {columns.isVisible('branch') && <TableCell className='font-mono text-xs'>
                         {run.branch} {'\u00B7'} {(run.git_sha || '-').slice(0, 7)}
-                      </TableCell>
-                      <TableCell>
+                      </TableCell>}
+                      {columns.isVisible('verdict') && <TableCell>
                         <Badge
                           variant={
                             run.gate_decision === 'FAIL'
@@ -515,9 +537,9 @@ export default function ScanRunsPage() {
                         >
                           {run.gate_decision ?? run.status}
                         </Badge>
-                      </TableCell>
-                      <TableCell className='text-right tabular-nums'>{run.findings_count}</TableCell>
-                      <TableCell>
+                      </TableCell>}
+                      {columns.isVisible('findings') && <TableCell className='text-right tabular-nums'>{run.findings_count}</TableCell>}
+                      {columns.isVisible('sarif') && <TableCell>
                         {run.sarif_archive_status === 'archived' ? (
                           <Button
                             size='sm'
@@ -536,7 +558,7 @@ export default function ScanRunsPage() {
                         ) : (
                           <Badge variant='outline'>{t('pagesB.scanRuns.sarif.pending')}</Badge>
                         )}
-                      </TableCell>
+                      </TableCell>}
                     </TableRow>
                   ))}
                 </TableBody>

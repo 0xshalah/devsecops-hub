@@ -56,6 +56,9 @@ export default function MCPTokensPage() {
   const canManage = can('connectors:write');
   const [tokens, setTokens] = useState<MCPTokenRow[]>([]);
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
@@ -201,10 +204,29 @@ export default function MCPTokensPage() {
     );
   }
 
+  async function bulkRevoke() {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    const res = await apiFetch('/api/v1/mcp-tokens/bulk-revoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: selectedIds })
+    }).catch(() => null);
+    if (res?.ok) {
+      const data = await res.json();
+      toast.success(t('flex.bulk.revoked', { count: data.revoked_count ?? selectedIds.length }));
+      setSelectedIds([]);
+      void loadTokens();
+    }
+    setBulkBusy(false);
+  }
+
   const searchTerm = search.trim().toLowerCase();
   const shownTokens = searchTerm
-    ? tokens.filter((row: MCPTokenRow) => JSON.stringify(row).toLowerCase().includes(searchTerm))
-    : tokens;
+    ? tokens
+        .filter((row: MCPTokenRow) => (statusFilter ? row.status === statusFilter : true))
+        .filter((row: MCPTokenRow) => JSON.stringify(row).toLowerCase().includes(searchTerm))
+    : tokens.filter((row: MCPTokenRow) => (statusFilter ? row.status === statusFilter : true));
 
   return (
     <PageContainer>
@@ -244,16 +266,55 @@ export default function MCPTokensPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('flex.search.mcpTokens')}
-              className='mb-2 max-w-sm'
-            />
+            <div className='mb-2 flex flex-wrap items-center gap-2'>
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('flex.search.mcpTokens')}
+                className='max-w-sm'
+              />
+              <select
+                aria-label={t('flex.mcp.status')}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+              >
+                <option value=''>{t('flex.mcp.anyStatus')}</option>
+                <option value='active'>active</option>
+                <option value='revoked'>revoked</option>
+                <option value='expired'>expired</option>
+              </select>
+            </div>
+            {selectedIds.length > 0 && (
+              <div className='mb-2 flex items-center justify-between rounded-md border px-3 py-2'>
+                <p className='text-xs tabular-nums'>{t('flex.bulk.selected', { count: selectedIds.length })}</p>
+                <button
+                  type='button'
+                  disabled={bulkBusy}
+                  onClick={() => void bulkRevoke()}
+                  className='text-destructive text-xs font-medium disabled:opacity-50'
+                >
+                  {t('flex.bulk.revoke')}
+                </button>
+              </div>
+            )}
             <div className='overflow-x-auto rounded-md border'>
               <table className='w-full text-left text-sm'>
                 <thead className='bg-muted/50 text-muted-foreground text-xs uppercase'>
                   <tr>
+                    <th className='px-3 py-2'>
+                      <input
+                        type='checkbox'
+                        aria-label={t('flex.bulk.selectAll')}
+                        className='size-3.5'
+                        checked={shownTokens.length > 0 && selectedIds.length === shownTokens.length}
+                        onChange={() =>
+                          setSelectedIds(
+                            selectedIds.length === shownTokens.length ? [] : shownTokens.map((row) => row.id)
+                          )
+                        }
+                      />
+                    </th>
                     <th className='px-3 py-2'>{t('pagesD.mcp.col.name')}</th>
                     <th className='px-3 py-2'>{t('pagesD.mcp.col.prefix')}</th>
                     <th className='px-3 py-2'>{t('pagesD.mcp.col.scopes')}</th>
@@ -266,19 +327,32 @@ export default function MCPTokensPage() {
                 <tbody className='divide-y'>
                   {loading ? (
                     <tr>
-                      <td colSpan={7} className='text-muted-foreground px-3 py-8 text-center'>
+                      <td colSpan={8} className='text-muted-foreground px-3 py-8 text-center'>
                         {t('pagesD.mcp.loading')}
                       </td>
                     </tr>
                   ) : shownTokens.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className='text-muted-foreground px-3 py-8 text-center'>
+                      <td colSpan={8} className='text-muted-foreground px-3 py-8 text-center'>
                         {t('pagesD.mcp.empty')}
                       </td>
                     </tr>
                   ) : (
                     shownTokens.map((tok) => (
                       <tr key={tok.id}>
+                        <td className='px-3 py-2'>
+                          <input
+                            type='checkbox'
+                            className='size-3.5'
+                            aria-label={tok.name}
+                            checked={selectedIds.includes(tok.id)}
+                            onChange={() =>
+                              setSelectedIds((prev) =>
+                                prev.includes(tok.id) ? prev.filter((x) => x !== tok.id) : [...prev, tok.id]
+                              )
+                            }
+                          />
+                        </td>
                         <td className='px-3 py-2.5 font-medium'>{tok.name}</td>
                         <td className='px-3 py-2.5 font-mono text-xs'>{tok.token_prefix}...</td>
                         <td className='px-3 py-2.5'>

@@ -10,6 +10,7 @@ import {
 } from '@tabler/icons-react';
 import { AccessRestricted } from '@/components/access-restricted';
 import { useOptionalI18n } from '@/components/i18n/locale-provider';
+import { toast } from 'sonner';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,8 @@ export default function PolicyGatesPage() {
 
   const [items, setItems] = useState<PolicyGateItem[]>([]);
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -197,6 +200,23 @@ export default function PolicyGatesPage() {
     } else {
       setError(t('pagesC.policyGates.error.delete'));
     }
+  }
+
+  async function bulkSetEnabled(enabled: boolean) {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    const res = await apiFetch('/api/v1/policies/bulk-enable', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: selectedIds, enabled })
+    }).catch(() => null);
+    if (res?.ok) {
+      const data = await res.json();
+      toast.success(t('flex.bulk.policies', { count: data.updated_count ?? selectedIds.length }));
+      setSelectedIds([]);
+      void loadPolicies();
+    }
+    setBulkBusy(false);
   }
 
   const searchTerm = search.trim().toLowerCase();
@@ -352,7 +372,19 @@ export default function PolicyGatesPage() {
             {shown.map((pol) => (
               <Card key={pol.id}>
                 <CardHeader className='flex flex-row items-start justify-between gap-3 space-y-0'>
-                  <div>
+                  <div className='flex items-start gap-2'>
+                    <input
+                      type='checkbox'
+                      className='mt-1 size-3.5'
+                      aria-label={pol.name ?? pol.id}
+                      checked={selectedIds.includes(pol.id)}
+                      onChange={() =>
+                        setSelectedIds((prev) =>
+                          prev.includes(pol.id) ? prev.filter((x) => x !== pol.id) : [...prev, pol.id]
+                        )
+                      }
+                    />
+                    <div>
                     <CardTitle className='text-base'>
                       {pol.name || t('pagesC.policyGates.card.unnamed')}
                     </CardTitle>
@@ -368,6 +400,7 @@ export default function PolicyGatesPage() {
                           : t('pagesC.policyGates.card.warnOnly')}
                       </Badge>
                     </CardDescription>
+                    </div>
                   </div>
                   {canWrite && (
                     <div className='flex items-center gap-1'>
