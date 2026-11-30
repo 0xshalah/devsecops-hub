@@ -56,5 +56,12 @@ or a publicly reachable controller.
 See `docs/demo-simular-box.md` for a verified cross-machine run: the hub triggers a Jenkins in a
 remote VM over an SSH tunnel, and the build pushes its SARIF back, where the hub decides the gate.
 
+## Working with large result sets
+
+Every list is server-driven: paging with a real total, sorting by risk signals, filters that survive
+in the URL (findings) or the filter bar (scan runs, audit trail), a CSV export that reuses the exact
+same filter builder, and saved views stored per workspace and user. Small lists (services, policies,
+connectors, MCP tokens) have an inline search.
+
 ## Documentation
 - Full architecture, PostgreSQL schema, connector interfaces, MCP specifications, and 4-phase roadmap: [`PRD.md`](./PRD.md)

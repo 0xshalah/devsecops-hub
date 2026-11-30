@@ -40,3 +40,20 @@ W1 backend → W1 frontend → W2 → W3 → W4 → W5 → W6 → W7 → W8.
 | CSV berbeda dengan tabel | satu builder query dipakai dua jalur |
 | Saved view milik user lain terbaca | query difilter `user_id` atau `is_shared` |
 | Migrasi baru merusak DB lokal | `IF NOT EXISTS` dan kolom default |
+
+
+## Hasil (sudah terpasang)
+
+| # | Status | Bukti |
+|---|---|---|
+| W1 | selesai | `GET /findings?page=2&page_size=5&sort=epss` mengembalikan 5 baris dengan `total` penuh; `/findings/export` mengembalikan `text/csv` dengan header + baris yang sama |
+| W2 | selesai | `/scan-runs?gate_decision=FAIL&page_size=2` mengembalikan `total 7`, 2 item; filter service, status, q, tanggal, dan sort jalan |
+| W3 | selesai | `/audit-logs?action=connector.` mengembalikan `total 25` dan hanya aksi berawalan itu |
+| W4 | selesai | `PATCH /settings {"block_on_kev": false}` persist dan ikut di respons GET |
+| W5 | selesai | kotak cari di services, policies, connectors, MCP tokens |
+| W6 | selesai | `POST /views` 201, nama ganda 409, `DELETE` 204, view orang lain 404 |
+| W7 | selesai | `tests/test_flexibility.py` 8 test, total suite 181 lulus |
+| W8 | selesai | tsc 0 error, lint 0 error, `next build` sukses, i18n 1332 key 0 issue |
+
+Catatan migrasi: `migrations/20261130210000_saved-views.sql` harus dijalankan sebelum UI
+"Simpan view" dipakai.
