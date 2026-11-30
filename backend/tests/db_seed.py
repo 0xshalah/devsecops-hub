@@ -28,6 +28,8 @@ from app.models.domain import (
     Workspace,
     WorkspaceMembership,
 )
+# Reuse the production encryptor so the AAD binding (workspace + "notifier:<id>")
+# stays in sync with _decrypt_config() in the notifier service.
 from app.services.notification_service import _encrypt_config
 from app.services.settings_service import get_credential_cipher
 
