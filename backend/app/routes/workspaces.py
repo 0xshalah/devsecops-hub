@@ -8,8 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import AuthContext, set_active_workspace_cookie
-from app.core.database import get_db
+from app.core.auth import AuthContext, WorkspaceRecord, auth_store, set_active_workspace_cookie
+from app.core.database import get_db, is_postgres_configured
 from app.core.rbac import Permission, require_permission
 from app.models.domain import (
     PolicyGate,
@@ -183,6 +183,17 @@ async def create_workspace(
         metadata={"workspace_id": ws.id, "slug": ws.slug},
     )
     await db.commit()
+
+    # Without Postgres the bearer path resolves workspaces from the in-memory auth store, so a
+    # freshly created workspace has to exist there too or the caller immediately reads its own
+    # workspace as 403. With Postgres configured the store is never consulted, so skip it.
+    if not is_postgres_configured():
+        normalized_id = str(UUID(ws.id))
+        user_id = str(UUID(norm_uid))
+        auth_store.workspaces[normalized_id] = WorkspaceRecord(
+            id=normalized_id, name=ws.name, slug=ws.slug, mode=ws_mode
+        )
+        auth_store.add_membership(user_id, normalized_id, "owner")
 
     if req.switch_active:
         set_active_workspace_cookie(response, ws.id)

@@ -10,7 +10,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -110,7 +110,13 @@ async def global_unhandled_exception_handler(request: Request, exc: Exception) -
 
 class SarifIngestRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    service_id: str = Field(min_length=1, max_length=120)
+    # CI pipelines send the repository/service *name* here. `service_name` is the honest field
+    # name; `service_id` stays accepted (deprecated) so existing pipelines keep working.
+    service_name: str = Field(
+        min_length=1,
+        max_length=120,
+        validation_alias=AliasChoices("service_name", "service_id"),
+    )
     exposure: str = Field(default="internal_prod")
     sarif: dict[str, Any]
     ci_connection_id: str | None = Field(default=None, max_length=64)
@@ -239,7 +245,7 @@ async def ingest_sarif(
         return await ingest_sarif_run(
             db,
             workspace_id=ctx.workspace_id,
-            service_name=req.service_id,
+            service_name=req.service_name,
             sarif=req.sarif,
             exposure=req.exposure,
             ci_connection_id=req.ci_connection_id,

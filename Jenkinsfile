@@ -115,13 +115,45 @@ pipeline {
       }
     }
 
+    stage('SCA → SARIF') {
+      steps {
+        dir('backend') {
+          script {
+            if (isUnix()) {
+              sh 'mkdir -p build-reports'
+              sh '../.venv/bin/python -m pip install -q pip-audit'
+              sh '../.venv/bin/python -m pip_audit -r requirements.txt -f json -o build-reports/pip-audit.json || true'
+            } else {
+              bat 'if not exist build-reports mkdir build-reports'
+              bat '..\\.venv\\Scripts\\python.exe -m pip install -q pip-audit'
+              bat '..\\.venv\\Scripts\\python.exe -m pip_audit -r requirements.txt -f json -o build-reports\\pip-audit.json || exit 0'
+            }
+          }
+        }
+        dir('frontend') {
+          script {
+            if (isUnix()) {
+              sh 'bun audit --json > ../backend/build-reports/bun-audit.json || true'
+            } else {
+              bat 'bun audit --json > ..\\backend\\build-reports\\bun-audit.json || exit 0'
+            }
+          }
+        }
+        script {
+          runCmd('node scripts/ci/sca-to-sarif.mjs python backend/build-reports/pip-audit.json backend/build-reports/sca-python.sarif requirements.txt')
+          runCmd('node scripts/ci/sca-to-sarif.mjs node backend/build-reports/bun-audit.json backend/build-reports/sca-node.sarif bun.lock')
+        }
+      }
+    }
+
     stage('SARIF gate push (optional)') {
       when {
         expression { params.DEVSECOPS_HUB_URL?.trim() && params.DEVSECOPS_INGEST_KEY?.trim() }
       }
       steps {
         script {
-          runCmd("bash scripts/ci/ingest-sarif.sh \"${params.SARIF_FILE}\" --hub \"${params.DEVSECOPS_HUB_URL}\" --token \"${params.DEVSECOPS_INGEST_KEY}\" --service \"${params.SERVICE_NAME}\" --scanner sarif")
+          // Cross-platform (Node fetch): uploads every sca-*.sarif and fails the build on gate FAIL.
+          runCmd("node scripts/ci/push-sca.mjs --hub \"${params.DEVSECOPS_HUB_URL}\" --token \"${params.DEVSECOPS_INGEST_KEY}\" --service \"${params.SERVICE_NAME}\" --dir backend/build-reports --sha ${env.GIT_COMMIT ?: ''}")
         }
       }
     }
