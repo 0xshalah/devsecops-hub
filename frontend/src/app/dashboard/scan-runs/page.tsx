@@ -95,6 +95,9 @@ export default function ScanRunsPage() {
   const [filterTo, setFilterTo] = useState('');
   const [filterSort, setFilterSort] = useState<'newest' | 'oldest' | 'gate'>('newest');
   const columns = useColumnVisibility('dsh.scan-runs.columns');
+  const [views, setViews] = useState<{ id: string; name: string; query: Record<string, string> }[]>([]);
+  const [viewName, setViewName] = useState('');
+  const [savingView, setSavingView] = useState(false);
 
   function runQuery(page: number) {
     const params = new URLSearchParams();
@@ -108,6 +111,54 @@ export default function ScanRunsPage() {
     params.set('page', String(page));
     params.set('page_size', '50');
     return params.toString();
+  }
+
+  const loadViews = useCallback(async () => {
+    const res = await apiFetch('/api/v1/views?scope=scan_runs').catch(() => null);
+    if (res?.ok) {
+      const data = await res.json();
+      setViews(data.items ?? []);
+    }
+  }, []);
+
+  const currentFilters = {
+    service_id: filterService,
+    gate_decision: filterGate,
+    status: filterStatus,
+    q: filterQ.trim(),
+    date_from: filterFrom,
+    date_to: filterTo,
+    sort: filterSort
+  };
+
+  async function saveView() {
+    const name = viewName.trim();
+    if (!name) return;
+    setSavingView(true);
+    const res = await apiFetch('/api/v1/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, scope: 'scan_runs', query: currentFilters })
+    }).catch(() => null);
+    if (res?.ok) {
+      toast.success(t('flex.findings.views.saved'));
+      setViewName('');
+      await loadViews();
+    } else {
+      toast.error(t('flex.findings.views.saveFailed'));
+    }
+    setSavingView(false);
+  }
+
+  function applyView(query: Record<string, string>) {
+    setFilterService(query.service_id ?? '');
+    setFilterGate(query.gate_decision ?? '');
+    setFilterStatus(query.status ?? '');
+    setFilterQ(query.q ?? '');
+    setFilterFrom(query.date_from ?? '');
+    setFilterTo(query.date_to ?? '');
+    setFilterSort((query.sort as 'newest' | 'oldest' | 'gate') ?? 'newest');
+    setRunPage(1);
   }
 
   const loadFilteredRuns = useCallback(
@@ -467,6 +518,37 @@ export default function ScanRunsPage() {
           >
             {t('flex.scanRuns.filter.reset')}
           </Button>
+          <Input
+            value={viewName}
+            onChange={(e) => setViewName(e.target.value)}
+            onFocus={() => void loadViews()}
+            placeholder={t('flex.findings.views.namePlaceholder')}
+            className='h-8 w-36'
+          />
+          <Button
+            size='sm'
+            variant='secondary'
+            disabled={savingView || viewName.trim().length === 0}
+            onClick={() => void saveView()}
+          >
+            {t('flex.findings.views.save')}
+          </Button>
+          {views.length > 0 && (
+            <select
+              aria-label={t('flex.findings.views.label')}
+              value=''
+              onChange={(e) => {
+                const found = views.find((view) => view.id === e.target.value);
+                if (found) applyView(found.query);
+              }}
+              className='border-input bg-background h-8 max-w-40 rounded-md border px-2 text-sm'
+            >
+              <option value=''>{t('flex.findings.views.label')}</option>
+              {views.map((view) => (
+                <option key={view.id} value={view.id}>{view.name}</option>
+              ))}
+            </select>
+          )}
           <Button
             size='sm'
             variant='outline'

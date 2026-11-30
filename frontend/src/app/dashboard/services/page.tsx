@@ -59,6 +59,7 @@ export default function ServicesPage() {
   const [items, setItems] = useState<ServiceItem[]>([]);
   const [search, setSearch] = useState('');
   const [exposure, setExposure] = useState('');
+  const [sortBy, setSortBy] = useState<'name' | 'findings' | 'kev'>('name');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -239,7 +240,12 @@ export default function ServicesPage() {
     .filter((row: ServiceItem) => (exposure ? row.exposure_tier === exposure : true))
     .filter((row: ServiceItem) =>
       searchTerm ? JSON.stringify(row).toLowerCase().includes(searchTerm) : true
-    );
+    )
+    .sort((a, b) => {
+      if (sortBy === 'findings') return b.open_findings_count - a.open_findings_count;
+      if (sortBy === 'kev') return b.open_kev_count - a.open_kev_count;
+      return a.name.localeCompare(b.name);
+    });
 
   return (
     <PageContainer>
@@ -303,6 +309,16 @@ export default function ServicesPage() {
                 placeholder={t('flex.search.services')}
                 className='max-w-sm'
               />
+              <select
+                aria-label={t('flex.findings.sort.label')}
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'name' | 'findings' | 'kev')}
+                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+              >
+                <option value='name'>name</option>
+                <option value='findings'>open findings</option>
+                <option value='kev'>open KEV</option>
+              </select>
               <select
                 aria-label={t('flex.services.exposure')}
                 value={exposure}

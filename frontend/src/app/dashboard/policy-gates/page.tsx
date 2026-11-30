@@ -46,6 +46,7 @@ export default function PolicyGatesPage() {
 
   const [items, setItems] = useState<PolicyGateItem[]>([]);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -220,9 +221,13 @@ export default function PolicyGatesPage() {
   }
 
   const searchTerm = search.trim().toLowerCase();
-  const shown = searchTerm
-    ? items.filter((row: PolicyGateItem) => JSON.stringify(row).toLowerCase().includes(searchTerm))
-    : items;
+  const shown = items
+    .filter((row: PolicyGateItem) =>
+      statusFilter === 'active' ? row.enabled : statusFilter === 'disabled' ? !row.enabled : true
+    )
+    .filter((row: PolicyGateItem) =>
+      searchTerm ? JSON.stringify(row).toLowerCase().includes(searchTerm) : true
+    );
 
   return (
     <PageContainer>
@@ -278,6 +283,16 @@ export default function PolicyGatesPage() {
                 placeholder={t('flex.search.policies')}
                 className='max-w-sm'
               />
+              <select
+                aria-label={t('pagesC.policyGates.card.active')}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+              >
+                <option value=''>all</option>
+                <option value='active'>{t('pagesC.policyGates.card.active')}</option>
+                <option value='disabled'>{t('pagesC.policyGates.card.disabled')}</option>
+              </select>
             </div>
 
                   <div className='space-y-1.5'>
