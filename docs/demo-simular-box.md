@@ -82,6 +82,20 @@ Yang bekerja: SSH reverse tunnel **lewat proxy itu** (`nc -X connect -x 127.0.0.
 | Findings | `BOX-SCA-001` low/P3, `BOX-SCA-002` medium/P2 |
 | Audit | `connector.build_triggered`, `metadata->>'queued' = true` |
 
+## Masalah yang sudah ketemu (jangan diulang)
+
+| Gejala | Sebab | Perbaikan |
+|---|---|---|
+| Tunnel balas 502 padahal backend hidup | ada lebih dari satu supervisor jalan, saling menimpa URL dan port forward | satu proses supervisor per ujung, cek dengan `wmic process where "name='bash.exe'" get commandline` |
+| Tunnel balas 502 setelah backend restart | forward memakai `localhost:8000`, resolve ke `::1` sedangkan uvicorn hanya di `127.0.0.1` | forward eksplisit ke `127.0.0.1:PORT` |
+| serveo menolak semua request | free tier men-throttle client setelah pemakaian berat | pindah ke `scripts/demo/hub-tunnel-lhr.sh` (localhost.run) |
+| Build hijau tapi hasil tidak masuk | curl dalam build step tidak mewarisi proxy, atau tunnel hub sedang mati | skrip build mengekspor proxy sendiri dan mengantrekan payload ke `/workspace/pending-sarif` |
+| Connector menunjuk URL mati | serveo mengganti URL tiap reconnect | supervisor mem-PATCH connector sendiri tiap URL berubah |
+
+Kombinasi yang terbukti jalan: **hub tunnel pakai localhost.run** (`*.app.lhr.life`), **Jenkins
+tunnel pakai serveo** (`*.serveousercontent.com`). Kalau salah satu provider throttled, ganti
+provider untuk ujung itu saja.
+
 ## Batasan yang harus disebut saat presentasi
 
 - URL serveo berganti setiap reconnect (gratis, tanpa akun). Supervisor menambal ini dengan

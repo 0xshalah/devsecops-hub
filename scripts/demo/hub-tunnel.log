@@ -1,5 +1,40 @@
 Pseudo-terminal will not be allocated because stdin is not a terminal.
 Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
-[32mForwarding HTTP traffic from https://bf243a5abce92842-27-112-70-45.serveousercontent.com
-[0m[33mTip (5): Add your SSH key to reserve names and keep URLs stable. Pro removes the browser warning page: https://console.serveo.net/settings?n=5&src=ssh_nudge&v=B
+[32mForwarding HTTP traffic from https://a69949a90da8ef13-27-112-70-45.serveousercontent.com
+[0mConnection to serveo.net closed by remote host.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
+[32mForwarding HTTP traffic from https://6386672969035b22-27-112-70-45.serveousercontent.com
+[0m[33mPort forwarding for a69949a90da8ef13-27-112-70-45.serveousercontent.com expired
+[0m[33mPort forwarding for 6386672969035b22-27-112-70-45.serveousercontent.com expired
+[0mConnection to serveo.net closed by remote host.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
+[32mForwarding HTTP traffic from https://4c0cd9437bdeb7ee-27-112-70-45.serveousercontent.com
+[0mConnection to serveo.net closed by remote host.
+[33mPort forwarding for 4c0cd9437bdeb7ee-27-112-70-45.serveousercontent.com expired
+[0mPseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
+[32mForwarding HTTP traffic from https://e1c63bfb6b185ffe-27-112-70-45.serveousercontent.com
+[0m[33mTip (10): Add your SSH key to reserve names and keep URLs stable. Pro removes the browser warning page: https://console.serveo.net/settings?n=10&src=ssh_nudge&v=B
+[0m[33mPort forwarding for e1c63bfb6b185ffe-27-112-70-45.serveousercontent.com expired
+[0mConnection to serveo.net closed by remote host.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
+[32mForwarding HTTP traffic from https://8813b75b08bae980-27-112-70-45.serveousercontent.com
+[0m[33mPort forwarding for 8813b75b08bae980-27-112-70-45.serveousercontent.com expired
+[0mConnection to serveo.net closed by remote host.
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
+[32mForwarding HTTP traffic from https://ff6795b9af04ab08-27-112-70-45.serveousercontent.com
+[0mPseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
+[32mForwarding HTTP traffic from https://a67c9c7e88bd6e2c-27-112-70-45.serveousercontent.com
+[0mPseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
+[32mForwarding HTTP traffic from https://d2dc587c811727f5-27-112-70-45.serveousercontent.com
+[0mPseudo-terminal will not be allocated because stdin is not a terminal.
+Warning: Permanently added 'serveo.net' (ED25519) to the list of known hosts.
+[32mForwarding HTTP traffic from https://72956a4ef7a2e1b7-27-112-70-45.serveousercontent.com
+[0m[33mTip (15): Add your SSH key to reserve names and keep URLs stable. Pro removes the browser warning page: https://console.serveo.net/settings?n=15&src=ssh_nudge&v=B
 [0m

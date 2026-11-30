@@ -61,5 +61,7 @@ if [ "$code" = "200" ]; then
   exit 0
 fi
 
-echo "WARN: hub unreachable (tunnel down?). SARIF kept as box-sca.sarif for replay."
+mkdir -p /workspace/pending-sarif
+cp payload.json "/workspace/pending-sarif/box-${BUILD}.json"
+echo "WARN: hub unreachable. Queued /workspace/pending-sarif/box-${BUILD}.json for retry."
 exit 0
