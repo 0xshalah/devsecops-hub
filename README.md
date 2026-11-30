@@ -53,5 +53,8 @@ Notes: plain `http://` is only accepted for hosts in the workspace allowlist; ev
 HTTPS. A public deployment (Vercel) cannot reach a Jenkins on your laptop, so the button needs a tunnel
 or a publicly reachable controller.
 
+See `docs/demo-simular-box.md` for a verified cross-machine run: the hub triggers a Jenkins in a
+remote VM over an SSH tunnel, and the build pushes its SARIF back, where the hub decides the gate.
+
 ## Documentation
 - Full architecture, PostgreSQL schema, connector interfaces, MCP specifications, and 4-phase roadmap: [`PRD.md`](./PRD.md)
