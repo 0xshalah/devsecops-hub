@@ -109,4 +109,13 @@ export const flexEn = {
   'flex.connectors.provider': 'Provider',
   'flex.connectors.anyProvider': 'Any provider',
   'flex.evidence.entries': 'Entries',
+  'flex.evidence.action': 'Action',
+  'flex.evidence.actionExport': 'Evidence exports',
+  'flex.evidence.allActions': 'All audit actions',
+  'flex.evidence.actorPlaceholder': 'Filter by actor email',
+  'flex.evidence.apply': 'Apply',
+  'flex.evidence.reset': 'Reset',
+  'flex.evidence.pager.showing': 'Showing {shown} of {total}',
+  'flex.evidence.pager.prev': 'Previous',
+  'flex.evidence.pager.next': 'Next',
 } as const;

@@ -14,6 +14,7 @@ import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiFetch } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
@@ -33,6 +34,8 @@ interface ExportAuditRow {
   created_at: string;
 }
 
+const EXPORT_PAGE_SIZE = 20;
+
 export default function EvidenceReportsPage() {
   const { t } = useOptionalI18n();
   const { can, loading: permLoading } = usePermissions();
@@ -44,6 +47,11 @@ export default function EvidenceReportsPage() {
   const [serviceId, setServiceId] = useState<string>('');
   const [services, setServices] = useState<ServiceOption[]>([]);
   const [recentExports, setRecentExports] = useState<ExportAuditRow[]>([]);
+  const [exportAction, setExportAction] = useState('evidence_exported');
+  const [exportActor, setExportActor] = useState('');
+  const [exportOffset, setExportOffset] = useState(0);
+  const [exportTotal, setExportTotal] = useState(0);
+  const [exportLoading, setExportLoading] = useState(false);
 
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,21 +59,35 @@ export default function EvidenceReportsPage() {
   const [lastFilename, setLastFilename] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const loadExportHistory = useCallback(
+    async (next: { offset?: number; action?: string; actor?: string } = {}) => {
+      const offset = next.offset ?? exportOffset;
+      const action = next.action ?? exportAction;
+      const actor = next.actor ?? exportActor;
+      setExportLoading(true);
+      const params = new URLSearchParams();
+      params.set('limit', String(EXPORT_PAGE_SIZE));
+      params.set('offset', String(offset));
+      if (action) params.set('action', action);
+      if (actor.trim()) params.set('actor_email', actor.trim());
+      const res = await apiFetch(`/api/v1/audit-logs?${params.toString()}`).catch(() => null);
+      if (res?.ok) {
+        const body = await res.json();
+        setRecentExports(Array.isArray(body.items) ? body.items : []);
+        setExportTotal(Number(body.total ?? 0));
+      }
+      setExportLoading(false);
+    },
+    [exportAction, exportActor, exportOffset]
+  );
+
   const loadContext = useCallback(async () => {
     const svcRes = await apiFetch('/api/v1/services').catch(() => null);
     if (svcRes?.ok) {
       const d = await svcRes.json();
       setServices(Array.isArray(d.items) ? d.items : []);
     }
-    if (canReadAudit) {
-      const audRes = await apiFetch('/api/v1/audit-logs?limit=100').catch(() => null);
-      if (audRes?.ok) {
-        const d = await audRes.json();
-        const rows: ExportAuditRow[] = Array.isArray(d.items) ? d.items : [];
-        setRecentExports(rows.filter((r) => r.action === 'evidence_exported'));
-      }
-    }
-  }, [canReadAudit]);
+  }, []);
 
   useEffect(() => {
     if (permLoading || !canExport) return;
@@ -78,12 +100,14 @@ export default function EvidenceReportsPage() {
       })
       .catch(() => null);
     if (canReadAudit) {
-      void apiFetch('/api/v1/audit-logs?limit=100')
+      void apiFetch(`/api/v1/audit-logs?limit=${EXPORT_PAGE_SIZE}&offset=0&action=evidence_exported`)
         .then(async (audRes) => {
           if (!active || !audRes.ok) return;
           const d = await audRes.json();
-          const rows: ExportAuditRow[] = Array.isArray(d.items) ? d.items : [];
-          if (active) setRecentExports(rows.filter((r) => r.action === 'evidence_exported'));
+          if (active) {
+            setRecentExports(Array.isArray(d.items) ? d.items : []);
+            setExportTotal(Number(d.total ?? 0));
+          }
         })
         .catch(() => null);
     }
@@ -91,6 +115,30 @@ export default function EvidenceReportsPage() {
       active = false;
     };
   }, [permLoading, canExport, canReadAudit]);
+
+  function applyExportFilters() {
+    setExportOffset(0);
+    void loadExportHistory({ offset: 0 });
+  }
+
+  function changeExportAction(action: string) {
+    setExportAction(action);
+    setExportOffset(0);
+    void loadExportHistory({ offset: 0, action });
+  }
+
+  function resetExportFilters() {
+    setExportAction('evidence_exported');
+    setExportActor('');
+    setExportOffset(0);
+    void loadExportHistory({ offset: 0, action: 'evidence_exported', actor: '' });
+  }
+
+  function pageExports(direction: -1 | 1) {
+    const next = Math.max(exportOffset + direction * EXPORT_PAGE_SIZE, 0);
+    setExportOffset(next);
+    void loadExportHistory({ offset: next });
+  }
 
   if (permLoading) {
     return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesC.common.loadingPermissions')}</div></PageContainer>;
@@ -139,6 +187,8 @@ export default function EvidenceReportsPage() {
     setLastFilename(filename);
     setExporting(false);
     void loadContext();
+    setExportOffset(0);
+    void loadExportHistory({ offset: 0 });
   }
 
   async function copySha() {
@@ -287,8 +337,41 @@ export default function EvidenceReportsPage() {
             </CardTitle>
             <CardDescription>{t('pagesC.evidence.recent.description')}</CardDescription>
           </CardHeader>
-          <CardContent>
-            {recentExports.length === 0 ? (
+          <CardContent className='space-y-3'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <select
+                aria-label={t('flex.evidence.action')}
+                value={exportAction}
+                onChange={(e) => changeExportAction(e.target.value)}
+                className='flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm'
+              >
+                <option value='evidence_exported'>{t('flex.evidence.actionExport')}</option>
+                <option value=''>{t('flex.evidence.allActions')}</option>
+              </select>
+              <Input
+                className='h-9 w-52'
+                placeholder={t('flex.evidence.actorPlaceholder')}
+                value={exportActor}
+                onChange={(e) => setExportActor(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') applyExportFilters();
+                }}
+              />
+              <Button size='sm' variant='outline' onClick={applyExportFilters} disabled={exportLoading}>
+                {t('flex.evidence.apply')}
+              </Button>
+              <Button size='sm' variant='ghost' onClick={resetExportFilters} disabled={exportLoading}>
+                {t('flex.evidence.reset')}
+              </Button>
+              <span className='ml-auto text-xs text-muted-foreground tabular-nums'>
+                {t('flex.evidence.pager.showing', { shown: recentExports.length, total: exportTotal })}
+              </span>
+            </div>
+            {exportLoading ? (
+              <div className='py-6 text-center text-xs text-muted-foreground'>
+                {t('pagesC.evidence.recent.loading')}
+              </div>
+            ) : recentExports.length === 0 ? (
               <div className='py-6 text-center text-xs text-muted-foreground'>
                 {t('pagesC.evidence.recent.empty')}
               </div>
@@ -317,6 +400,27 @@ export default function EvidenceReportsPage() {
                 })}
               </div>
             )}
+            <div className='flex items-center justify-between border-t pt-3'>
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={exportOffset === 0 || exportLoading}
+                onClick={() => pageExports(-1)}
+              >
+                {t('flex.evidence.pager.prev')}
+              </Button>
+              <span className='font-mono text-xs text-muted-foreground tabular-nums'>
+                {exportOffset + Math.min(recentExports.length, EXPORT_PAGE_SIZE)} / {exportTotal}
+              </span>
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={exportOffset + EXPORT_PAGE_SIZE >= exportTotal || exportLoading}
+                onClick={() => pageExports(1)}
+              >
+                {t('flex.evidence.pager.next')}
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>

@@ -197,6 +197,7 @@ export const pagesCEn = {
   'pagesC.evidence.recent.title': 'Recent Evidence Exports',
   'pagesC.evidence.recent.description': 'Audit log history of generated compliance packages.',
   'pagesC.evidence.recent.empty': 'No evidence exports recorded in recent audit logs yet.',
+  'pagesC.evidence.recent.loading': 'Loading export history...',
   'pagesC.evidence.recent.window': 'window: {window}',
   'pagesC.evidence.recent.actorFallback': 'user',
 

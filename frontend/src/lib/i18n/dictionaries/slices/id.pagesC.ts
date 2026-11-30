@@ -203,6 +203,7 @@ export const pagesCId: Record<keyof typeof pagesCEn, string> = {
   'pagesC.evidence.recent.title': 'Ekspor Bukti Terbaru',
   'pagesC.evidence.recent.description': 'Riwayat audit log paket compliance yang sudah dibuat.',
   'pagesC.evidence.recent.empty': 'Belum ada export bukti yang tercatat di audit log terbaru.',
+  'pagesC.evidence.recent.loading': 'Memuat riwayat ekspor...',
   'pagesC.evidence.recent.window': 'rentang: {window}',
   'pagesC.evidence.recent.actorFallback': 'user',
 

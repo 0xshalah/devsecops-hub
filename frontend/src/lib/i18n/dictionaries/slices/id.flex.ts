@@ -109,4 +109,13 @@ export const flexId = {
   'flex.connectors.provider': 'Provider',
   'flex.connectors.anyProvider': 'Semua provider',
   'flex.evidence.entries': 'Entri',
+  'flex.evidence.action': 'Aksi',
+  'flex.evidence.actionExport': 'Ekspor evidence',
+  'flex.evidence.allActions': 'Semua aksi audit',
+  'flex.evidence.actorPlaceholder': 'Saring pelaku (email)',
+  'flex.evidence.apply': 'Terapkan',
+  'flex.evidence.reset': 'Reset',
+  'flex.evidence.pager.showing': 'Menampilkan {shown} dari {total}',
+  'flex.evidence.pager.prev': 'Sebelumnya',
+  'flex.evidence.pager.next': 'Berikutnya',
 } as const;
