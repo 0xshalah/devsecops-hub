@@ -64,7 +64,7 @@ def serialize_in_app_notification(row: InAppNotification) -> dict[str, Any]:
 
 async def _broadcast_realtime_ping(workspace_id: str, payload: dict[str, Any]) -> None:
     """Best-effort lightweight ping to InsForge Realtime (ID + metadata only, never sensitive content)."""
-    base = (settings.insforge_base_url or "").strip().rstrip("/")
+    base = (settings.insforge_url or "").strip().rstrip("/")
     service_key = (settings.insforge_service_key or "").strip()
     if not base or not service_key:
         return
