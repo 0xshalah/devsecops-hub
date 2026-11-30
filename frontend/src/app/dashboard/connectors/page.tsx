@@ -37,6 +37,23 @@ function statusVariant(status: HealthStatus): 'default' | 'secondary' | 'destruc
   return 'destructive';
 }
 
+const CONNECTOR_PAGE_SIZE = 9;
+
+function mapConnector(c: Record<string, unknown>): ConnectorCardItem {
+  return {
+    id: String(c.id),
+    name: String(c.display_name ?? c.name ?? 'Connector'),
+    provider: String(c.provider ?? 'github_actions'),
+    baseUrl: String(c.base_url ?? ''),
+    healthStatus: String(c.health_status ?? c.last_health_status ?? 'unknown') as HealthStatus,
+    lastSyncedAt: c.last_sync_at ? String(c.last_sync_at).slice(0, 16).replace('T', ' ') : null,
+    lastWebhookAt: c.last_webhook_at ? String(c.last_webhook_at).slice(0, 16).replace('T', ' ') : null,
+    lastErrorSanitized: c.last_error_sanitized ? String(c.last_error_sanitized) : null,
+    cooldownRemaining: 0,
+    jobName: c.job_name ? String(c.job_name) : null
+  };
+}
+
 export default function ConnectorsPage() {
   const { t } = useI18n();
   const { can, loading: permLoading } = usePermissions();
@@ -46,6 +63,9 @@ export default function ConnectorsPage() {
   const [items, setItems] = useState<ConnectorCardItem[]>([]);
   const [search, setSearch] = useState('');
   const [providerFilter, setProviderFilter] = useState('');
+  const [healthFilter, setHealthFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
@@ -72,49 +92,44 @@ export default function ConnectorsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ConnectorCardItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadConnectors = useCallback(async () => {
-    setLoading(true);
-    const res = await apiFetch('/api/v1/connectors').catch(() => null);
-    if (res?.ok) {
-      const body = await res.json();
-      const mapped: ConnectorCardItem[] = (body.items ?? []).map((c: Record<string, unknown>) => ({
-        id: String(c.id),
-        name: String(c.display_name ?? c.name ?? 'Connector'),
-        provider: String(c.provider ?? 'github_actions'),
-        baseUrl: String(c.base_url ?? ''),
-        healthStatus: String(c.last_health_status ?? 'unknown') as HealthStatus,
-        lastSyncedAt: c.last_sync_at ? String(c.last_sync_at).slice(0, 16).replace('T', ' ') : null,
-        lastWebhookAt: c.last_webhook_at ? String(c.last_webhook_at).slice(0, 16).replace('T', ' ') : null,
-        lastErrorSanitized: c.last_error_sanitized ? String(c.last_error_sanitized) : null,
-        cooldownRemaining: 0,
-        jobName: c.job_name ? String(c.job_name) : null
-      }));
-      setItems(mapped);
-    }
-    setLoading(false);
-  }, []);
+  const loadConnectors = useCallback(
+    async (next?: { page?: number; health?: string; provider?: string; q?: string }) => {
+      const nextPage = next?.page ?? page;
+      const health = next?.health ?? healthFilter;
+      const provider = next?.provider ?? providerFilter;
+      const query = next?.q ?? search;
+      setLoading(true);
+      const params = new URLSearchParams({
+        page: String(nextPage),
+        page_size: String(CONNECTOR_PAGE_SIZE)
+      });
+      if (health) params.set('health', health);
+      if (provider) params.set('provider', provider);
+      if (query.trim()) params.set('q', query.trim());
+      const res = await apiFetch(`/api/v1/connectors?${params.toString()}`).catch(() => null);
+      if (res?.ok) {
+        const body = await res.json();
+        setItems((Array.isArray(body.items) ? body.items : []).map(mapConnector));
+        setTotal(Number(body.total ?? 0));
+      }
+      setLoading(false);
+    },
+    [healthFilter, page, providerFilter, search]
+  );
 
   useEffect(() => {
     if (permLoading || !canRead) return;
     let active = true;
-    void apiFetch('/api/v1/connectors')
+    void apiFetch(`/api/v1/connectors?page=1&page_size=${CONNECTOR_PAGE_SIZE}`)
       .then(async (res) => {
         if (!active) return;
         if (res.ok) {
           const body = await res.json();
-          const mapped: ConnectorCardItem[] = (body.items ?? []).map((c: Record<string, unknown>) => ({
-            id: String(c.id),
-            name: String(c.display_name ?? c.name ?? 'Connector'),
-            provider: String(c.provider ?? 'github_actions'),
-            baseUrl: String(c.base_url ?? ''),
-            healthStatus: String(c.last_health_status ?? 'unknown') as HealthStatus,
-            lastSyncedAt: c.last_sync_at ? String(c.last_sync_at).slice(0, 16).replace('T', ' ') : null,
-            lastWebhookAt: c.last_webhook_at ? String(c.last_webhook_at).slice(0, 16).replace('T', ' ') : null,
-            lastErrorSanitized: c.last_error_sanitized ? String(c.last_error_sanitized) : null,
-            cooldownRemaining: 0,
-            jobName: c.job_name ? String(c.job_name) : null
-          }));
-          if (active) setItems(mapped);
+          const mapped: ConnectorCardItem[] = (body.items ?? []).map(mapConnector);
+          if (active) {
+            setItems(mapped);
+            setTotal(Number(body.total ?? 0));
+          }
         }
         if (active) setLoading(false);
       })
@@ -125,6 +140,29 @@ export default function ConnectorsPage() {
       active = false;
     };
   }, [permLoading, canRead]);
+
+  function applyFilters() {
+    setPage(1);
+    void loadConnectors({ page: 1 });
+  }
+
+  function changeHealthFilter(value: string) {
+    setHealthFilter(value);
+    setPage(1);
+    void loadConnectors({ page: 1, health: value });
+  }
+
+  function changeProviderFilter(value: string) {
+    setProviderFilter(value);
+    setPage(1);
+    void loadConnectors({ page: 1, provider: value });
+  }
+
+  function pageBy(delta: number) {
+    const next = Math.max(page + delta, 1);
+    setPage(next);
+    void loadConnectors({ page: next });
+  }
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -302,12 +340,7 @@ export default function ConnectorsPage() {
     setTriggering(false);
   }
 
-  const searchTerm = search.trim().toLowerCase();
-  const shown = items
-    .filter((row: ConnectorCardItem) => (providerFilter ? row.provider === providerFilter : true))
-    .filter((row: ConnectorCardItem) =>
-      searchTerm ? JSON.stringify(row).toLowerCase().includes(searchTerm) : true
-    );
+  const shown = items;
 
   return (
     <PageContainer>
@@ -342,13 +375,19 @@ export default function ConnectorsPage() {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') applyFilters();
+                }}
                 placeholder={t('flex.search.connectors')}
                 className='max-w-sm'
               />
+              <Button size='sm' variant='outline' onClick={applyFilters} disabled={loading}>
+                {t('flex.connectors.apply')}
+              </Button>
               <select
                 aria-label={t('flex.connectors.provider')}
                 value={providerFilter}
-                onChange={(e) => setProviderFilter(e.target.value)}
+                onChange={(e) => changeProviderFilter(e.target.value)}
                 className="border-input bg-background h-8 rounded-md border px-2 text-sm"
               >
                 <option value=''>{t('flex.connectors.anyProvider')}</option>
@@ -360,6 +399,22 @@ export default function ConnectorsPage() {
                 <option value='snyk'>snyk</option>
                 <option value='trivy'>trivy</option>
               </select>
+              <select
+                aria-label={t('flex.connectors.health')}
+                value={healthFilter}
+                onChange={(e) => changeHealthFilter(e.target.value)}
+                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+              >
+                <option value=''>{t('flex.connectors.anyHealth')}</option>
+                <option value='healthy'>healthy</option>
+                <option value='degraded'>degraded</option>
+                <option value='auth_error'>auth_error</option>
+                <option value='unreachable'>unreachable</option>
+                <option value='unknown'>unknown</option>
+              </select>
+              <span className='text-muted-foreground ml-auto text-xs tabular-nums'>
+                {t('flex.connectors.pager.showing', { shown: items.length, total })}
+              </span>
             </div>
             {shown.map((item) => (
               <Card key={item.id} className='flex flex-col justify-between'>
@@ -433,6 +488,27 @@ export default function ConnectorsPage() {
                 </CardFooter>
               </Card>
             ))}
+            <div className='md:col-span-2 flex items-center justify-between border-t pt-3'>
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={page === 1 || loading}
+                onClick={() => pageBy(-1)}
+              >
+                {t('flex.connectors.pager.prev')}
+              </Button>
+              <span className='font-mono text-xs text-muted-foreground tabular-nums'>
+                {t('flex.connectors.pager.showing', { shown: items.length, total })}
+              </span>
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={page * CONNECTOR_PAGE_SIZE >= total || loading}
+                onClick={() => pageBy(1)}
+              >
+                {t('flex.connectors.pager.next')}
+              </Button>
+            </div>
           </div>
         )}
 

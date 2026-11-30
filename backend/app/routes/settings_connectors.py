@@ -2,7 +2,7 @@ import asyncio
 import logging
 from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +16,7 @@ from app.services.connectors_service import (
     create_connector as create_connector_db,
     delete_connector as delete_connector_db,
     get_connector_or_404,
-    list_connectors as list_connectors_db,
+    query_connectors as query_connectors_db,
     mark_connector_synced,
     request_connector_sync,
     serialize_connector,
@@ -183,10 +183,23 @@ async def reset_settings_defaults(
 
 @router.get("/connectors")
 async def list_connectors(
+    health: Literal["healthy", "degraded", "auth_error", "unreachable", "unknown"] | None = Query(default=None),
+    provider: Literal["jenkins", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy"] | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_READ)),
 ) -> dict[str, Any]:
-    return {"items": await list_connectors_db(db, ctx.workspace_id)}
+    return await query_connectors_db(
+        db,
+        ctx.workspace_id,
+        health=health,
+        provider=provider,
+        q=q,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.post("/connectors", status_code=201)

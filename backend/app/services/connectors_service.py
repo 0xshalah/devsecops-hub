@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import httpx
 from fastapi import HTTPException
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import mask_secret
@@ -62,6 +62,48 @@ async def list_connectors(db: AsyncSession, workspace_id: str) -> list[dict[str,
     )
     rows = (await db.execute(stmt)).scalars().all()
     return [serialize_connector(r) for r in rows]
+
+
+async def query_connectors(
+    db: AsyncSession,
+    workspace_id: str,
+    *,
+    health: str | None = None,
+    provider: str | None = None,
+    q: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> dict[str, Any]:
+    """Filtered, counted connector list. Health is the stored probe result, not a live check."""
+    conditions = [CIConnection.workspace_id == workspace_id]
+    if health:
+        conditions.append(CIConnection.last_health_status == health)
+    if provider:
+        conditions.append(CIConnection.provider == provider)
+    if q:
+        like = f"%{q}%"
+        conditions.append(
+            or_(
+                CIConnection.display_name.ilike(like),
+                CIConnection.base_url.ilike(like),
+                CIConnection.provider.ilike(like),
+            )
+        )
+    total = int((await db.execute(select(func.count(CIConnection.id)).where(*conditions))).scalar() or 0)
+    stmt = (
+        select(CIConnection)
+        .where(*conditions)
+        .order_by(CIConnection.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    return {
+        "items": [serialize_connector(r) for r in rows],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
 
 
 async def get_connector_or_404(db: AsyncSession, workspace_id: str, connector_id: str) -> CIConnection:

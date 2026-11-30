@@ -8,7 +8,15 @@ from uuid import NAMESPACE_DNS, uuid5
 
 from app.main import app
 from tests.conftest import DEFAULT_TEST_WS_ID, seed_owner_session
-from tests.db_seed import db, make_id, seed_finding, seed_membership, seed_scan_run, seed_workspace
+from tests.db_seed import (
+    db,
+    make_id,
+    seed_connector,
+    seed_finding,
+    seed_membership,
+    seed_scan_run,
+    seed_workspace,
+)
 
 SVC = make_id("svc-flex")
 WS_OTHER = str(uuid5(NAMESPACE_DNS, "devsecops-hub.test.ws_summary_other"))
@@ -432,6 +440,49 @@ async def test_settings_restore_defaults_is_scoped_and_audited(owner_cookies):
         after = (await client.get("/api/v1/settings")).json()
         assert after["sla_targets_days"]["kev"] == 2
         assert after["raw_sarif_retention_days"] == 90
+
+
+@pytest.mark.asyncio
+async def test_connector_health_filter_and_paging(owner_cookies):
+    healthy_id = make_id("conn-healthy")
+    degraded_id = make_id("conn-degraded")
+    github_id = make_id("conn-github")
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        healthy = await seed_connector(
+            session, DEFAULT_TEST_WS_ID, connector_id=healthy_id, provider="jenkins", name="CI Healthy"
+        )
+        degraded = await seed_connector(
+            session, DEFAULT_TEST_WS_ID, connector_id=degraded_id, provider="jenkins", name="CI Degraded"
+        )
+        github = await seed_connector(
+            session, DEFAULT_TEST_WS_ID, connector_id=github_id, provider="github", name="GH Actions"
+        )
+        healthy.last_health_status = "healthy"
+        degraded.last_health_status = "degraded"
+        github.last_health_status = "auth_error"
+        await session.commit()
+
+    async with _client(owner_cookies) as client:
+        degraded_only = (await client.get("/api/v1/connectors", params={"health": "degraded"})).json()
+        assert degraded_only["total"] == 1
+        assert [row["name"] for row in degraded_only["items"]] == ["CI Degraded"]
+        assert degraded_only["items"][0]["health_status"] == "degraded"
+
+        first = (
+            await client.get("/api/v1/connectors", params={"provider": "jenkins", "page": 1, "page_size": 1})
+        ).json()
+        assert first["total"] == 2
+        assert len(first["items"]) == 1
+        second = (
+            await client.get("/api/v1/connectors", params={"provider": "jenkins", "page": 2, "page_size": 1})
+        ).json()
+        assert len(second["items"]) == 1
+        assert {first["items"][0]["id"], second["items"][0]["id"]} == {healthy_id, degraded_id}
+
+        searched = (await client.get("/api/v1/connectors", params={"q": "GH Actions"})).json()
+        assert searched["total"] == 1
+        assert searched["items"][0]["id"] == github_id
 
 
 @pytest.mark.asyncio

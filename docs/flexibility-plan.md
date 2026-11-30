@@ -74,7 +74,7 @@ Urutan kerja dan kriteria selesai. Setiap item: edit, `tsc --noEmit`, `bun run l
 | 6 | Profile | preferensi tampilan (densitas tabel, halaman mendarat) | pilihan bertahan setelah reload | selesai |
 | 7 | Workspaces | ringkasan anggota dan peran per workspace | daftar anggota tampil tanpa pindah ke Settings | selesai |
 | 8 | Settings | tombol "kembalikan ke default" untuk SLA, bobot, retensi | nilai kembali ke default dan tercatat di audit | selesai |
-| 9 | Connectors | filter kesehatan + paging | hanya connector degraded yang tampil | belum |
+| 9 | Connectors | filter kesehatan + paging | hanya connector degraded yang tampil | selesai |
 | 10 | Policy Gates | filter berdasarkan keputusan (block/allow) | daftar menyempit sesuai keputusan terakhir | belum |
 
 Migrasi yang sudah ada dan wajib dijalankan saat deploy: `migrations/20261130210000_saved-views.sql`.
@@ -93,7 +93,7 @@ bukti endpoint atau test di kolom terakhir.
 | Services | 9,5 | CRUD, cari, filter exposure, urut nama/findings/KEV |
 | Settings | 10 | `POST /settings/defaults` (per section, izin policy/security) mengembalikan SLA, bobot, retensi ke nilai pabrik dan menulis `settings.defaults_restored`; `test_settings_restore_defaults_is_scoped_and_audited` |
 | Audit Logs | 10 | `/views?scope=audit_logs` + `test_audit_saved_views_are_available_to_auditors` + `ColumnPicker` (localStorage `dsh.audit.columns`) |
-| Connectors | 9 | CRUD, Test, Sync, build, cari, filter provider |
+| Connectors | 10 | `GET /connectors?health=degraded&provider=&q=&page=&page_size=` mengembalikan `total` + halaman, `test_connector_health_filter_and_paging`, filter kesehatan dan pager di UI |
 | Supply Chain | 10 | `/attestations?service_id=&verification_status=&image_digest=` + `test_attestation_filters_narrow_the_list` + filter bar pada tab attestations |
 | Evidence | 10 | `/audit-logs?action=evidence_exported&limit=20&offset=` + `total` + pager dan filter pelaku di kartu riwayat ekspor |
 | Overview | 10 | payload `/metrics/overview` (berisi `window` dan `service_id`) diunduh apa adanya lewat tombol JSON + assert echo di `test_metrics_overview.py` |
