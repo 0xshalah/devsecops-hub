@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { IconEdit, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconPlayerPlay, IconPlus, IconTrash } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
 import { useI18n } from '@/components/i18n/locale-provider';
@@ -28,6 +28,7 @@ interface ConnectorCardItem {
   lastWebhookAt: string | null;
   lastErrorSanitized: string | null;
   cooldownRemaining: number;
+  jobName: string | null;
 }
 
 function statusVariant(status: HealthStatus): 'default' | 'secondary' | 'destructive' | 'outline' {
@@ -46,6 +47,9 @@ export default function ConnectorsPage() {
   const [loading, setLoading] = useState(true);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [triggerTarget, setTriggerTarget] = useState<ConnectorCardItem | null>(null);
+  const [triggerJob, setTriggerJob] = useState('');
+  const [triggering, setTriggering] = useState(false);
 
   // Create / Edit Connector modal state
   const [openAdd, setOpenAdd] = useState(false);
@@ -80,7 +84,8 @@ export default function ConnectorsPage() {
         lastSyncedAt: c.last_sync_at ? String(c.last_sync_at).slice(0, 16).replace('T', ' ') : null,
         lastWebhookAt: c.last_webhook_at ? String(c.last_webhook_at).slice(0, 16).replace('T', ' ') : null,
         lastErrorSanitized: c.last_error_sanitized ? String(c.last_error_sanitized) : null,
-        cooldownRemaining: 0
+        cooldownRemaining: 0,
+        jobName: c.job_name ? String(c.job_name) : null
       }));
       setItems(mapped);
     }
@@ -104,7 +109,8 @@ export default function ConnectorsPage() {
             lastSyncedAt: c.last_sync_at ? String(c.last_sync_at).slice(0, 16).replace('T', ' ') : null,
             lastWebhookAt: c.last_webhook_at ? String(c.last_webhook_at).slice(0, 16).replace('T', ' ') : null,
             lastErrorSanitized: c.last_error_sanitized ? String(c.last_error_sanitized) : null,
-            cooldownRemaining: 0
+            cooldownRemaining: 0,
+            jobName: c.job_name ? String(c.job_name) : null
           }));
           if (active) setItems(mapped);
         }
@@ -268,6 +274,32 @@ export default function ConnectorsPage() {
     setSyncingId(null);
   }
 
+  function openTriggerDialog(item: ConnectorCardItem) {
+    setTriggerTarget(item);
+    setTriggerJob(item.jobName ?? 'devsecops-hub-ci');
+  }
+
+  async function handleTriggerBuild() {
+    if (!triggerTarget) return;
+    setTriggering(true);
+    const res = await apiFetch(`/api/v1/connectors/${triggerTarget.id}/trigger`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_name: triggerJob.trim() || undefined })
+    }).catch(() => null);
+
+    if (res?.ok) {
+      const data = await res.json().catch(() => null);
+      const job = String(data?.job_name ?? triggerJob);
+      toast.success(t('pagesD.connectors.trigger.queued', { job }));
+      setTriggerTarget(null);
+    } else {
+      const detail = await res?.json().catch(() => null);
+      toast.error(String(detail?.detail ?? t('pagesD.connectors.trigger.failed')));
+    }
+    setTriggering(false);
+  }
+
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-6'>
@@ -340,7 +372,13 @@ export default function ConnectorsPage() {
                             ? t('pagesD.connectors.testing')
                             : t('pagesD.connectors.test')}
                         </Button>
-                        <Button size='sm' disabled={syncingId === item.id || item.cooldownRemaining > 0} onClick={() => void handleSyncNow(item.id)}>
+                        {item.provider === 'jenkins' && (
+                          <Button size='sm' disabled={triggering && triggerTarget?.id === item.id} onClick={() => openTriggerDialog(item)}>
+                            <IconPlayerPlay className='mr-1.5 h-4 w-4' />
+                            {t('pagesD.connectors.trigger.action')}
+                          </Button>
+                        )}
+                        <Button size='sm' variant='outline' disabled={syncingId === item.id || item.cooldownRemaining > 0} onClick={() => void handleSyncNow(item.id)}>
                           {syncingId === item.id
                             ? t('pagesD.connectors.syncing')
                             : item.cooldownRemaining > 0
@@ -491,6 +529,37 @@ export default function ConnectorsPage() {
           </DialogContent>
         </Dialog>
       </div>
+
+      <Dialog open={triggerTarget !== null} onOpenChange={(open) => !open && setTriggerTarget(null)}>
+        <DialogContent className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>{t('pagesD.connectors.trigger.title')}</DialogTitle>
+            <DialogDescription>{t('pagesD.connectors.trigger.description')}</DialogDescription>
+          </DialogHeader>
+          <div className='space-y-2'>
+            <Label htmlFor='trigger-job'>{t('pagesD.connectors.trigger.jobLabel')}</Label>
+            <Input
+              id='trigger-job'
+              value={triggerJob}
+              onChange={(e) => setTriggerJob(e.target.value)}
+              placeholder='devsecops-hub-ci'
+              autoComplete='off'
+            />
+            <p className='text-muted-foreground text-xs'>{t('pagesD.connectors.trigger.jobHint')}</p>
+            {triggerTarget && (
+              <p className='text-muted-foreground font-mono text-xs break-all'>{triggerTarget.baseUrl}</p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant='outline' onClick={() => setTriggerTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button disabled={triggering || triggerJob.trim().length === 0} onClick={() => void handleTriggerBuild()}>
+              {triggering ? t('pagesD.connectors.trigger.queueing') : t('pagesD.connectors.trigger.submit')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }

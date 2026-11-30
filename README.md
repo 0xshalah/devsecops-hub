@@ -33,5 +33,25 @@ cd backend && pytest -m security -v
 cd backend && pytest -v
 ```
 
+## Trigger a CI build from the dashboard
+
+The hub is not only a receiver. If you register a Jenkins connector, the CI Connectors page can queue
+a build directly, so the whole loop is visible in one place:
+
+1. Settings -> *Private connector allowlist*: add the Jenkins host (`127.0.0.1` for a laptop Jenkins).
+2. CI Connectors -> add a connector with provider `jenkins`, base URL (`http://127.0.0.1:8080`), and the
+   API token stored as `username:apiToken` (AES-256-GCM at rest, never returned by the API).
+3. Optional: set the default job name on the connector (folder jobs such as `folder/job` are allowed).
+4. Press **Run build**. The hub calls `POST /job/<job>/build` (falling back to `buildWithParameters` for
+   parameterized jobs), with the CSRF crumb of the same session, and records `connector.build_triggered`
+   in the audit log. The pipeline then reports back through `scripts/ci/push-sca.mjs`.
+
+Permissions: `connectors:operate` (owner/appsec). Developers and auditors get 403, and a request for a
+connector outside your workspace returns 404, not 403.
+
+Notes: plain `http://` is only accepted for hosts in the workspace allowlist; everything else must be
+HTTPS. A public deployment (Vercel) cannot reach a Jenkins on your laptop, so the button needs a tunnel
+or a publicly reachable controller.
+
 ## Documentation
 - Full architecture, PostgreSQL schema, connector interfaces, MCP specifications, and 4-phase roadmap: [`PRD.md`](./PRD.md)

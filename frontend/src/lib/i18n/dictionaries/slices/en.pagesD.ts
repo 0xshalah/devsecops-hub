@@ -357,5 +357,15 @@ export const pagesDEn = {
   'pagesD.audit.reason': 'Reason:',
   'pagesD.audit.prev': 'Previous Page',
   'pagesD.audit.next': 'Next Page',
-  'pagesD.audit.offset': 'Offset {offset}'
+  'pagesD.audit.offset': 'Offset {offset}',
+
+  'pagesD.connectors.trigger.action': 'Run build',
+  'pagesD.connectors.trigger.title': 'Queue a Jenkins build',
+  'pagesD.connectors.trigger.description': 'The hub sends an authenticated request to Jenkins. The pipeline then pushes its SARIF report back here.',
+  'pagesD.connectors.trigger.jobLabel': 'Jenkins job name',
+  'pagesD.connectors.trigger.jobHint': 'Folder jobs are allowed (folder/job). Saved on the connector after the first run.',
+  'pagesD.connectors.trigger.submit': 'Queue build',
+  'pagesD.connectors.trigger.queueing': 'Queuing…',
+  'pagesD.connectors.trigger.queued': 'Build queued: {job}',
+  'pagesD.connectors.trigger.failed': 'Could not reach Jenkins',
 } as const;

@@ -196,6 +196,7 @@ async def safe_request(
     timeout: float = 15.0,
     headers: dict[str, str] | None = None,
     resolver: ResolverFn = _default_resolver,
+    client: httpx.AsyncClient | None = None,
     **kwargs: Any,
 ) -> httpx.Response:
     target = validate_connector_url(
@@ -205,10 +206,17 @@ async def safe_request(
     extensions = dict(kwargs.pop("extensions", None) or {})
     if target.scheme == "https":
         extensions["sni_hostname"] = target.hostname
-    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+    if client is not None:
+        # Shared client: the caller needs the same cookie jar across calls (e.g. a Jenkins CSRF crumb
+        # is bound to the session that requested it). URL validation still runs on every call.
         resp = await client.request(
             method, target.pinned_url, headers=req_headers, extensions=extensions, **kwargs
         )
+    else:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as own_client:
+            resp = await own_client.request(
+                method, target.pinned_url, headers=req_headers, extensions=extensions, **kwargs
+            )
     if 300 <= resp.status_code < 400:
         raise SSRFBlockedError(f"Redirect blocked by SSRF policy (HTTP {resp.status_code})")
     return resp

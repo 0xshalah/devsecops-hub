@@ -1,13 +1,17 @@
+import base64
+import re
 from datetime import timedelta
 from typing import Any
+from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
+import httpx
 from fastapi import HTTPException
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import mask_secret
-from app.core.ssrf import safe_request
+from app.core.ssrf import SSRFBlockedError, safe_request
 from app.models.domain import CIConnection
 from app.services.audit_service import append_audit_log
 from app.services.settings_service import (
@@ -46,6 +50,7 @@ def serialize_connector(row: CIConnection) -> dict[str, Any]:
         "last_synced_at": row.last_sync_at.isoformat() if row.last_sync_at else None,
         "last_webhook_at": row.last_webhook_at.isoformat() if row.last_webhook_at else None,
         "last_error_sanitized": row.last_error_sanitized,
+        "job_name": (row.config_json or {}).get("job_name"),
     }
 
 
@@ -253,6 +258,268 @@ async def request_connector_sync(
         "status": "queued",
         "mode": "read_only_metadata_sync",
         "cooldown_seconds": cooldown_seconds,
+    }
+
+
+TRIGGER_TIMEOUT_SECONDS = 10.0
+# First character must be alphanumeric/underscore/hyphen: rejects "." and ".." path segments.
+_JENKINS_JOB_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,119}$")
+_MAX_JOB_SEGMENTS = 3
+
+
+def _decrypt_connector_secret(row: CIConnection) -> str:
+    """Plaintext credentials for outbound calls. Never log or return this value."""
+    if not row.credentials_ciphertext:
+        return ""
+    return get_credential_cipher().decrypt(
+        row.credentials_ciphertext,
+        workspace_id=row.workspace_id,
+        connector_id=row.id,
+    )
+
+
+def parse_jenkins_credentials(raw: str) -> tuple[str, str]:
+    """Jenkins API auth is HTTP Basic, and the connector stores a single secret column.
+
+    Convention: the stored secret is `username:apiToken`.
+    """
+    value = (raw or "").strip()
+    if ":" not in value:
+        raise HTTPException(
+            status_code=400,
+            detail="Jenkins credentials must use the 'username:apiToken' format",
+        )
+    user, token = value.split(":", 1)
+    user, token = user.strip(), token.strip()
+    if not user or not token:
+        raise HTTPException(
+            status_code=400,
+            detail="Jenkins credentials must use the 'username:apiToken' format",
+        )
+    return user, token
+
+
+def jenkins_job_path(job_name: str) -> str:
+    """Build /job/<seg>[/job/<seg>] from a user supplied job name (folder jobs allowed)."""
+    segments = [part.strip() for part in (job_name or "").split("/") if part.strip()]
+    if not segments or len(segments) > _MAX_JOB_SEGMENTS:
+        raise HTTPException(status_code=400, detail="Invalid Jenkins job name")
+    for segment in segments:
+        if segment in {".", ".."} or not _JENKINS_JOB_SEGMENT_RE.fullmatch(segment):
+            raise HTTPException(status_code=400, detail="Invalid Jenkins job name")
+    return "".join(f"/job/{quote(segment, safe='')}" for segment in segments)
+
+
+def _private_http_allowed(url: str, allowlist: list[str]) -> bool:
+    """Plain http is only tolerated for allowlisted private hosts (e.g. a laptop Jenkins)."""
+    parts = urlsplit(url)
+    if parts.scheme != "http":
+        return False
+    host = (parts.hostname or "").strip().lower()
+    return host in {entry.strip().lower() for entry in allowlist if entry.strip()}
+
+
+async def _fetch_jenkins_crumb(
+    base_url: str,
+    *,
+    allowlist: list[str],
+    allow_http: bool,
+    headers: dict[str, str],
+    timeout_seconds: float,
+    client: httpx.AsyncClient | None = None,
+) -> tuple[str, str] | None:
+    """Some Jenkins controllers require a CSRF crumb for POST requests."""
+    try:
+        resp = await safe_request(
+            "GET",
+            f"{base_url}/crumbIssuer/api/json",
+            allow_private_hosts=allowlist,
+            allow_http=allow_http,
+            timeout=timeout_seconds,
+            headers=headers,
+            client=client,
+        )
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+        field = data.get("crumbRequestField")
+        crumb = data.get("crumb")
+        if isinstance(field, str) and isinstance(crumb, str) and field and crumb:
+            return field, crumb
+    except Exception:  # noqa: BLE001 - crumb support is best effort
+        return None
+    return None
+
+
+async def _post_jenkins_build(
+    client: httpx.AsyncClient,
+    *,
+    base_url: str,
+    job_path: str,
+    allowlist: list[str],
+    allow_http: bool,
+    headers: dict[str, str],
+    timeout_seconds: float,
+) -> httpx.Response:
+    """POST a build to Jenkins with the CSRF crumb of the same session.
+
+    Jenkins binds a crumb to the session that requested it, so the crumb GET and the build POST must
+    share one client. Parameterized jobs reject `/build` with "Nothing is submitted", so that gets one
+    retry against `/buildWithParameters` (which applies the job's default parameters).
+    """
+    build_url = f"{base_url}{job_path}/build"
+
+    async def once(auth_headers: dict[str, str]) -> httpx.Response:
+        resp = await safe_request(
+            "POST",
+            build_url,
+            allow_private_hosts=allowlist,
+            allow_http=allow_http,
+            timeout=timeout_seconds,
+            headers=auth_headers,
+            client=client,
+        )
+        if resp.status_code == 400 and "nothing is submitted" in resp.text.lower():
+            resp = await safe_request(
+                "POST",
+                f"{base_url}{job_path}/buildWithParameters",
+                allow_private_hosts=allowlist,
+                allow_http=allow_http,
+                timeout=timeout_seconds,
+                headers=auth_headers,
+                client=client,
+            )
+        return resp
+
+    resp = await once(headers)
+    if resp.status_code == 403:
+        crumb = await _fetch_jenkins_crumb(
+            base_url,
+            allowlist=allowlist,
+            allow_http=allow_http,
+            headers=headers,
+            timeout_seconds=timeout_seconds,
+            client=client,
+        )
+        if crumb is not None:
+            resp = await once({**headers, crumb[0]: crumb[1]})
+    return resp
+
+
+async def trigger_connector_build(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    connector_id: str,
+    job_name: str | None,
+    actor_id: str | None,
+    actor_email: str | None,
+    timeout_seconds: float = TRIGGER_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """Queue a Jenkins job. The build itself runs asynchronously and reports back via SARIF ingest."""
+    row = await get_connector_or_404(db, workspace_id, connector_id)
+    if row.provider != "jenkins":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Triggering builds is only supported for Jenkins connectors (provider={row.provider})",
+        )
+
+    config = dict(row.config_json or {})
+    requested = (job_name or config.get("job_name") or row.display_name or "").strip()
+    if not requested:
+        raise HTTPException(status_code=400, detail="A Jenkins job name is required")
+    job_path = jenkins_job_path(requested)
+
+    user, token = parse_jenkins_credentials(_decrypt_connector_secret(row))
+    basic = base64.b64encode(f"{user}:{token}".encode("utf-8")).decode("ascii")
+
+    ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
+    allowlist = list(ws_settings.allow_private_connector_hosts or [])
+    base_url = row.base_url.rstrip("/")
+    allow_http = _private_http_allowed(f"{base_url}{job_path}/build", allowlist)
+    auth_headers = {"Authorization": f"Basic {basic}"}
+
+    status_code = 0
+    queue_url: str | None = None
+    failure: HTTPException | None = None
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=timeout_seconds, follow_redirects=False
+        ) as client:
+            crumb = await _fetch_jenkins_crumb(
+                base_url,
+                allowlist=allowlist,
+                allow_http=allow_http,
+                headers=auth_headers,
+                timeout_seconds=timeout_seconds,
+                client=client,
+            )
+            request_headers = {**auth_headers, **({crumb[0]: crumb[1]} if crumb else {})}
+            resp = await _post_jenkins_build(
+                client,
+                base_url=base_url,
+                job_path=job_path,
+                allowlist=allowlist,
+                allow_http=allow_http,
+                headers=request_headers,
+                timeout_seconds=timeout_seconds,
+            )
+        status_code = resp.status_code
+        if 200 <= status_code < 300:
+            queue_url = resp.headers.get("Location") or resp.headers.get("location")
+        elif status_code in {401, 403}:
+            failure = HTTPException(
+                status_code=502,
+                detail=f"Jenkins rejected the stored credentials (HTTP {status_code})",
+            )
+        elif status_code == 404:
+            failure = HTTPException(
+                status_code=404, detail=f"Jenkins job not found: {requested}"
+            )
+        else:
+            failure = HTTPException(
+                status_code=502, detail=f"Jenkins returned HTTP {status_code}"
+            )
+    except SSRFBlockedError:
+        failure = HTTPException(
+            status_code=400,
+            detail="Jenkins URL is blocked by the SSRF policy (add its host to the private allowlist)",
+        )
+    except Exception as exc:  # noqa: BLE001 - sanitized below
+        status_code = 0
+        failure = HTTPException(status_code=502, detail=sanitize_connector_error(exc)[1])
+
+    now = utcnow()
+    row.last_health_status = "healthy" if failure is None else "degraded"
+    row.last_health_checked_at = now
+    row.last_error_sanitized = failure.detail if failure is not None and isinstance(failure.detail, str) else None
+    row.updated_at = now
+    if config.get("job_name") != requested:
+        config["job_name"] = requested
+        row.config_json = config
+
+    append_audit_log(
+        db,
+        workspace_id=workspace_id,
+        action="connector.build_triggered",
+        resource_type="ci_connection",
+        resource_id=connector_id,
+        actor_id=actor_id,
+        actor_email=actor_email,
+        metadata={"job_name": requested, "http_status": status_code, "queued": failure is None},
+    )
+    await db.commit()
+
+    if failure is not None:
+        raise failure
+
+    return {
+        "connector_id": row.id,
+        "status": "queued",
+        "job_name": requested,
+        "queue_url": queue_url,
+        "http_status": status_code,
     }
 
 

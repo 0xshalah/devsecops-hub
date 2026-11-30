@@ -364,5 +364,15 @@ export const pagesDId: Record<keyof typeof pagesDEn, string> = {
   'pagesD.audit.reason': 'Alasan:',
   'pagesD.audit.prev': 'Halaman Sebelumnya',
   'pagesD.audit.next': 'Halaman Berikutnya',
-  'pagesD.audit.offset': 'Offset {offset}'
+  'pagesD.audit.offset': 'Offset {offset}',
+
+  'pagesD.connectors.trigger.action': 'Jalankan build',
+  'pagesD.connectors.trigger.title': 'Antre build Jenkins',
+  'pagesD.connectors.trigger.description': 'Hub mengirim request terautentikasi ke Jenkins. Pipeline-nya nanti mengirim laporan SARIF balik ke sini.',
+  'pagesD.connectors.trigger.jobLabel': 'Nama job Jenkins',
+  'pagesD.connectors.trigger.jobHint': 'Job di dalam folder boleh (folder/job). Otomatis disimpan ke connector setelah jalan sekali.',
+  'pagesD.connectors.trigger.submit': 'Antre build',
+  'pagesD.connectors.trigger.queueing': 'Mengantre…',
+  'pagesD.connectors.trigger.queued': 'Build masuk antrean: {job}',
+  'pagesD.connectors.trigger.failed': 'Gagal menghubungi Jenkins',
 };

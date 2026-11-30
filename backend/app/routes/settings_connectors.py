@@ -12,6 +12,7 @@ from app.core.database import get_db, get_session_factory
 from app.core.rbac import Permission, ensure_permission, require_any_permission, require_permission
 from app.core.ssrf import SSRFBlockedError
 from app.services.connectors_service import (
+    trigger_connector_build,
     create_connector as create_connector_db,
     delete_connector as delete_connector_db,
     get_connector_or_404,
@@ -70,6 +71,8 @@ class ConnectorCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     base_url: str = Field(min_length=1, max_length=512)
     api_token: str = Field(default="", max_length=512)
+    # Jenkins only: default job the dashboard's "Run build" button should queue.
+    job_name: str | None = Field(default=None, max_length=200)
 
 
 class ConnectorPatchRequest(BaseModel):
@@ -77,6 +80,12 @@ class ConnectorPatchRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     base_url: str | None = Field(default=None, min_length=1, max_length=512)
     api_token: str | None = Field(default=None, max_length=512)
+    job_name: str | None = Field(default=None, max_length=200)
+
+
+class ConnectorTriggerRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_name: str | None = Field(default=None, max_length=200)
 
 
 async def _sync_threat_intel_background() -> None:
@@ -153,7 +162,7 @@ async def create_connector(
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_WRITE)),
 ) -> dict[str, Any]:
-    return await create_connector_db(
+    created = await create_connector_db(
         db,
         workspace_id=ctx.workspace_id,
         provider=req.provider,
@@ -163,6 +172,13 @@ async def create_connector(
         actor_id=ctx.user.id,
         actor_email=ctx.user.email,
     )
+    if req.job_name:
+        row = await get_connector_or_404(db, ctx.workspace_id, created["id"])
+        row.config_json = {**(row.config_json or {}), "job_name": req.job_name.strip()}
+        row.updated_at = utcnow()
+        await db.commit()
+        created = serialize_connector(row)
+    return created
 
 
 @router.get("/connectors/{connector_id}")
@@ -193,6 +209,8 @@ async def update_connector(
             workspace_id=ctx.workspace_id,
             connector_id=row.id,
         )
+    if req.job_name is not None:
+        row.config_json = {**(row.config_json or {}), "job_name": req.job_name.strip()}
     row.updated_at = utcnow()
     append_audit_log(
         db,
@@ -206,6 +224,23 @@ async def update_connector(
     await db.commit()
     await db.refresh(row)
     return serialize_connector(row)
+
+
+@router.post("/connectors/{connector_id}/trigger", status_code=202)
+async def trigger_connector(
+    connector_id: str,
+    req: ConnectorTriggerRequest | None = None,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_OPERATE)),
+) -> dict[str, Any]:
+    return await trigger_connector_build(
+        db,
+        workspace_id=ctx.workspace_id,
+        connector_id=connector_id,
+        job_name=req.job_name if req else None,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+    )
 
 
 @router.delete("/connectors/{connector_id}")
