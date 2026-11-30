@@ -100,6 +100,7 @@ export const flexEn = {
   'flex.supply.digest': 'Image digest',
   'flex.supply.apply': 'Apply filters',
   'flex.supply.reset': 'Reset filters',
+  'flex.overview.downloadJson': 'Download JSON',
   'flex.notifications.type': 'Type',
   'flex.notifications.allTypes': 'All types',
   'flex.mcp.status': 'Status',

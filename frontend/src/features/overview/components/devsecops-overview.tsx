@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { IconDownload } from '@tabler/icons-react';
 import { EvidenceExportMenu } from '@/components/evidence-export-menu';
 import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
@@ -207,6 +208,18 @@ export function DevSecOpsOverview() {
       })
     : t('pagesA.overview.kpi.mttr.tooltipEmpty');
 
+  function downloadMetricsJson() {
+    if (!data) return;
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const suffix = data.service_id ? `-${data.service_id.slice(0, 8)}` : '';
+    a.href = url;
+    a.download = `devsecops-overview-${data.window}${suffix}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function drillBucket(bucket: string, severity?: string) {
     const params = new URLSearchParams({ age_bucket: bucket });
     if (severity === 'risk_accepted') {
@@ -261,6 +274,10 @@ export function DevSecOpsOverview() {
               ))}
             </select>
             <EvidenceExportMenu windowKey={windowKey} serviceId={serviceId || undefined} />
+            <Button size='sm' variant='outline' onClick={downloadMetricsJson} disabled={!data}>
+              <IconDownload className='mr-1.5 h-4 w-4' />
+              {t('flex.overview.downloadJson')}
+            </Button>
             <Button size='sm' variant='outline' onClick={loadOverview} disabled={loading}>
               {loading ? t('pagesA.overview.actions.loading') : t('pagesA.overview.actions.refresh')}
             </Button>

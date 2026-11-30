@@ -159,6 +159,13 @@ async def test_metrics_overview_endpoint_and_findings_age_bucket_filter(owner_co
         assert len(body["age_buckets"]) == 4
         assert len(body["recent_gate_runs"]) == 5
 
+        scoped = await client.get(
+            "/api/v1/metrics/overview", params={"window": "90d", "service_id": "svc-not-there"}
+        )
+        assert scoped.status_code == 200
+        assert scoped.json()["window"] == "90d"
+        assert scoped.json()["service_id"] == "svc-not-there"
+
         f_res = await client.get("/api/v1/findings", params={"age_bucket": "8_30d"})
         assert f_res.status_code == 200
         assert f_res.json()["total"] >= 1
