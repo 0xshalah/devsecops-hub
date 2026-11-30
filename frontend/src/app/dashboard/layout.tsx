@@ -1,4 +1,5 @@
 import KBar from '@/components/kbar';
+import { DisplayPreferencesMount } from '@/components/display-preferences-mount';
 import { LocaleProvider } from '@/components/i18n/locale-provider';
 import { PermissionsProvider } from '@/lib/permissions';
 import AppSidebar from '@/components/layout/app-sidebar';
@@ -34,6 +35,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const defaultOpen = cookieStore.get('sidebar_state')?.value === 'true';
   return (
     <LocaleProvider initialLocale={locale}>
+      <DisplayPreferencesMount />
       <PermissionsProvider>
         <GuidedTourProvider>
           <KBar>

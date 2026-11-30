@@ -24,6 +24,8 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiFetch, type AuthMeResponse } from '@/lib/auth-client';
+import { saveDisplayPreferences, type TableDensity } from '@/lib/display-preferences';
+import { useDisplayPreferences } from '@/hooks/use-display-preferences';
 import { usePermissions } from '@/lib/permissions';
 
 interface SessionItem {
@@ -63,6 +65,12 @@ function ProfileContent() {
   const [notice, setNotice] = useState<string | null>(null);
   const [revokeAllOpen, setRevokeAllOpen] = useState(false);
   const [revokingAll, setRevokingAll] = useState(false);
+  const display = useDisplayPreferences();
+
+  function updateDisplay(patch: Partial<typeof display>) {
+    saveDisplayPreferences({ ...display, ...patch });
+    toast.success(t('pagesD.profile.display.saved'));
+  }
 
   const loadProfile = useCallback(async () => {
     const [meRes, sesRes] = await Promise.all([
@@ -195,6 +203,7 @@ function ProfileContent() {
         <Tabs value={tab} onValueChange={setTab} orientation='vertical' className='flex flex-col gap-6 md:flex-row'>
           <TabsList className='flex h-auto w-full flex-row justify-start overflow-x-auto md:w-56 md:flex-col md:items-stretch'>
             <TabsTrigger value='account' className='justify-start'>{t('pagesD.profile.tab.account')}</TabsTrigger>
+            <TabsTrigger value='display' className='justify-start'>{t('pagesD.profile.tab.display')}</TabsTrigger>
             <TabsTrigger value='security' className='justify-start'>{t('pagesD.profile.tab.security')}</TabsTrigger>
             <TabsTrigger value='sessions' className='justify-start'>{t('pagesD.profile.tab.sessions')}</TabsTrigger>
             <TabsTrigger value='cli-tokens' className='justify-start'>{t('pagesD.profile.tab.tokens')}</TabsTrigger>
@@ -249,6 +258,46 @@ function ProfileContent() {
                       </div>
                     ))}
                   </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value='display' className='mt-0'>
+              <Card>
+                <CardHeader>
+                  <CardTitle>{t('pagesD.profile.display.title')}</CardTitle>
+                  <CardDescription>{t('pagesD.profile.display.description')}</CardDescription>
+                </CardHeader>
+                <CardContent className='max-w-md space-y-4'>
+                  <div className='space-y-1.5'>
+                    <Label htmlFor='display-density'>{t('pagesD.profile.display.density')}</Label>
+                    <select
+                      id='display-density'
+                      value={display.density}
+                      onChange={(e) => updateDisplay({ density: e.target.value as TableDensity })}
+                      className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                    >
+                      <option value='comfortable'>{t('pagesD.profile.display.densityComfortable')}</option>
+                      <option value='compact'>{t('pagesD.profile.display.densityCompact')}</option>
+                    </select>
+                  </div>
+                  <div className='space-y-1.5'>
+                    <Label htmlFor='display-landing'>{t('pagesD.profile.display.landing')}</Label>
+                    <select
+                      id='display-landing'
+                      value={display.landingPage}
+                      onChange={(e) =>
+                        updateDisplay({ landingPage: e.target.value as typeof display.landingPage })
+                      }
+                      className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                    >
+                      <option value='overview'>{t('pagesD.profile.display.landingOverview')}</option>
+                      <option value='findings'>{t('pagesD.profile.display.landingFindings')}</option>
+                      <option value='scan-runs'>{t('pagesD.profile.display.landingScanRuns')}</option>
+                      <option value='notifications'>{t('pagesD.profile.display.landingNotifications')}</option>
+                    </select>
+                  </div>
+                  <p className='text-muted-foreground text-xs'>{t('pagesD.profile.display.hint')}</p>
                 </CardContent>
               </Card>
             </TabsContent>

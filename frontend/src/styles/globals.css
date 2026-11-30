@@ -639,3 +639,10 @@
     -webkit-text-fill-color: currentColor;
   }
 }
+
+/* Table density: the compact display preference trims the vertical padding of every data table.
+   Specificity (0,1,1) beats the per-cell padding utilities, so no component needs a density prop. */
+[data-density='compact'] table :is(td, th) {
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+}

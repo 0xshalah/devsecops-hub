@@ -1,4 +1,6 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { isLandingPage, landingPathFor } from '@/lib/display-preferences';
 import { hasInsforgeSessionCookie } from '@/lib/insforge-server';
 
 export default async function Dashboard() {
@@ -6,5 +8,7 @@ export default async function Dashboard() {
   if (!hasSession) {
     redirect('/login');
   }
-  redirect('/dashboard/overview');
+  const cookieStore = await cookies();
+  const requested = cookieStore.get('dsh_landing')?.value;
+  redirect(landingPathFor(isLandingPage(requested) ? requested : 'overview'));
 }
