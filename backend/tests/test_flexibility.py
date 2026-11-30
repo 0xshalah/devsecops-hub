@@ -486,6 +486,56 @@ async def test_connector_health_filter_and_paging(owner_cookies):
 
 
 @pytest.mark.asyncio
+async def test_policy_decision_filter(owner_cookies):
+    """Policy Gates narrow by the gate decision the policy enforces: block or allow."""
+    from datetime import datetime, timezone
+
+    from app.models.domain import PolicyGate
+
+    now = datetime.now(timezone.utc)
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        session.add_all(
+            [
+                PolicyGate(
+                    id=make_id("policy-block"),
+                    workspace_id=DEFAULT_TEST_WS_ID,
+                    name="Blocking Gate",
+                    decision="pass",
+                    fail_closed=True,
+                    rules_json={},
+                    enabled=True,
+                    evaluated_at=now,
+                ),
+                PolicyGate(
+                    id=make_id("policy-warn"),
+                    workspace_id=DEFAULT_TEST_WS_ID,
+                    name="Warn Gate",
+                    decision="pass",
+                    fail_closed=False,
+                    rules_json={},
+                    enabled=False,
+                    evaluated_at=now,
+                ),
+            ]
+        )
+        await session.commit()
+
+    async with _client(owner_cookies) as client:
+        blocked = (await client.get("/api/v1/policies", params={"decision": "block"})).json()
+        assert [row["name"] for row in blocked["items"]] == ["Blocking Gate"]
+
+        allowed = (await client.get("/api/v1/policies", params={"decision": "allow"})).json()
+        assert [row["name"] for row in allowed["items"]] == ["Warn Gate"]
+
+        searched = (await client.get("/api/v1/policies", params={"q": "Warn"})).json()
+        assert [row["name"] for row in searched["items"]] == ["Warn Gate"]
+
+        active = (await client.get("/api/v1/policies", params={"enabled": "true"})).json()
+        assert [row["name"] for row in active["items"]] == ["Blocking Gate"]
+
+
+@pytest.mark.asyncio
 async def test_bulk_triage_updates_every_selected_finding(owner_cookies):
     await _seed_findings(3)
     async with _client(owner_cookies) as client:

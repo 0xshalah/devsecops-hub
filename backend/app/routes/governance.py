@@ -437,14 +437,23 @@ async def trigger_scan_run(
 
 @router.get("/policies")
 async def list_policies(
+    decision: Literal["block", "allow"] | None = Query(default=None),
+    enabled: bool | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.POLICIES_READ)),
 ) -> dict[str, Any]:
-    stmt = (
-        select(PolicyGate)
-        .where(PolicyGate.workspace_id == ctx.workspace_id, PolicyGate.scan_run_id.is_(None))
-        .order_by(desc(PolicyGate.evaluated_at))
-    )
+    """List policy definitions. `decision=block` means fail-closed, `allow` means warn-only."""
+    conditions = [PolicyGate.workspace_id == ctx.workspace_id, PolicyGate.scan_run_id.is_(None)]
+    if decision == "block":
+        conditions.append(PolicyGate.fail_closed.is_(True))
+    elif decision == "allow":
+        conditions.append(PolicyGate.fail_closed.is_(False))
+    if enabled is not None:
+        conditions.append(PolicyGate.enabled.is_(enabled))
+    if q:
+        conditions.append(PolicyGate.name.ilike(f"%{q}%"))
+    stmt = select(PolicyGate).where(*conditions).order_by(desc(PolicyGate.evaluated_at))
     rows = (await db.execute(stmt)).scalars().all()
     return {
         "items": [

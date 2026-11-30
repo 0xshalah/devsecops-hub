@@ -47,6 +47,7 @@ export default function PolicyGatesPage() {
   const [items, setItems] = useState<PolicyGateItem[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [decisionFilter, setDecisionFilter] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -65,19 +66,31 @@ export default function PolicyGatesPage() {
   const [saving, setSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const loadPolicies = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await apiFetch('/api/v1/policies').catch(() => null);
-    if (!res || !res.ok) {
-      setError(t('pagesC.policyGates.error.load'));
+  const loadPolicies = useCallback(
+    async (next?: { decision?: string; enabled?: string; q?: string }) => {
+      const decision = next?.decision ?? decisionFilter;
+      const status = next?.enabled ?? statusFilter;
+      const query = next?.q ?? search;
+      setLoading(true);
+      setError(null);
+      const params = new URLSearchParams();
+      if (decision) params.set('decision', decision);
+      if (status === 'active') params.set('enabled', 'true');
+      if (status === 'disabled') params.set('enabled', 'false');
+      if (query.trim()) params.set('q', query.trim());
+      const qs = params.toString();
+      const res = await apiFetch(`/api/v1/policies${qs ? `?${qs}` : ''}`).catch(() => null);
+      if (!res || !res.ok) {
+        setError(t('pagesC.policyGates.error.load'));
+        setLoading(false);
+        return;
+      }
+      const data = await res.json();
+      setItems(Array.isArray(data.items) ? data.items : []);
       setLoading(false);
-      return;
-    }
-    const data = await res.json();
-    setItems(Array.isArray(data.items) ? data.items : []);
-    setLoading(false);
-  }, [t]);
+    },
+    [decisionFilter, search, statusFilter, t]
+  );
 
   useEffect(() => {
     if (permLoading || !canRead) return;
@@ -104,6 +117,20 @@ export default function PolicyGatesPage() {
       active = false;
     };
   }, [permLoading, canRead, t]);
+
+  function applyFilters() {
+    void loadPolicies();
+  }
+
+  function changeStatusFilter(value: string) {
+    setStatusFilter(value);
+    void loadPolicies({ enabled: value });
+  }
+
+  function changeDecisionFilter(value: string) {
+    setDecisionFilter(value);
+    void loadPolicies({ decision: value });
+  }
 
   if (permLoading) {
     return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesC.common.loadingPermissions')}</div></PageContainer>;
@@ -220,14 +247,7 @@ export default function PolicyGatesPage() {
     setBulkBusy(false);
   }
 
-  const searchTerm = search.trim().toLowerCase();
-  const shown = items
-    .filter((row: PolicyGateItem) =>
-      statusFilter === 'active' ? row.enabled : statusFilter === 'disabled' ? !row.enabled : true
-    )
-    .filter((row: PolicyGateItem) =>
-      searchTerm ? JSON.stringify(row).toLowerCase().includes(searchTerm) : true
-    );
+  const shown = items;
 
   return (
     <PageContainer>
@@ -264,6 +284,54 @@ export default function PolicyGatesPage() {
           </div>
         )}
 
+        <div className='flex flex-wrap items-center gap-2'>
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') applyFilters();
+            }}
+            placeholder={t('flex.search.policies')}
+            className='max-w-sm'
+          />
+          <Button size='sm' variant='outline' onClick={applyFilters} disabled={loading}>
+            {t('flex.policies.apply')}
+          </Button>
+          <select
+            aria-label={t('pagesC.policyGates.card.active')}
+            value={statusFilter}
+            onChange={(e) => changeStatusFilter(e.target.value)}
+            className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+          >
+            <option value=''>all</option>
+            <option value='active'>{t('pagesC.policyGates.card.active')}</option>
+            <option value='disabled'>{t('pagesC.policyGates.card.disabled')}</option>
+          </select>
+          <select
+            aria-label={t('flex.policies.decision')}
+            value={decisionFilter}
+            onChange={(e) => changeDecisionFilter(e.target.value)}
+            className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+          >
+            <option value=''>{t('flex.policies.anyDecision')}</option>
+            <option value='block'>{t('flex.policies.block')}</option>
+            <option value='allow'>{t('flex.policies.allow')}</option>
+          </select>
+          {selectedIds.length > 0 && canWrite && (
+            <div className='ml-auto flex items-center gap-2'>
+              <span className='text-xs text-muted-foreground tabular-nums'>
+                {t('flex.bulk.selected', { count: selectedIds.length })}
+              </span>
+              <Button size='sm' variant='outline' disabled={bulkBusy} onClick={() => void bulkSetEnabled(true)}>
+                {t('flex.bulk.enable')}
+              </Button>
+              <Button size='sm' variant='outline' disabled={bulkBusy} onClick={() => void bulkSetEnabled(false)}>
+                {t('flex.bulk.disable')}
+              </Button>
+            </div>
+          )}
+        </div>
+
         {formOpen && canWrite && (
           <Card className='border-primary/30'>
             <CardHeader>
@@ -276,25 +344,7 @@ export default function PolicyGatesPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSave} className='space-y-4'>
-                <div className='grid gap-4 md:grid-cols-2'>            <div className='md:col-span-2'>
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('flex.search.policies')}
-                className='max-w-sm'
-              />
-              <select
-                aria-label={t('pagesC.policyGates.card.active')}
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
-              >
-                <option value=''>all</option>
-                <option value='active'>{t('pagesC.policyGates.card.active')}</option>
-                <option value='disabled'>{t('pagesC.policyGates.card.disabled')}</option>
-              </select>
-            </div>
-
+                <div className='grid gap-4 md:grid-cols-2'>
                   <div className='space-y-1.5'>
                     <Label htmlFor='pol-name'>{t('pagesC.policyGates.form.name')}</Label>
                     <Input
