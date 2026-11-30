@@ -68,6 +68,7 @@ export default function AuditLogsPage() {
   const [windowFilter, setWindowFilter] = useState<'all' | '24h' | '7d' | '30d'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [fetchedAt, setFetchedAt] = useState<number>(0);
+  const [totalEntries, setTotalEntries] = useState(0);
   const [liveTail, setLiveTail] = useState<boolean>(false);
   const inFlightRef = useRef<boolean>(false);
 
@@ -86,10 +87,26 @@ export default function AuditLogsPage() {
     }
   }, [t]);
 
+  const buildAuditQuery = useCallback(
+    (pageOffset: number) => {
+      const params = new URLSearchParams();
+      params.set('limit', String(limit));
+      params.set('offset', String(pageOffset));
+      if (actionFilter.trim()) params.set('action', actionFilter.trim());
+      if (actorFilter.trim()) params.set('actor_email', actorFilter.trim());
+      if (windowFilter !== 'all') {
+        const hours = windowFilter === '24h' ? 24 : windowFilter === '7d' ? 168 : 720;
+        params.set('date_from', new Date(Date.now() - hours * 3600_000).toISOString());
+      }
+      return params.toString();
+    },
+    [actionFilter, actorFilter, windowFilter]
+  );
+
   const loadLogs = useCallback(async (pageOffset: number) => {
     setLoading(true);
     setError(null);
-    const res = await apiFetch(`/api/v1/audit-logs?limit=${limit}&offset=${pageOffset}`).catch(() => null);
+    const res = await apiFetch(`/api/v1/audit-logs?${buildAuditQuery(pageOffset)}`).catch(() => null);
     if (!res || !res.ok) {
       setError(t('pagesD.audit.error.load'));
       setLoading(false);
@@ -97,14 +114,15 @@ export default function AuditLogsPage() {
     }
     const data = await res.json();
     setItems(Array.isArray(data.items) ? data.items : []);
+    setTotalEntries(Number(data.total ?? (data.items ?? []).length));
     setFetchedAt(Date.now());
     setLoading(false);
-  }, [t]);
+  }, [t, buildAuditQuery]);
 
   useEffect(() => {
     if (permLoading || !canRead) return;
     let active = true;
-    void apiFetch(`/api/v1/audit-logs?limit=${limit}&offset=${offset}`)
+    void apiFetch(`/api/v1/audit-logs?${buildAuditQuery(offset)}`)
       .then(async (res) => {
         if (!active) return;
         if (!res.ok) {
@@ -115,6 +133,7 @@ export default function AuditLogsPage() {
         const data = await res.json();
         if (!active) return;
         setItems(Array.isArray(data.items) ? data.items : []);
+        setTotalEntries(Number(data.total ?? (data.items ?? []).length));
         setFetchedAt(Date.now());
         setLoading(false);
       })
@@ -126,7 +145,7 @@ export default function AuditLogsPage() {
     return () => {
       active = false;
     };
-  }, [permLoading, canRead, offset]);
+  }, [permLoading, canRead, offset, buildAuditQuery, t]);
 
   useEffect(() => {
     if (!liveTail || permLoading || !canRead) return;
@@ -209,6 +228,7 @@ export default function AuditLogsPage() {
           <div>
             <div className='flex items-center gap-2'>
               <h1 className='text-2xl font-bold tracking-tight'>{t('pagesD.audit.title')}</h1>
+              <p className='text-muted-foreground text-sm tabular-nums'>{t('flex.audit.total', { total: totalEntries })}</p>
               <Badge variant='secondary' className='gap-1 font-mono text-[11px]'>
                 <IconLock className='h-3 w-3' />
                 {t('pagesD.audit.badge')}

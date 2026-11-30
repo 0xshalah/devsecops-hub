@@ -47,6 +47,8 @@ export default function SettingsPage() {
   const [timezone, setTimezone] = useState('Asia/Jakarta');
   const [retentionDays, setRetentionDays] = useState(90);
   const [maxAcceptanceDays, setMaxAcceptanceDays] = useState(90);
+  const [blockOnKev, setBlockOnKev] = useState(true);
+  const [blockOnCriticalCount, setBlockOnCriticalCount] = useState(1);
   const [allowlist, setAllowlist] = useState('');
   const [routeGateFail, setRouteGateFail] = useState(true);
   const [routeKev, setRouteKev] = useState(true);
@@ -97,6 +99,8 @@ export default function SettingsPage() {
     if (d.timezone) setTimezone(String(d.timezone));
     if (typeof d.raw_sarif_retention_days === 'number') setRetentionDays(d.raw_sarif_retention_days);
     if (typeof d.max_risk_acceptance_days === 'number') setMaxAcceptanceDays(d.max_risk_acceptance_days);
+    if (typeof d.block_on_kev === 'boolean') setBlockOnKev(d.block_on_kev);
+    if (typeof d.block_on_critical_count === 'number') setBlockOnCriticalCount(d.block_on_critical_count);
     if (Array.isArray(d.allow_private_connector_hosts)) {
       setAllowlist(d.allow_private_connector_hosts.join(', '));
     }
@@ -146,6 +150,8 @@ export default function SettingsPage() {
         if (d.timezone) setTimezone(String(d.timezone));
         if (typeof d.raw_sarif_retention_days === 'number') setRetentionDays(d.raw_sarif_retention_days);
         if (typeof d.max_risk_acceptance_days === 'number') setMaxAcceptanceDays(d.max_risk_acceptance_days);
+    if (typeof d.block_on_kev === 'boolean') setBlockOnKev(d.block_on_kev);
+    if (typeof d.block_on_critical_count === 'number') setBlockOnCriticalCount(d.block_on_critical_count);
         if (Array.isArray(d.allow_private_connector_hosts)) {
           setAllowlist(d.allow_private_connector_hosts.join(', '));
         }
@@ -206,6 +212,8 @@ export default function SettingsPage() {
         P3_LOW: Math.max(1, Number(slaTargets.P3_LOW) || 90)
       };
       payload.max_risk_acceptance_days = Math.max(1, Number(maxAcceptanceDays) || 90);
+      payload.block_on_kev = blockOnKev;
+      payload.block_on_critical_count = Math.max(0, Number(blockOnCriticalCount) || 0);
       payload.notification_routing = { on_gate_fail: routeGateFail, on_kev: routeKev, on_p1_high: routeP1 };
     }
     if (canWriteSecurity) {
@@ -446,6 +454,31 @@ export default function SettingsPage() {
                       value={maxAcceptanceDays}
                       onChange={(e) => setMaxAcceptanceDays(Number(e.target.value))}
                     />
+                  </div>
+                  <div className='max-w-xs space-y-2'>
+                    <Label htmlFor='block-on-kev'>{t('flex.settings.blockOnKev')}</Label>
+                    <input
+                      id='block-on-kev'
+                      type='checkbox'
+                      className='size-4'
+                      disabled={!canWritePolicy}
+                      checked={blockOnKev}
+                      onChange={(e) => setBlockOnKev(e.target.checked)}
+                    />
+                    <p className='text-muted-foreground text-xs'>{t('flex.settings.blockOnKevHelp')}</p>
+                  </div>
+                  <div className='max-w-xs space-y-2'>
+                    <Label htmlFor='block-critical'>{t('flex.settings.blockOnCriticalCount')}</Label>
+                    <Input
+                      id='block-critical'
+                      type='number'
+                      min={0}
+                      disabled={!canWritePolicy}
+                      className='tabular-nums'
+                      value={blockOnCriticalCount}
+                      onChange={(e) => setBlockOnCriticalCount(Number(e.target.value))}
+                    />
+                    <p className='text-muted-foreground text-xs'>{t('flex.settings.blockOnCriticalCountHelp')}</p>
                   </div>
                 </CardContent>
               </Card>

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import and_, desc, func, or_, select
+from sqlalchemy import and_, asc, case, desc, func, nulls_last, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -96,24 +96,53 @@ def _age_bucket_condition(age_bucket: str, now: datetime):
     return Finding.first_seen_at < d90
 
 
-async def list_findings_db(
-    db: AsyncSession,
+_SEVERITY_RANK = case(
+    (Finding.priority_band == "P0_CRITICAL", 0),
+    (Finding.priority_band == "P1_HIGH", 1),
+    (Finding.priority_band == "P2_MEDIUM", 2),
+    (Finding.priority_band == "P3_LOW", 3),
+    else_=9,
+)
+
+_ALLOWED_SORTS = {"risk", "epss", "cvss", "newest", "oldest", "sla", "severity"}
+
+
+def _finding_order(sort: str) -> list[Any]:
+    """Server-side ordering: a page only holds a slice, so sorting has to happen in SQL."""
+    key = (sort or "risk").lower()
+    if key not in _ALLOWED_SORTS:
+        key = "risk"
+    if key == "epss":
+        return [desc(Finding.epss_score), desc(Finding.risk_score)]
+    if key == "cvss":
+        return [desc(Finding.cvss_score), desc(Finding.risk_score)]
+    if key == "newest":
+        return [desc(Finding.first_seen_at), desc(Finding.risk_score)]
+    if key == "oldest":
+        return [asc(Finding.first_seen_at), desc(Finding.risk_score)]
+    if key == "sla":
+        return [nulls_last(asc(Finding.sla_due_at)), desc(Finding.risk_score)]
+    if key == "severity":
+        return [asc(_SEVERITY_RANK), desc(Finding.risk_score)]
+    return [desc(Finding.risk_score), desc(Finding.epss_score), desc(Finding.cvss_score)]
+
+
+def _finding_conditions(
     *,
     workspace_id: str,
-    q: str | None = None,
-    status: str | None = None,
-    severity: str | None = None,
-    kev_only: bool = False,
-    sla_overdue: bool = False,
-    service_id: str | None = None,
-    scanner_name: str | None = None,
-    min_epss: float | None = None,
-    age_bucket: str | None = None,
-    page: int = 1,
-    page_size: int = 20,
-) -> dict[str, Any]:
-    now = utcnow()
-    conditions = [Finding.workspace_id == workspace_id]
+    q: str | None,
+    status: str | None,
+    severity: str | None,
+    kev_only: bool,
+    sla_overdue: bool,
+    service_id: str | None,
+    scanner_name: str | None,
+    min_epss: float | None,
+    age_bucket: str | None,
+    now: Any,
+) -> list[Any]:
+    """Every filter used by both the list endpoint and the CSV export lives here."""
+    conditions: list[Any] = [Finding.workspace_id == workspace_id]
 
     if q and q.strip():
         pattern = f"%{q.strip()}%"
@@ -149,6 +178,40 @@ async def list_findings_db(
         conditions.append(Finding.epss_score >= min_epss)
     if age_bucket:
         conditions.append(_age_bucket_condition(age_bucket, now))
+    return conditions
+
+
+async def list_findings_db(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    q: str | None = None,
+    status: str | None = None,
+    severity: str | None = None,
+    kev_only: bool = False,
+    sla_overdue: bool = False,
+    service_id: str | None = None,
+    scanner_name: str | None = None,
+    min_epss: float | None = None,
+    age_bucket: str | None = None,
+    page: int = 1,
+    page_size: int = 20,
+    sort: str = "risk",
+) -> dict[str, Any]:
+    now = utcnow()
+    conditions = _finding_conditions(
+        workspace_id=workspace_id,
+        q=q,
+        status=status,
+        severity=severity,
+        kev_only=kev_only,
+        sla_overdue=sla_overdue,
+        service_id=service_id,
+        scanner_name=scanner_name,
+        min_epss=min_epss,
+        age_bucket=age_bucket,
+        now=now,
+    )
 
     base_join = (
         select(Finding, Service)
@@ -186,11 +249,7 @@ async def list_findings_db(
     total = int((await db.execute(count_stmt)).scalar() or 0)
 
     rows_stmt = (
-        base_join.order_by(
-            desc(Finding.risk_score),
-            desc(Finding.epss_score),
-            desc(Finding.cvss_score),
-        )
+        base_join.order_by(*_finding_order(sort))
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
@@ -304,3 +363,46 @@ async def triage_finding_db(
         db, workspace_id=workspace_id, resource_type="finding", resource_id=rec.id
     )
     return serialize_finding_detail(rec, svc, trail)
+
+
+async def export_findings_rows(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    q: str | None = None,
+    status: str | None = None,
+    severity: str | None = None,
+    kev_only: bool = False,
+    sla_overdue: bool = False,
+    service_id: str | None = None,
+    scanner_name: str | None = None,
+    min_epss: float | None = None,
+    age_bucket: str | None = None,
+    sort: str = "risk",
+    limit: int = 5000,
+) -> list[dict[str, Any]]:
+    """Same filters as list_findings, but for the CSV export. One builder, so the file and the
+    table can never disagree."""
+    now = utcnow()
+    conditions = _finding_conditions(
+        workspace_id=workspace_id,
+        q=q,
+        status=status,
+        severity=severity,
+        kev_only=kev_only,
+        sla_overdue=sla_overdue,
+        service_id=service_id,
+        scanner_name=scanner_name,
+        min_epss=min_epss,
+        age_bucket=age_bucket,
+        now=now,
+    )
+    stmt = (
+        select(Finding, Service)
+        .join(Service, Service.id == Finding.service_id)
+        .where(*conditions)
+        .order_by(*_finding_order(sort))
+        .limit(limit)
+    )
+    rows = (await db.execute(stmt)).all()
+    return [serialize_finding_summary(f, s, now) for f, s in rows]

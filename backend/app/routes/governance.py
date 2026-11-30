@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
@@ -12,7 +13,7 @@ from app.core.database import get_db
 from app.core.rbac import Permission, require_permission
 from app.models.domain import PolicyGate, ScanRun, WorkspaceMembership
 from app.services.storage_service import StorageError, get_storage_adapter
-from app.services.audit_service import append_audit_log, list_audit_logs as list_audit_logs_db
+from app.services.audit_service import append_audit_log, list_audit_logs as list_audit_logs_db, query_audit_logs
 from app.services.in_app_notification_service import emit_workspace_notification
 from app.services.ingest_service import list_scan_runs as list_scan_runs_db, trigger_scan_run as trigger_scan_run_db
 from app.services.settings_service import utcnow
@@ -231,20 +232,54 @@ async def remove_member(
 async def list_audit_logs(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    action: str | None = Query(default=None, max_length=120),
+    actor_email: str | None = Query(default=None, max_length=200),
+    resource_type: str | None = Query(default=None, max_length=80),
+    date_from: datetime | None = Query(default=None),
+    date_to: datetime | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.AUDIT_READ)),
 ) -> dict[str, Any]:
-    items = await list_audit_logs_db(db, workspace_id=ctx.workspace_id, limit=limit, offset=offset)
-    return {"items": items}
+    return await query_audit_logs(
+        db,
+        workspace_id=ctx.workspace_id,
+        action=action,
+        actor_email=actor_email,
+        resource_type=resource_type,
+        date_from=date_from,
+        date_to=date_to,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/scan-runs")
 async def list_scan_runs(
-    limit: int = Query(default=50, ge=1, le=200),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200),
+    service_id: str | None = Query(default=None),
+    gate_decision: Literal["FAIL", "PASS", "WARN"] | None = Query(default=None),
+    status: str | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=200),
+    date_from: datetime | None = Query(default=None),
+    date_to: datetime | None = Query(default=None),
+    sort: Literal["newest", "oldest", "gate"] = Query(default="newest"),
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.SCANS_READ)),
 ) -> dict[str, Any]:
-    return {"items": await list_scan_runs_db(db, ctx.workspace_id, limit=limit)}
+    return await list_scan_runs_db(
+        db,
+        ctx.workspace_id,
+        page=page,
+        page_size=page_size,
+        service_id=service_id,
+        gate_decision=gate_decision,
+        status=status,
+        q=q,
+        date_from=date_from,
+        date_to=date_to,
+        sort=sort,
+    )
 
 
 @router.get("/scan-runs/{run_id}")

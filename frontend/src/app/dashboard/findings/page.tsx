@@ -8,6 +8,7 @@ import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FindingDetailDrawer, type FindingItem, type FindingStatus } from '@/features/findings/finding-detail-drawer';
 import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
@@ -16,6 +17,16 @@ import type { DictKey, Translator } from '@/lib/i18n/config';
 import { usePermissions } from '@/lib/permissions';
 
 type FilterPreset = 'all_open' | 'kev' | 'high_epss' | 'sla_overdue' | 'risk_accepted';
+
+const SORT_OPTIONS: { value: string; labelKey: DictKey }[] = [
+  { value: 'risk', labelKey: 'flex.findings.sort.risk' },
+  { value: 'epss', labelKey: 'flex.findings.sort.epss' },
+  { value: 'cvss', labelKey: 'flex.findings.sort.cvss' },
+  { value: 'newest', labelKey: 'flex.findings.sort.newest' },
+  { value: 'oldest', labelKey: 'flex.findings.sort.oldest' },
+  { value: 'sla', labelKey: 'flex.findings.sort.sla' },
+  { value: 'severity', labelKey: 'flex.findings.sort.severity' }
+];
 
 const QUICK_CHIPS: { id: FilterPreset; labelKey: DictKey }[] = [
   { id: 'all_open', labelKey: 'pagesA.findings.chip.allOpen' },
@@ -51,6 +62,19 @@ function FindingsContent() {
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [items, setItems] = useState<FindingItem[]>([]);
   const [total, setTotal] = useState(0);
+  const [views, setViews] = useState<{ id: string; name: string; query: Record<string, string>; is_shared: boolean }[]>([]);
+  const [viewName, setViewName] = useState('');
+  const [savingView, setSavingView] = useState(false);
+
+  const loadViews = useCallback(async () => {
+    const res = await apiFetch('/api/v1/views?scope=findings').catch(() => null);
+    if (res?.ok) {
+      const data = await res.json();
+      setViews(data.items ?? []);
+    }
+  }, []);
+
+
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<FindingItem | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<number>(0);
@@ -60,6 +84,9 @@ function FindingsContent() {
 
   const qParam = searchParams.get('q');
   const kevParam = searchParams.get('kev_only') === 'true' || searchParams.get('kev') === 'true';
+  const pageParam = Math.max(Number(searchParams.get('page') ?? '1') || 1, 1);
+  const sizeParam = Number(searchParams.get('page_size') ?? '20') || 20;
+  const sortParam = (searchParams.get('sort') ?? 'risk') as 'risk' | 'epss' | 'cvss' | 'newest' | 'oldest' | 'sla' | 'severity';
   const overdueParam = searchParams.get('sla_overdue') === 'true';
   const minEpssParam = searchParams.get('min_epss');
   const statusParam = searchParams.get('status');
@@ -84,8 +111,11 @@ function FindingsContent() {
     if (ageBucketParam) params.set('age_bucket', ageBucketParam);
     if (severityParam) params.set('severity', severityParam);
     if (serviceParam) params.set('service_id', serviceParam);
+    params.set('sort', sortParam);
+    params.set('page', String(pageParam));
+    params.set('page_size', String(sizeParam));
     return params.toString();
-  }, [ageBucketParam, kevParam, minEpssParam, overdueParam, qParam, serviceParam, severityParam, statusParam]);
+  }, [ageBucketParam, kevParam, minEpssParam, overdueParam, qParam, serviceParam, severityParam, statusParam, sortParam, pageParam, sizeParam]);
 
   const fetchFindingsSilent = useCallback(async (qs: string) => {
     if (inFlightRef.current) return;
@@ -209,6 +239,60 @@ function FindingsContent() {
     setItems((prev) => prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)));
   }
 
+  function setParams(patch: Record<string, string | null>) {
+    const next = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null || value === '') next.delete(key);
+      else next.set(key, value);
+    }
+    // Any filter change restarts at page 1 unless the change is the page itself.
+    if (!('page' in patch)) next.delete('page');
+    router.replace(`/dashboard/findings?${next.toString()}`);
+  }
+
+  const totalPages = Math.max(Math.ceil(total / sizeParam), 1);
+
+  async function saveView() {
+    const name = viewName.trim();
+    if (!name) return;
+    setSavingView(true);
+    const res = await apiFetch('/api/v1/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        scope: 'findings',
+        query: Object.fromEntries(new URLSearchParams(queryString).entries())
+      })
+    }).catch(() => null);
+    if (res?.ok) {
+      toast.success(t('flex.findings.views.saved'));
+      setViewName('');
+      await loadViews();
+    } else {
+      toast.error(t('flex.findings.views.saveFailed'));
+    }
+    setSavingView(false);
+  }
+
+  function applyView(viewQuery: Record<string, string>) {
+    const next = new URLSearchParams();
+    for (const [key, value] of Object.entries(viewQuery ?? {})) next.set(key, String(value));
+    router.replace(`/dashboard/findings?${next.toString()}`);
+  }
+
+  async function deleteView(id: string) {
+    const res = await apiFetch(`/api/v1/views/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) {
+      toast.success(t('flex.findings.views.deleted'));
+      await loadViews();
+    }
+  }
+
+  function downloadCsv() {
+    window.open(`/api/backend/api/v1/findings/export?${queryString}`, '_blank');
+  }
+
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-4'>
@@ -268,6 +352,85 @@ function FindingsContent() {
             />
             <Button type='submit' variant='secondary'>{t('pagesA.findings.actions.filter')}</Button>
           </form>
+        </div>
+
+        <div className='flex flex-wrap items-center gap-2'>
+          <label className='text-muted-foreground flex items-center gap-2 text-xs'>
+            {t('flex.findings.sort.label')}
+            <select
+              aria-label={t('flex.findings.sort.label')}
+              value={sortParam}
+              onChange={(e) => setParams({ sort: e.target.value })}
+              className='border-input bg-background h-8 rounded-md border px-2 text-sm'
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {t(option.labelKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className='text-muted-foreground flex items-center gap-2 text-xs'>
+            {t('flex.findings.pageSize.label')}
+            <select
+              aria-label={t('flex.findings.pageSize.label')}
+              value={String(sizeParam)}
+              onChange={(e) => setParams({ page_size: e.target.value })}
+              className='border-input bg-background h-8 rounded-md border px-2 text-sm'
+            >
+              {[20, 50, 100].map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+          </label>
+          <Button size='sm' variant='outline' onClick={downloadCsv}>
+            {t('flex.findings.csv')}
+          </Button>
+          <div className='ml-auto flex flex-wrap items-center gap-2'>
+            <Input
+              value={viewName}
+              onChange={(e) => setViewName(e.target.value)}
+              placeholder={t('flex.findings.views.namePlaceholder')}
+              className='h-8 w-40'
+              onFocus={() => void loadViews()}
+            />
+            <Button
+              size='sm'
+              variant='secondary'
+              disabled={savingView || viewName.trim().length === 0}
+              onClick={() => void saveView()}
+            >
+              {t('flex.findings.views.save')}
+            </Button>
+            {views.length > 0 && (
+              <select
+                aria-label={t('flex.findings.views.label')}
+                value=''
+                onFocus={() => void loadViews()}
+                onChange={(e) => {
+                  const found = views.find((view) => view.id === e.target.value);
+                  if (found) applyView(found.query);
+                }}
+                className='border-input bg-background h-8 max-w-44 rounded-md border px-2 text-sm'
+              >
+                <option value=''>{t('flex.findings.views.label')}</option>
+                {views.map((view) => (
+                  <option key={view.id} value={view.id}>{view.name}</option>
+                ))}
+              </select>
+            )}
+            {views.map((view) => (
+              <Button
+                key={view.id}
+                size='sm'
+                variant='ghost'
+                title={`${t('flex.findings.views.delete')}: ${view.name}`}
+                onClick={() => void deleteView(view.id)}
+              >
+                x
+              </Button>
+            ))}
+          </div>
         </div>
 
         {(ageBucketParam || severityParam || serviceParam) && (
@@ -348,6 +511,32 @@ function FindingsContent() {
               )}
             </TableBody>
           </Table>
+        </div>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <p className='text-muted-foreground text-xs tabular-nums'>
+            {t('flex.findings.pager.showing', { shown: items.length, total })}
+          </p>
+          <div className='flex items-center gap-2'>
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={pageParam <= 1}
+              onClick={() => setParams({ page: String(pageParam - 1) })}
+            >
+              {t('flex.findings.pager.prev')}
+            </Button>
+            <span className='text-muted-foreground text-xs tabular-nums'>
+              {t('flex.findings.pager.of', { page: pageParam, pages: totalPages })}
+            </span>
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={pageParam >= totalPages}
+              onClick={() => setParams({ page: String(pageParam + 1) })}
+            >
+              {t('flex.findings.pager.next')}
+            </Button>
+          </div>
         </div>
       </div>
 

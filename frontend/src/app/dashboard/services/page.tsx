@@ -57,6 +57,7 @@ export default function ServicesPage() {
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [items, setItems] = useState<ServiceItem[]>([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -232,6 +233,11 @@ export default function ServicesPage() {
     void loadServices();
   }
 
+  const searchTerm = search.trim().toLowerCase();
+  const shown = searchTerm
+    ? items.filter((row: ServiceItem) => JSON.stringify(row).toLowerCase().includes(searchTerm))
+    : items;
+
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-6'>
@@ -287,8 +293,16 @@ export default function ServicesPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>
-            {items.map((svc) => (
+          <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>            <div className='md:col-span-2 lg:col-span-3'>
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('flex.search.services')}
+                className='max-w-sm'
+              />
+            </div>
+
+            {shown.map((svc) => (
               <Card key={svc.id} className='flex flex-col justify-between'>
                 <CardHeader className='space-y-1.5'>
                   <div className='flex items-start justify-between gap-2'>

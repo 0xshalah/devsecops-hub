@@ -55,6 +55,7 @@ export default function MCPTokensPage() {
   const { can, me } = usePermissions();
   const canManage = can('connectors:write');
   const [tokens, setTokens] = useState<MCPTokenRow[]>([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState('');
@@ -200,6 +201,11 @@ export default function MCPTokensPage() {
     );
   }
 
+  const searchTerm = search.trim().toLowerCase();
+  const shownTokens = searchTerm
+    ? tokens.filter((row: MCPTokenRow) => JSON.stringify(row).toLowerCase().includes(searchTerm))
+    : tokens;
+
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-6'>
@@ -238,6 +244,12 @@ export default function MCPTokensPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('flex.search.mcpTokens')}
+              className='mb-2 max-w-sm'
+            />
             <div className='overflow-x-auto rounded-md border'>
               <table className='w-full text-left text-sm'>
                 <thead className='bg-muted/50 text-muted-foreground text-xs uppercase'>
@@ -258,14 +270,14 @@ export default function MCPTokensPage() {
                         {t('pagesD.mcp.loading')}
                       </td>
                     </tr>
-                  ) : tokens.length === 0 ? (
+                  ) : shownTokens.length === 0 ? (
                     <tr>
                       <td colSpan={7} className='text-muted-foreground px-3 py-8 text-center'>
                         {t('pagesD.mcp.empty')}
                       </td>
                     </tr>
                   ) : (
-                    tokens.map((tok) => (
+                    shownTokens.map((tok) => (
                       <tr key={tok.id}>
                         <td className='px-3 py-2.5 font-medium'>{tok.name}</td>
                         <td className='px-3 py-2.5 font-mono text-xs'>{tok.token_prefix}...</td>

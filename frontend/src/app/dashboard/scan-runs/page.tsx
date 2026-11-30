@@ -84,6 +84,53 @@ export default function ScanRunsPage() {
   const [sarifGitSha, setSarifGitSha] = useState('');
   const [sarifFile, setSarifFile] = useState<File | null>(null);
   const [sarifUploading, setSarifUploading] = useState(false);
+  const [runTotal, setRunTotal] = useState(0);
+  const [runPage, setRunPage] = useState(1);
+  const [filterService, setFilterService] = useState('');
+  const [filterGate, setFilterGate] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterQ, setFilterQ] = useState('');
+  const [filterFrom, setFilterFrom] = useState('');
+  const [filterTo, setFilterTo] = useState('');
+  const [filterSort, setFilterSort] = useState<'newest' | 'oldest' | 'gate'>('newest');
+
+  function runQuery(page: number) {
+    const params = new URLSearchParams();
+    if (filterService) params.set('service_id', filterService);
+    if (filterGate) params.set('gate_decision', filterGate);
+    if (filterStatus) params.set('status', filterStatus);
+    if (filterQ.trim()) params.set('q', filterQ.trim());
+    if (filterFrom) params.set('date_from', new Date(`${filterFrom}T00:00:00Z`).toISOString());
+    if (filterTo) params.set('date_to', new Date(`${filterTo}T23:59:59Z`).toISOString());
+    params.set('sort', filterSort);
+    params.set('page', String(page));
+    params.set('page_size', '50');
+    return params.toString();
+  }
+
+  const loadFilteredRuns = useCallback(
+    async (page: number) => {
+      setLoading(true);
+      try {
+        const res = await apiFetch(`/api/v1/scan-runs?${runQuery(page)}`).catch(() => null);
+        if (res?.ok) {
+          const data = await res.json();
+          setRuns(data.items ?? []);
+          setRunTotal(Number(data.total ?? (data.items ?? []).length));
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filterService, filterGate, filterStatus, filterQ, filterFrom, filterTo, filterSort]
+  );
+
+  useEffect(() => {
+    if (permLoading || !canRead) return;
+    void loadFilteredRuns(runPage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadFilteredRuns, runPage, permLoading, canRead]);
 
   const fetchRuns = useCallback(async () => {
     setLoading(true);
@@ -332,6 +379,94 @@ export default function ScanRunsPage() {
           </div>
         </div>
 
+        <div className='flex flex-wrap items-end gap-2'>
+          <label className='text-muted-foreground flex flex-col gap-1 text-xs'>
+            {t('flex.scanRuns.filter.service')}
+            <select
+              aria-label={t('flex.scanRuns.filter.service')}
+              value={filterService}
+              onChange={(e) => { setFilterService(e.target.value); setRunPage(1); }}
+              className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            >
+              <option value=''>{t('flex.scanRuns.filter.allServices')}</option>
+              {services.map((svc) => (
+                <option key={svc.id} value={svc.id}>{svc.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className='text-muted-foreground flex flex-col gap-1 text-xs'>
+            {t('flex.scanRuns.filter.gate')}
+            <select
+              aria-label={t('flex.scanRuns.filter.gate')}
+              value={filterGate}
+              onChange={(e) => { setFilterGate(e.target.value); setRunPage(1); }}
+              className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            >
+              <option value=''>{t('flex.scanRuns.filter.allGates')}</option>
+              <option value='FAIL'>FAIL</option>
+              <option value='WARN'>WARN</option>
+              <option value='PASS'>PASS</option>
+            </select>
+          </label>
+          <label className='text-muted-foreground flex flex-col gap-1 text-xs'>
+            {t('flex.scanRuns.filter.status')}
+            <input
+              aria-label={t('flex.scanRuns.filter.status')}
+              value={filterStatus}
+              onChange={(e) => { setFilterStatus(e.target.value); setRunPage(1); }}
+              placeholder={t('flex.scanRuns.filter.allStatuses')}
+              className="border-input bg-background h-8 rounded-md border px-2 text-sm w-32"
+            />
+          </label>
+          <label className='text-muted-foreground flex flex-col gap-1 text-xs'>
+            {t('flex.scanRuns.filter.q')}
+            <input
+              aria-label={t('flex.scanRuns.filter.q')}
+              value={filterQ}
+              onChange={(e) => { setFilterQ(e.target.value); setRunPage(1); }}
+              placeholder={t('flex.scanRuns.filter.qPlaceholder')}
+              className="border-input bg-background h-8 rounded-md border px-2 text-sm w-48"
+            />
+          </label>
+          <label className='text-muted-foreground flex flex-col gap-1 text-xs'>
+            {t('flex.scanRuns.filter.from')}
+            <input type='date' value={filterFrom} onChange={(e) => { setFilterFrom(e.target.value); setRunPage(1); }} className="border-input bg-background h-8 rounded-md border px-2 text-sm" />
+          </label>
+          <label className='text-muted-foreground flex flex-col gap-1 text-xs'>
+            {t('flex.scanRuns.filter.to')}
+            <input type='date' value={filterTo} onChange={(e) => { setFilterTo(e.target.value); setRunPage(1); }} className="border-input bg-background h-8 rounded-md border px-2 text-sm" />
+          </label>
+          <label className='text-muted-foreground flex flex-col gap-1 text-xs'>
+            {t('flex.findings.sort.label')}
+            <select
+              aria-label={t('flex.findings.sort.label')}
+              value={filterSort}
+              onChange={(e) => { setFilterSort(e.target.value as 'newest' | 'oldest' | 'gate'); setRunPage(1); }}
+              className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            >
+              <option value='newest'>{t('flex.scanRuns.sort.newest')}</option>
+              <option value='oldest'>{t('flex.scanRuns.sort.oldest')}</option>
+              <option value='gate'>{t('flex.scanRuns.sort.gate')}</option>
+            </select>
+          </label>
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={() => {
+              setFilterService('');
+              setFilterGate('');
+              setFilterStatus('');
+              setFilterQ('');
+              setFilterFrom('');
+              setFilterTo('');
+              setFilterSort('newest');
+              setRunPage(1);
+            }}
+          >
+            {t('flex.scanRuns.filter.reset')}
+          </Button>
+        </div>
+
         {notice && (
           <p className='text-destructive rounded-md border px-3 py-2 text-sm'>
             {t('pagesB.scanRuns.notice.sarifUnavailable')}
@@ -407,6 +542,28 @@ export default function ScanRunsPage() {
                 </TableBody>
               </Table>
             )}
+            <div className='mt-3 flex flex-wrap items-center justify-between gap-2'>
+              <p className='text-muted-foreground text-xs tabular-nums'>
+                {t('flex.scanRuns.pager.showing', { shown: runs.length, total: runTotal })}
+              </p>
+              <div className='flex items-center gap-2'>
+                <Button size='sm' variant='outline' disabled={runPage <= 1} onClick={() => setRunPage(runPage - 1)}>
+                  {t('flex.findings.pager.prev')}
+                </Button>
+                <span className='text-muted-foreground text-xs tabular-nums'>
+                  {t('flex.findings.pager.of', { page: runPage, pages: Math.max(Math.ceil(runTotal / 50), 1) })}
+                </span>
+                <Button
+                  size='sm'
+                  variant='outline'
+                  disabled={runPage >= Math.max(Math.ceil(runTotal / 50), 1)}
+                  onClick={() => setRunPage(runPage + 1)}
+                >
+                  {t('flex.findings.pager.next')}
+                </Button>
+              </div>
+            </div>
+
           </CardContent>
         </Card>
 

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.domain import AuditLog
@@ -88,3 +88,51 @@ async def list_audit_logs(
     stmt = stmt.order_by(desc(AuditLog.created_at)).offset(offset).limit(min(limit, 500))
     rows = (await db.execute(stmt)).scalars().all()
     return [serialize_audit_log(r) for r in rows]
+
+
+async def query_audit_logs(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    action: str | None = None,
+    actor_email: str | None = None,
+    resource_type: str | None = None,
+    resource_id: str | None = None,
+    date_from: Any = None,
+    date_to: Any = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Filterable, counted audit trail. `action` matches as a prefix so "connector." returns
+    every connector event without listing them one by one."""
+    conditions = [AuditLog.workspace_id == workspace_id]
+    if action:
+        conditions.append(AuditLog.action.like(f"{action}%"))
+    if actor_email:
+        conditions.append(AuditLog.actor_email.ilike(f"%{actor_email}%"))
+    if resource_type:
+        conditions.append(AuditLog.resource_type == resource_type)
+    if resource_id:
+        conditions.append(AuditLog.resource_id == resource_id)
+    if date_from is not None:
+        conditions.append(AuditLog.created_at >= date_from)
+    if date_to is not None:
+        conditions.append(AuditLog.created_at <= date_to)
+
+    total = int(
+        (await db.execute(select(func.count(AuditLog.id)).where(*conditions))).scalar() or 0
+    )
+    stmt = (
+        select(AuditLog)
+        .where(*conditions)
+        .order_by(desc(AuditLog.created_at))
+        .offset(max(offset, 0))
+        .limit(min(limit, 500))
+    )
+    rows = (await db.execute(stmt)).scalars().all()
+    return {
+        "items": [serialize_audit_log(r) for r in rows],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }

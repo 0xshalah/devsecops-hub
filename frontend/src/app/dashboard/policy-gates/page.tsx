@@ -44,6 +44,7 @@ export default function PolicyGatesPage() {
   const canWrite = can('policies:write');
 
   const [items, setItems] = useState<PolicyGateItem[]>([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -198,6 +199,11 @@ export default function PolicyGatesPage() {
     }
   }
 
+  const searchTerm = search.trim().toLowerCase();
+  const shown = searchTerm
+    ? items.filter((row: PolicyGateItem) => JSON.stringify(row).toLowerCase().includes(searchTerm))
+    : items;
+
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-6'>
@@ -245,7 +251,15 @@ export default function PolicyGatesPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSave} className='space-y-4'>
-                <div className='grid gap-4 md:grid-cols-2'>
+                <div className='grid gap-4 md:grid-cols-2'>            <div className='md:col-span-2'>
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('flex.search.policies')}
+                className='max-w-sm'
+              />
+            </div>
+
                   <div className='space-y-1.5'>
                     <Label htmlFor='pol-name'>{t('pagesC.policyGates.form.name')}</Label>
                     <Input
@@ -335,7 +349,7 @@ export default function PolicyGatesPage() {
           </Card>
         ) : (
           <div className='grid gap-4 md:grid-cols-2'>
-            {items.map((pol) => (
+            {shown.map((pol) => (
               <Card key={pol.id}>
                 <CardHeader className='flex flex-row items-start justify-between gap-3 space-y-0'>
                   <div>

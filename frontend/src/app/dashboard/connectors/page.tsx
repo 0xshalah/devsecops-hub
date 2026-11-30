@@ -44,6 +44,7 @@ export default function ConnectorsPage() {
   const canOperate = can('connectors:operate');
   const canWrite = can('connectors:write');
   const [items, setItems] = useState<ConnectorCardItem[]>([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
@@ -300,6 +301,11 @@ export default function ConnectorsPage() {
     setTriggering(false);
   }
 
+  const searchTerm = search.trim().toLowerCase();
+  const shown = searchTerm
+    ? items.filter((row: ConnectorCardItem) => JSON.stringify(row).toLowerCase().includes(searchTerm))
+    : items;
+
   return (
     <PageContainer>
       <div className='flex flex-1 flex-col space-y-6'>
@@ -329,7 +335,15 @@ export default function ConnectorsPage() {
           </Card>
         ) : (
           <div className='grid gap-4 md:grid-cols-2'>
-            {items.map((item) => (
+            <div className='md:col-span-2'>
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('flex.search.connectors')}
+                className='max-w-sm'
+              />
+            </div>
+            {shown.map((item) => (
               <Card key={item.id} className='flex flex-col justify-between'>
                 <CardHeader className='flex flex-row items-start justify-between gap-2'>
                   <div>

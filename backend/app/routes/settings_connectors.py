@@ -60,6 +60,8 @@ class SettingsPatchRequest(BaseModel):
     composite_risk_weights: dict[str, float] | None = None
     sla_targets_days: dict[str, int] | None = None
     max_risk_acceptance_days: int | None = Field(default=None, ge=1, le=365)
+    block_on_kev: bool | None = None
+    block_on_critical_count: int | None = Field(default=None, ge=0, le=1000)
     allow_private_connector_hosts: list[str] | None = None
     notification_routing: dict[str, bool] | None = None
     webhook_signing_secret: str | None = Field(default=None, min_length=16, max_length=256)

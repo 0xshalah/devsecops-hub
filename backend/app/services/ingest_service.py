@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, case, desc, func, select
+from sqlalchemy import and_, asc, case, desc, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
@@ -502,37 +502,98 @@ async def ingest_sarif_run(
 
 
 async def list_scan_runs(
-    db: AsyncSession, workspace_id: str, *, limit: int = 50
-) -> list[dict[str, Any]]:
+    db: AsyncSession,
+    workspace_id: str,
+    *,
+    page: int = 1,
+    page_size: int = 50,
+    service_id: str | None = None,
+    gate_decision: str | None = None,
+    status: str | None = None,
+    q: str | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+    sort: str = "newest",
+) -> dict[str, Any]:
+    """Filtered, paged scan runs. The dashboard used to show the newest 50 with no way to ask
+    "which FAILs did service X have last week", which is the first question anyone asks."""
+    conditions = [ScanRun.workspace_id == workspace_id]
+    if service_id:
+        conditions.append(ScanRun.service_id == service_id)
+    if gate_decision:
+        conditions.append(ScanRun.gate_decision == gate_decision.upper())
+    if status:
+        conditions.append(ScanRun.status == status)
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        conditions.append(
+            or_(
+                ScanRun.scanner_name.ilike(pattern),
+                ScanRun.branch.ilike(pattern),
+                ScanRun.commit_sha.ilike(pattern),
+                ScanRun.external_run_id.ilike(pattern),
+                Service.name.ilike(pattern),
+            )
+        )
+    if date_from is not None:
+        conditions.append(ScanRun.created_at >= date_from)
+    if date_to is not None:
+        conditions.append(ScanRun.created_at <= date_to)
+
+    key = (sort or "newest").lower()
+    if key == "oldest":
+        order = [asc(ScanRun.created_at)]
+    elif key == "gate":
+        order = [asc(ScanRun.gate_decision), desc(ScanRun.created_at)]
+    else:
+        order = [desc(ScanRun.created_at)]
+
+    total = int(
+        (
+            await db.execute(
+                select(func.count(ScanRun.id))
+                .join(Service, Service.id == ScanRun.service_id)
+                .where(*conditions)
+            )
+        ).scalar()
+        or 0
+    )
+
     stmt = (
         select(ScanRun, Service.name.label("service_name"))
         .join(Service, Service.id == ScanRun.service_id)
-        .where(ScanRun.workspace_id == workspace_id)
-        .order_by(desc(ScanRun.created_at))
-        .limit(min(limit, 200))
+        .where(*conditions)
+        .order_by(*order)
+        .offset(max(page - 1, 0) * page_size)
+        .limit(min(page_size, 200))
     )
     rows = (await db.execute(stmt)).all()
-    return [
-        {
-            "id": run.id,
-            "service_id": run.service_id,
-            "service_name": svc_name,
-            "provider": run.provider,
-            "external_run_id": run.external_run_id,
-            "scanner_name": run.scanner_name,
-            "branch": run.branch,
-            "git_sha": run.commit_sha or "",
-            "status": run.status,
-            "gate_decision": run.gate_decision,
-            "findings_count": run.findings_count,
-            "sarif_archive_status": run.sarif_archive_status,
-            "sarif_size_bytes": run.sarif_size_bytes,
-            "sarif_sha256": run.sarif_sha256,
-            "started_at": run.started_at.isoformat() if run.started_at else None,
-            "updated_at": run.updated_at.isoformat() if run.updated_at else None,
-        }
-        for run, svc_name in rows
-    ]
+    return {
+        "items": [
+            {
+                "id": run.id,
+                "service_id": run.service_id,
+                "service_name": svc_name,
+                "provider": run.provider,
+                "external_run_id": run.external_run_id,
+                "scanner_name": run.scanner_name,
+                "branch": run.branch,
+                "git_sha": run.commit_sha or "",
+                "status": run.status,
+                "gate_decision": run.gate_decision,
+                "findings_count": run.findings_count,
+                "sarif_archive_status": run.sarif_archive_status,
+                "sarif_size_bytes": run.sarif_size_bytes,
+                "sarif_sha256": run.sarif_sha256,
+                "started_at": run.started_at.isoformat() if run.started_at else None,
+                "updated_at": run.updated_at.isoformat() if run.updated_at else None,
+            }
+            for run, svc_name in rows
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
 
 
 async def trigger_scan_run(
