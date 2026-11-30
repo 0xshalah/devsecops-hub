@@ -2,10 +2,10 @@ aiosqlite==0.21.0
 alembic==1.14.1
 asyncpg==0.30.0
 pwdlib[argon2]==0.2.1
-cryptography==44.0.1
+cryptography==50.0.2
 email-validator==2.3.0
 fastapi==0.165.0
-fpdf2==2.8.3
+fpdf2==2.8.8
 httpx==0.28.1
 pydantic==2.14.1
 pydantic-settings==2.8.1
