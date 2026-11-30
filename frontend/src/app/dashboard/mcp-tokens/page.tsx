@@ -58,6 +58,7 @@ export default function MCPTokensPage() {
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState('');
+  const [tokenPage, setTokenPage] = useState(1);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
@@ -227,6 +228,9 @@ export default function MCPTokensPage() {
         .filter((row: MCPTokenRow) => (statusFilter ? row.status === statusFilter : true))
         .filter((row: MCPTokenRow) => JSON.stringify(row).toLowerCase().includes(searchTerm))
     : tokens.filter((row: MCPTokenRow) => (statusFilter ? row.status === statusFilter : true));
+  const TOKEN_PAGE_SIZE = 10;
+  const tokenPageCount = Math.max(Math.ceil(shownTokens.length / TOKEN_PAGE_SIZE), 1);
+  const pagedTokens = shownTokens.slice((tokenPage - 1) * TOKEN_PAGE_SIZE, tokenPage * TOKEN_PAGE_SIZE);
 
   return (
     <PageContainer>
@@ -338,7 +342,7 @@ export default function MCPTokensPage() {
                       </td>
                     </tr>
                   ) : (
-                    shownTokens.map((tok) => (
+                    pagedTokens.map((tok) => (
                       <tr key={tok.id}>
                         <td className='px-3 py-2'>
                           <input
@@ -394,6 +398,22 @@ export default function MCPTokensPage() {
                   )}
                 </tbody>
               </table>
+            <div className='mt-2 flex items-center justify-between'>
+              <p className='text-muted-foreground text-xs tabular-nums'>
+                {t('flex.scanRuns.pager.showing', { shown: pagedTokens.length, total: shownTokens.length })}
+              </p>
+              <div className='flex items-center gap-2'>
+                <Button size='sm' variant='outline' disabled={tokenPage <= 1} onClick={() => setTokenPage(tokenPage - 1)}>
+                  {t('flex.findings.pager.prev')}
+                </Button>
+                <span className='text-muted-foreground text-xs tabular-nums'>
+                  {t('flex.findings.pager.of', { page: tokenPage, pages: tokenPageCount })}
+                </span>
+                <Button size='sm' variant='outline' disabled={tokenPage >= tokenPageCount} onClick={() => setTokenPage(tokenPage + 1)}>
+                  {t('flex.findings.pager.next')}
+                </Button>
+              </div>
+            </div>
             </div>
           </CardContent>
         </Card>
