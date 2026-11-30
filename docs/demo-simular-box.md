@@ -113,3 +113,14 @@ provider untuk ujung itu saja.
 2. Di box: `cat /workspace/jenkins_url.txt`, lalu bandingkan dengan `base_url` connector di hub.
 3. Build tetap hijau walau ingest gagal (skrip sengaja non-fatal), dan `box-sca.sarif` tersimpan
    untuk dikirim ulang manual.
+
+## Sebelum demo (wajib)
+
+```bash
+bash scripts/demo/reset-tunnels.sh      # matikan supervisor ganda, nyalakan satu
+cat scripts/demo/hub_url.txt            # URL hub yang baru
+```
+
+Lalu di box, samakan `HUB=` di tiga skrip (`jenkins-tunnel.sh`, `dsh-ingest-demo.sh`,
+`flush-pending.sh`) dengan URL itu dan restart supervisor-nya. Dua supervisor per ujung adalah
+penyebab 502 yang paling sering dan paling membingungkan.
