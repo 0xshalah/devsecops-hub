@@ -55,3 +55,8 @@ Thumbs.db
 
 # CI artifacts
 backend/build-reports/
+
+# demo runtime artifacts
+scripts/demo/*.log
+scripts/demo/*.out
+scripts/demo/hub_url.txt
