@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
 import { apiFetch } from '@/lib/auth-client';
+import { downloadCsv } from '@/lib/csv';
 import { usePermissions } from '@/lib/permissions';
 
 type ExposureTier = 'internet_facing_prod' | 'internal_prod' | 'staging' | 'dev';
@@ -60,6 +61,7 @@ export default function ServicesPage() {
   const [search, setSearch] = useState('');
   const [exposure, setExposure] = useState('');
   const [sortBy, setSortBy] = useState<'name' | 'findings' | 'kev'>('name');
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -241,11 +243,34 @@ export default function ServicesPage() {
     .filter((row: ServiceItem) =>
       searchTerm ? JSON.stringify(row).toLowerCase().includes(searchTerm) : true
     )
-    .sort((a, b) => {
+    .toSorted((a, b) => {
       if (sortBy === 'findings') return b.open_findings_count - a.open_findings_count;
       if (sortBy === 'kev') return b.open_kev_count - a.open_kev_count;
       return a.name.localeCompare(b.name);
     });
+
+  const SERVICE_PAGE_SIZE = 12;
+  const pageCount = Math.max(Math.ceil(shown.length / SERVICE_PAGE_SIZE), 1);
+  const safePage = Math.min(page, pageCount);
+  const pagedServices = shown.slice((safePage - 1) * SERVICE_PAGE_SIZE, safePage * SERVICE_PAGE_SIZE);
+
+  function exportServices() {
+    downloadCsv(
+      `services.csv`,
+      ['name', 'exposure', 'owner_team', 'default_branch', 'repo_url', 'open_findings', 'open_kev', 'last_scan_verdict', 'last_scan_at'],
+      shown.map((row) => [
+        row.name,
+        row.exposure_tier,
+        row.owner_team ?? '',
+        row.default_branch,
+        row.repo_url ?? '',
+        row.open_findings_count,
+        row.open_kev_count,
+        row.last_scan_verdict ?? '',
+        row.last_scan_at ?? ''
+      ])
+    );
+  }
 
   return (
     <PageContainer>
@@ -276,6 +301,9 @@ export default function ServicesPage() {
                 {t('pagesB.common.reconnect')}
               </Button>
             )}
+            <Button size='sm' variant='outline' onClick={exportServices} disabled={shown.length === 0}>
+              {t('flex.services.csv')}
+            </Button>
             {canWrite && (
               <Button onClick={openAdd}>
                 <IconPlus className='mr-1.5 h-4 w-4' />
@@ -305,14 +333,20 @@ export default function ServicesPage() {
           <div className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>            <div className='md:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-2'>
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder={t('flex.search.services')}
                 className='max-w-sm'
               />
               <select
                 aria-label={t('flex.findings.sort.label')}
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as 'name' | 'findings' | 'kev')}
+                onChange={(e) => {
+                  setSortBy(e.target.value as 'name' | 'findings' | 'kev');
+                  setPage(1);
+                }}
                 className="border-input bg-background h-8 rounded-md border px-2 text-sm"
               >
                 <option value='name'>name</option>
@@ -322,7 +356,10 @@ export default function ServicesPage() {
               <select
                 aria-label={t('flex.services.exposure')}
                 value={exposure}
-                onChange={(e) => setExposure(e.target.value)}
+                onChange={(e) => {
+                  setExposure(e.target.value);
+                  setPage(1);
+                }}
                 className="border-input bg-background h-8 rounded-md border px-2 text-sm"
               >
                 <option value=''>{t('flex.services.anyExposure')}</option>
@@ -333,7 +370,7 @@ export default function ServicesPage() {
               </select>
             </div>
 
-            {shown.map((svc) => (
+            {pagedServices.map((svc) => (
               <Card key={svc.id} className='flex flex-col justify-between'>
                 <CardHeader className='space-y-1.5'>
                   <div className='flex items-start justify-between gap-2'>
@@ -415,6 +452,27 @@ export default function ServicesPage() {
                 </CardContent>
               </Card>
             ))}
+            <div className='md:col-span-2 lg:col-span-3 flex items-center justify-between border-t pt-3'>
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={safePage === 1}
+                onClick={() => setPage(Math.max(1, safePage - 1))}
+              >
+                {t('flex.services.pager.prev')}
+              </Button>
+              <span className='font-mono text-xs text-muted-foreground tabular-nums'>
+                {t('flex.services.pager.showing', { shown: pagedServices.length, total: shown.length })}
+              </span>
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={safePage >= pageCount}
+                onClick={() => setPage(Math.min(pageCount, safePage + 1))}
+              >
+                {t('flex.services.pager.next')}
+              </Button>
+            </div>
           </div>
         )}
 

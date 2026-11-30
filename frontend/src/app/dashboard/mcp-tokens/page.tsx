@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { apiFetch } from '@/lib/auth-client';
+import { downloadCsv } from '@/lib/csv';
 import type { DictKey } from '@/lib/i18n/config';
 import { buildMasterPrompt } from '@/lib/docs-content';
 import { usePermissions } from '@/lib/permissions';
@@ -58,6 +59,7 @@ export default function MCPTokensPage() {
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState('');
+  const [sortBy, setSortBy] = useState<'name' | 'status' | 'expires'>('name');
   const [tokenPage, setTokenPage] = useState(1);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -230,7 +232,28 @@ export default function MCPTokensPage() {
     : tokens.filter((row: MCPTokenRow) => (statusFilter ? row.status === statusFilter : true));
   const TOKEN_PAGE_SIZE = 10;
   const tokenPageCount = Math.max(Math.ceil(shownTokens.length / TOKEN_PAGE_SIZE), 1);
-  const pagedTokens = shownTokens.slice((tokenPage - 1) * TOKEN_PAGE_SIZE, tokenPage * TOKEN_PAGE_SIZE);
+  const sortedTokens = shownTokens.toSorted((a, b) => {
+    if (sortBy === 'status') return a.status.localeCompare(b.status);
+    if (sortBy === 'expires') return a.expires_at.localeCompare(b.expires_at);
+    return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  });
+  const pagedTokens = sortedTokens.slice((tokenPage - 1) * TOKEN_PAGE_SIZE, tokenPage * TOKEN_PAGE_SIZE);
+
+  function exportTokens() {
+    downloadCsv(
+      `mcp-tokens.csv`,
+      ['name', 'prefix', 'scopes', 'status', 'expires_at', 'last_used_at', 'created_at'],
+      sortedTokens.map((row) => [
+        row.name,
+        row.token_prefix,
+        row.scopes.join(' '),
+        row.status,
+        row.expires_at,
+        row.last_used_at ?? '',
+        row.created_at ?? ''
+      ])
+    );
+  }
 
   return (
     <PageContainer>
@@ -273,14 +296,20 @@ export default function MCPTokensPage() {
             <div className='mb-2 flex flex-wrap items-center gap-2'>
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setTokenPage(1);
+                }}
                 placeholder={t('flex.search.mcpTokens')}
                 className='max-w-sm'
               />
               <select
                 aria-label={t('flex.mcp.status')}
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setTokenPage(1);
+                }}
                 className="border-input bg-background h-8 rounded-md border px-2 text-sm"
               >
                 <option value=''>{t('flex.mcp.anyStatus')}</option>
@@ -288,6 +317,19 @@ export default function MCPTokensPage() {
                 <option value='revoked'>revoked</option>
                 <option value='expired'>expired</option>
               </select>
+              <select
+                aria-label={t('flex.mcp.sort')}
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'name' | 'status' | 'expires')}
+                className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+              >
+                <option value='name'>{t('flex.mcp.sort.name')}</option>
+                <option value='status'>{t('flex.mcp.sort.status')}</option>
+                <option value='expires'>{t('flex.mcp.sort.expires')}</option>
+              </select>
+              <Button size='sm' variant='outline' onClick={exportTokens} disabled={shownTokens.length === 0}>
+                {t('flex.mcp.csv')}
+              </Button>
             </div>
             {selectedIds.length > 0 && (
               <div className='mb-2 flex items-center justify-between rounded-md border px-3 py-2'>

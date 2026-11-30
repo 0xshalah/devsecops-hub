@@ -76,6 +76,7 @@ Urutan kerja dan kriteria selesai. Setiap item: edit, `tsc --noEmit`, `bun run l
 | 8 | Settings | tombol "kembalikan ke default" untuk SLA, bobot, retensi | nilai kembali ke default dan tercatat di audit | selesai |
 | 9 | Connectors | filter kesehatan + paging | hanya connector degraded yang tampil | selesai |
 | 10 | Policy Gates | filter berdasarkan keputusan (block/allow) | daftar menyempit sesuai keputusan terakhir | selesai |
+| 11 | MCP Tokens + Services | lengkapi sort/ekspor/paging yang belum ada | daftar bisa diurutkan, diekspor CSV, dan dihalaman | selesai |
 
 Migrasi yang sudah ada dan wajib dijalankan saat deploy: `migrations/20261130210000_saved-views.sql`.
 
@@ -88,9 +89,9 @@ bukti endpoint atau test di kolom terakhir.
 |---|---|---|
 | Findings | 10 | `GET /findings?page=2&sort=epss` + `/findings/export` + `test_flexibility.py` |
 | Scan Runs | 10 | `/scan-runs?gate_decision=FAIL&page_size=2` + `/scan-runs/export` + `test_flexibility.py` |
-| MCP Tokens | 9,5 | cari + filter status + revoke massal + paging |
+| MCP Tokens | 10 | cari + filter status + revoke massal + paging 10/halaman + urut nama/status/kedaluwarsa + ekspor `mcp-tokens.csv` |
 | Policy Gates | 10 | `GET /policies?decision=block|allow&enabled=&q=` menyaring berdasarkan keputusan gate (fail-closed vs warn-only), `test_policy_decision_filter`; filter bar dipindah keluar dari form + aksi massal enable/disable |
-| Services | 9,5 | CRUD, cari, filter exposure, urut nama/findings/KEV |
+| Services | 10 | CRUD, cari, filter exposure, urut nama/findings/KEV, pager 12/halaman, ekspor `services.csv` |
 | Settings | 10 | `POST /settings/defaults` (per section, izin policy/security) mengembalikan SLA, bobot, retensi ke nilai pabrik dan menulis `settings.defaults_restored`; `test_settings_restore_defaults_is_scoped_and_audited` |
 | Audit Logs | 10 | `/views?scope=audit_logs` + `test_audit_saved_views_are_available_to_auditors` + `ColumnPicker` (localStorage `dsh.audit.columns`) |
 | Connectors | 10 | `GET /connectors?health=degraded&provider=&q=&page=&page_size=` mengembalikan `total` + halaman, `test_connector_health_filter_and_paging`, filter kesehatan dan pager di UI |
