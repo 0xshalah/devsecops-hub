@@ -60,3 +60,6 @@ backend/build-reports/
 scripts/demo/*.log
 scripts/demo/*.out
 scripts/demo/hub_url.txt
+
+# superpowers plan workspace (local only)
+.superpowers/
