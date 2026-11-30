@@ -185,7 +185,7 @@ export const pagesCId: Record<keyof typeof pagesCEn, string> = {
   'pagesC.evidence.action.generate': 'Unduh Bukti {format}',
   'pagesC.evidence.action.generating': 'Membuat Paket...',
   'pagesC.evidence.error.export': 'Gagal bikin paket bukti.',
-  'pagesC.evidence.result.complete': 'Export selesai: {filename}',
+  'pagesC.evidence.result.complete': 'Ekspor selesai: {filename}',
   'pagesC.evidence.result.copySha': 'Salin SHA-256',
   'pagesC.evidence.included.title': 'Isi Tiap Paket',
   'pagesC.evidence.included.executive.title': '1. Postur Eksekutif & Kecepatan Remediasi',
@@ -200,18 +200,18 @@ export const pagesCId: Record<keyof typeof pagesCEn, string> = {
   'pagesC.evidence.included.audit.title': '4. Audit Trail Immutable & Checksum',
   'pagesC.evidence.included.audit.body':
     'Event export dicatat di audit_logs lengkap dengan header SHA-256 kriptografis.',
-  'pagesC.evidence.recent.title': 'Export Bukti Terbaru',
+  'pagesC.evidence.recent.title': 'Ekspor Bukti Terbaru',
   'pagesC.evidence.recent.description': 'Riwayat audit log paket compliance yang sudah dibuat.',
   'pagesC.evidence.recent.empty': 'Belum ada export bukti yang tercatat di audit log terbaru.',
   'pagesC.evidence.recent.window': 'rentang: {window}',
   'pagesC.evidence.recent.actorFallback': 'user',
 
   // ── Evidence export menu (shared component) ───────────────────────────────
-  'pagesC.exportMenu.trigger': 'Export Bukti',
+  'pagesC.exportMenu.trigger': 'Ekspor Bukti',
   'pagesC.exportMenu.exporting': 'Mengekspor...',
   'pagesC.exportMenu.downloadMarkdown': 'Unduh Markdown (.md)',
   'pagesC.exportMenu.downloadPdf': 'Unduh PDF (.pdf)',
   'pagesC.exportMenu.toast.exported': 'Bukti berhasil diekspor ({filename})',
   'pagesC.exportMenu.toast.exportedSha': 'Bukti berhasil diekspor ({filename}) · SHA-256: {sha}...',
-  'pagesC.exportMenu.toast.failed': 'Export bukti gagal (HTTP {status})'
+  'pagesC.exportMenu.toast.failed': 'Ekspor bukti gagal (HTTP {status})'
 };

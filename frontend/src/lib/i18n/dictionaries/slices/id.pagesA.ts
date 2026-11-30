@@ -6,13 +6,13 @@ import type { pagesAEn } from './en.pagesA';
  */
 export const pagesAId: Record<keyof typeof pagesAEn, string> = {
   // Findings: header
-  'pagesA.findings.title': 'Security Findings',
+  'pagesA.findings.title': 'Findings Keamanan',
   'pagesA.findings.subtitle': 'Diurutkan pakai RBVM Composite Risk Score · {count} findings cocok',
   'pagesA.findings.lastSynced': 'Terakhir sync {time}',
   'pagesA.findings.realtime.live': 'Live',
   'pagesA.findings.realtime.reconnecting': 'Menyambung ulang',
   'pagesA.findings.actions.reconnect': 'Sambung Ulang',
-  'pagesA.findings.actions.refresh': 'Refresh',
+  'pagesA.findings.actions.refresh': 'Muat Ulang',
 
   // Findings: quick filters
   'pagesA.findings.chip.allOpen': 'Semua Open',
@@ -87,7 +87,7 @@ export const pagesAId: Record<keyof typeof pagesAEn, string> = {
   'pagesA.overview.realtime.reconnecting': 'Menyambung ulang',
   'pagesA.overview.filter.serviceAria': 'Filter berdasarkan service',
   'pagesA.overview.filter.allServices': 'Semua Service',
-  'pagesA.overview.actions.refresh': 'Refresh Data',
+  'pagesA.overview.actions.refresh': 'Muat Ulang Data',
   'pagesA.overview.actions.loading': 'Memuat...',
 
   // Overview: KPI cards

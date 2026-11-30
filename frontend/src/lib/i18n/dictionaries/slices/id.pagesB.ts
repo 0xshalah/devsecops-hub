@@ -62,7 +62,7 @@ export const pagesBId: Record<keyof typeof pagesBEn, string> = {
   'pagesB.scanRuns.title': 'Scan Runs',
   'pagesB.scanRuns.description':
     'Eksekusi pipeline keamanan CI/CD secara live, verdict Policy Gate, dan bundle SARIF yang diarsipkan.',
-  'pagesB.scanRuns.refresh': 'Refresh',
+  'pagesB.scanRuns.refresh': 'Muat Ulang',
   'pagesB.scanRuns.uploadSarif': 'Upload SARIF',
   'pagesB.scanRuns.runScan': 'Run Scan',
   'pagesB.scanRuns.notice.sarifUnavailable': 'Arsip SARIF nggak tersedia atau sudah dipangkas.',
@@ -77,7 +77,7 @@ export const pagesBId: Record<keyof typeof pagesBEn, string> = {
   'pagesB.scanRuns.table.findings': 'Findings',
   'pagesB.scanRuns.table.sarif': 'Arsip SARIF',
   'pagesB.scanRuns.sarif.downloading': 'Mengunduh...',
-  'pagesB.scanRuns.sarif.download': 'Download SARIF',
+  'pagesB.scanRuns.sarif.download': 'Unduh SARIF',
   'pagesB.scanRuns.sarif.pruned': 'Dipangkas',
   'pagesB.scanRuns.sarif.failed': 'Arsip Gagal',
   'pagesB.scanRuns.sarif.pending': 'Pending',

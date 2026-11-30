@@ -56,7 +56,7 @@ export const shellId: Record<keyof typeof shellEn, string> = {
   'shell.tour.auditor.posture.title': 'Postur Keamanan Eksekutif',
   'shell.tour.auditor.posture.desc':
     'Review kecepatan remediasi, exception yang aktif, dan compliance release gate di seluruh workspace.',
-  'shell.tour.auditor.evidence.title': 'Export Laporan Compliance',
+  'shell.tour.auditor.evidence.title': 'Ekspor Laporan Compliance',
   'shell.tour.auditor.evidence.desc':
     'Generate paket audit Markdown atau PDF terverifikasi SHA-256 yang mencakup postur, exception, dan bukti supply chain.',
   'shell.tour.auditor.audit.title': 'Audit Trail Immutable',
@@ -95,10 +95,10 @@ export const shellId: Record<keyof typeof shellEn, string> = {
   'shell.checklist.step.integration.desc':
     'Hubungkan GitHub Actions, Jenkins, atau terbitkan token MCP dengan scope terbatas buat IDE kamu.',
   'shell.checklist.step.integration.cta': 'Sambungkan',
-  'shell.checklist.step.evidence.title': 'Export laporan compliance atau undang teammate',
+  'shell.checklist.step.evidence.title': 'Ekspor laporan compliance atau undang teammate',
   'shell.checklist.step.evidence.desc':
     'Bagikan evidence keamanan terverifikasi SHA-256 atau kolaborasi sama tim.',
-  'shell.checklist.step.evidence.cta.export': 'Export laporan',
+  'shell.checklist.step.evidence.cta.export': 'Ekspor laporan',
   'shell.checklist.step.evidence.cta.team': 'Setelan tim',
 
   // ── Data table ────────────────────────────────────────────────────────────
