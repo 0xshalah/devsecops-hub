@@ -14,12 +14,37 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthContext
 from app.core.database import get_db
-from app.core.rbac import Permission, require_permission
+from app.core.rbac import (
+    Permission,
+    get_context_permissions,
+    require_any_permission,
+    require_permission,
+)
 from app.models.domain import SavedView
 from app.services.audit_service import append_audit_log
 from app.services.settings_service import utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["views"])
+
+# A view belongs to the list it filters, so the permission that guards the list guards its views
+# too: triage for findings, trigger for scan runs, and plain read for the audit trail.
+VIEW_READ_PERMISSIONS = (
+    Permission.FINDINGS_READ,
+    Permission.SCANS_READ,
+    Permission.AUDIT_READ,
+)
+VIEW_WRITE_PERMISSIONS: dict[str, Permission] = {
+    "findings": Permission.FINDINGS_TRIAGE_FIX,
+    "scan_runs": Permission.SCANS_TRIGGER,
+    "audit_logs": Permission.AUDIT_READ,
+}
+
+
+def _ensure_scope_writable(ctx: AuthContext, scope: str) -> None:
+    required = VIEW_WRITE_PERMISSIONS.get(scope)
+    if required is None or required not in get_context_permissions(ctx):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
 
 
 class ViewCreateRequest(BaseModel):
@@ -46,7 +71,7 @@ def _serialize(row: SavedView, viewer_id: str | None) -> dict[str, Any]:
 async def list_views(
     scope: Literal["findings", "scan_runs", "audit_logs"] = Query(default="findings"),
     db: AsyncSession = Depends(get_db),
-    ctx: AuthContext = Depends(require_permission(Permission.FINDINGS_READ)),
+    ctx: AuthContext = Depends(require_any_permission(*VIEW_READ_PERMISSIONS)),
 ) -> dict[str, Any]:
     viewer_id = str(ctx.user.id)
     stmt = (
@@ -66,8 +91,9 @@ async def list_views(
 async def create_view(
     req: ViewCreateRequest,
     db: AsyncSession = Depends(get_db),
-    ctx: AuthContext = Depends(require_permission(Permission.FINDINGS_TRIAGE_FIX)),
+    ctx: AuthContext = Depends(require_any_permission(*VIEW_READ_PERMISSIONS)),
 ) -> dict[str, Any]:
+    _ensure_scope_writable(ctx, req.scope)
     existing = (
         await db.execute(
             select(SavedView.id).where(
@@ -114,7 +140,7 @@ async def create_view(
 async def delete_view(
     view_id: str,
     db: AsyncSession = Depends(get_db),
-    ctx: AuthContext = Depends(require_permission(Permission.FINDINGS_TRIAGE_FIX)),
+    ctx: AuthContext = Depends(require_any_permission(*VIEW_READ_PERMISSIONS)),
 ) -> None:
     viewer_id = str(ctx.user.id)
     row = (
@@ -127,6 +153,7 @@ async def delete_view(
     if row is None or str(row.user_id) != viewer_id:
         # Cross-tenant and other people's views look identical: 404, never 403.
         raise HTTPException(status_code=404, detail="View not found")
+    _ensure_scope_writable(ctx, row.scope)
 
     append_audit_log(
         db,

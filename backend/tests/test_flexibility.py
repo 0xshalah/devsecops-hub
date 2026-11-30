@@ -197,6 +197,37 @@ async def test_saved_views_are_private_to_their_owner(owner_cookies):
 
 
 @pytest.mark.asyncio
+async def test_audit_saved_views_are_available_to_auditors(owner_cookies):
+    """An auditor can read the audit trail, so they must be able to save a view of it."""
+    from app.core.auth import auth_store  # local import keeps the module table clean
+
+    auditor = seed_owner_session(
+        auth_store,
+        email="auditor-views@devsecops.example.com",
+        workspace_id=DEFAULT_TEST_WS_ID,
+        role="auditor",
+    )
+    async with _client(auditor) as client:
+        created = await client.post(
+            "/api/v1/views",
+            json={"name": "Connector builds", "scope": "audit_logs", "query": {"action": "connector."}},
+        )
+        assert created.status_code == 201, created.text
+        view_id = created.json()["id"]
+
+        listed = (await client.get("/api/v1/views", params={"scope": "audit_logs"})).json()
+        assert [item["name"] for item in listed["items"]] == ["Connector builds"]
+
+        forbidden = await client.post(
+            "/api/v1/views",
+            json={"name": "Findings I cannot triage", "scope": "findings", "query": {}},
+        )
+        assert forbidden.status_code == 403
+
+        assert (await client.delete(f"/api/v1/views/{view_id}")).status_code == 204
+
+
+@pytest.mark.asyncio
 async def test_bulk_triage_updates_every_selected_finding(owner_cookies):
     await _seed_findings(3)
     async with _client(owner_cookies) as client:

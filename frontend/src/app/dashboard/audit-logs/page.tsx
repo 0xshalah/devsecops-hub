@@ -9,6 +9,7 @@ import {
   IconRefresh
 } from '@tabler/icons-react';
 import { AccessRestricted } from '@/components/access-restricted';
+import { ColumnPicker, useColumnVisibility } from '@/components/column-picker';
 import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
@@ -17,8 +18,24 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { toast } from 'sonner';
 import { apiFetch } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
+
+const AUDIT_COLUMNS = [
+  { key: 'action', labelKey: 'flex.columns.action' },
+  { key: 'actor', labelKey: 'flex.columns.actor' },
+  { key: 'resource', labelKey: 'flex.columns.resource' },
+  { key: 'time', labelKey: 'flex.columns.time' }
+] as const;
+
+interface SavedAuditView {
+  id: string;
+  name: string;
+  query: Record<string, string>;
+  is_shared: boolean;
+  is_mine?: boolean;
+}
 
 interface AuditLogItem {
   id: string;
@@ -70,7 +87,20 @@ export default function AuditLogsPage() {
   const [fetchedAt, setFetchedAt] = useState<number>(0);
   const [totalEntries, setTotalEntries] = useState(0);
   const [liveTail, setLiveTail] = useState<boolean>(false);
+  const [views, setViews] = useState<SavedAuditView[]>([]);
+  const [viewName, setViewName] = useState('');
+  const [savingView, setSavingView] = useState(false);
+  const [activeViewId, setActiveViewId] = useState('');
+  const columns = useColumnVisibility('dsh.audit.columns');
   const inFlightRef = useRef<boolean>(false);
+
+  const loadViews = useCallback(async () => {
+    const res = await apiFetch('/api/v1/views?scope=audit_logs').catch(() => null);
+    if (res?.ok) {
+      const data = await res.json();
+      setViews(Array.isArray(data.items) ? data.items : []);
+    }
+  }, []);
 
   const loadLogsSilent = useCallback(async (pageOffset: number) => {
     if (inFlightRef.current) return;
@@ -190,6 +220,56 @@ export default function AuditLogsPage() {
     });
   }, [items, actionFilter, actorFilter, windowFilter, fetchedAt]);
 
+  async function saveView() {
+    const name = viewName.trim();
+    if (!name) return;
+    setSavingView(true);
+    const res = await apiFetch('/api/v1/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        scope: 'audit_logs',
+        query: {
+          action: actionFilter.trim(),
+          actor_email: actorFilter.trim(),
+          window: windowFilter
+        }
+      })
+    }).catch(() => null);
+    if (res?.ok) {
+      toast.success(t('flex.audit.views.saved'));
+      setViewName('');
+      await loadViews();
+    } else {
+      toast.error(t('flex.audit.views.saveFailed'));
+    }
+    setSavingView(false);
+  }
+
+  function applyView(viewId: string) {
+    setActiveViewId(viewId);
+    if (!viewId) return;
+    const view = views.find((item) => item.id === viewId);
+    if (!view) return;
+    const query = view.query ?? {};
+    setActionFilter(query.action ?? '');
+    setActorFilter(query.actor_email ?? '');
+    const window = query.window;
+    setWindowFilter(window === '24h' || window === '7d' || window === '30d' ? window : 'all');
+    setOffset(0);
+  }
+
+  async function deleteView() {
+    if (!activeViewId) return;
+    const res = await apiFetch(`/api/v1/views/${activeViewId}`, { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) {
+      toast.success(t('flex.audit.views.deleted'));
+      setActiveViewId('');
+      await loadViews();
+    }
+  }
+
   if (permLoading) {
     return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesD.audit.loadingPermissions')}</div></PageContainer>;
   }
@@ -239,6 +319,12 @@ export default function AuditLogsPage() {
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
+            <ColumnPicker
+              label={t('flex.columns.label')}
+              hidden={columns.hidden}
+              toggle={columns.toggle}
+              columns={AUDIT_COLUMNS.map((column) => ({ key: column.key, label: t(column.labelKey) }))}
+            />
             <div className='flex items-center gap-2 rounded-md border px-2.5 py-1'>
               <Switch id='audit-live-tail' checked={liveTail} onCheckedChange={setLiveTail} />
               <Label htmlFor='audit-live-tail' className='cursor-pointer text-xs'>
@@ -277,6 +363,41 @@ export default function AuditLogsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className='grid gap-3 md:grid-cols-3'>
+            <div className='flex flex-wrap items-center gap-2 md:col-span-3'>
+              <Input
+                className='h-8 w-44'
+                placeholder={t('flex.audit.views.namePlaceholder')}
+                value={viewName}
+                onChange={(e) => setViewName(e.target.value)}
+              />
+              <Button
+                size='sm'
+                variant='outline'
+                onClick={() => void saveView()}
+                disabled={!viewName.trim() || savingView}
+              >
+                {t('flex.audit.views.save')}
+              </Button>
+              <select
+                aria-label={t('flex.audit.views.label')}
+                value={activeViewId}
+                onChange={(e) => applyView(e.target.value)}
+                onFocus={() => void loadViews()}
+                className='flex h-8 rounded-md border border-input bg-background px-2 text-xs'
+              >
+                <option value=''>{t('flex.audit.views.label')}</option>
+                {views.map((view) => (
+                  <option key={view.id} value={view.id}>
+                    {view.name}
+                  </option>
+                ))}
+              </select>
+              {activeViewId && (
+                <Button size='sm' variant='ghost' onClick={() => void deleteView()}>
+                  {t('flex.audit.views.delete')}
+                </Button>
+              )}
+            </div>
             <Input
               placeholder={t('pagesD.audit.filter.actionPlaceholder')}
               value={actionFilter}
@@ -335,19 +456,23 @@ export default function AuditLogsPage() {
                           )}
                           <div className='min-w-0'>
                             <div className='flex flex-wrap items-center gap-2'>
-                              <Badge variant='outline' className='font-mono text-[11px]'>
-                                {row.action}
-                              </Badge>
-                              <span className='font-medium text-foreground'>
-                                {row.actor_email || row.actor_id || 'system'}
-                              </span>
-                              {row.actor_type && (
+                              {columns.isVisible('action') && (
+                                <Badge variant='outline' className='font-mono text-[11px]'>
+                                  {row.action}
+                                </Badge>
+                              )}
+                              {columns.isVisible('actor') && (
+                                <span className='font-medium text-foreground'>
+                                  {row.actor_email || row.actor_id || 'system'}
+                                </span>
+                              )}
+                              {columns.isVisible('actor') && row.actor_type && (
                                 <span className='text-[10px] uppercase text-muted-foreground'>
                                   ({row.actor_type})
                                 </span>
                               )}
                             </div>
-                            {row.resource_type && (
+                            {columns.isVisible('resource') && row.resource_type && (
                               <div className='mt-0.5 truncate font-mono text-[11px] text-muted-foreground'>
                                 {row.resource_type}
                                 {row.resource_id ? `: ${row.resource_id}` : ''}
@@ -355,9 +480,11 @@ export default function AuditLogsPage() {
                             )}
                           </div>
                         </div>
-                        <span className='shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums'>
-                          {row.created_at ? new Date(row.created_at).toLocaleString() : '-'}
-                        </span>
+                        {columns.isVisible('time') && (
+                          <span className='shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums'>
+                            {row.created_at ? new Date(row.created_at).toLocaleString() : '-'}
+                          </span>
+                        )}
                       </button>
                       {isExpanded && (
                         <div className='border-t bg-muted/20 px-11 py-3'>
