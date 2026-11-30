@@ -131,7 +131,7 @@ export default function PolicyGatesPage() {
     setNotice(null);
   }
 
-  async function handleSave(e: React.FormEvent) {
+  async function handleSave(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canWrite) return;
     setSaving(true);

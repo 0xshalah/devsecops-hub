@@ -122,7 +122,7 @@ function ProfileContent() {
     };
   }, [permLoading, canManageMcpTokens]);
 
-  async function handleSaveAccount(e: React.FormEvent) {
+  async function handleSaveAccount(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const res = await apiFetch('/api/v1/profile', {
       method: 'PATCH',
@@ -133,7 +133,7 @@ function ProfileContent() {
     if (res?.ok) void loadProfile();
   }
 
-  async function handleChangePassword(e: React.FormEvent) {
+  async function handleChangePassword(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const res = await apiFetch('/api/v1/profile/change-password', {
       method: 'POST',

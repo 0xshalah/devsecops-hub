@@ -54,7 +54,7 @@ export function CreateWorkspaceDialog({
 
   const effectiveSlug = slugifyPreview(customSlug || name) || 'my-workspace';
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const cleanName = name.trim();
     if (cleanName.length < 2) {

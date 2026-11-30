@@ -175,7 +175,7 @@ function FindingsContent() {
     router.replace(`/dashboard/findings?${next.toString()}`);
   }
 
-  function handleSearchSubmit(e: React.FormEvent) {
+  function handleSearchSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const next = new URLSearchParams(searchParams.toString());
     if (query.trim()) next.set('q', query.trim());
@@ -352,6 +352,7 @@ function FindingsContent() {
       </div>
 
       <FindingDetailDrawer
+        key={selected?.id ?? 'none'}
         finding={selected}
         onClose={() => setSelected(null)}
         onSubmitTriage={handleTriageSubmit}

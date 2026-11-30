@@ -31,7 +31,7 @@ export function SetupView() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (password.length < 12) {
       setError(t('auth.setup.error.passwordLength'));

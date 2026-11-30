@@ -40,7 +40,7 @@ export function LoginView() {
     : null;
   const activeError = error ?? queryError;
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitting(true);
     setError(null);

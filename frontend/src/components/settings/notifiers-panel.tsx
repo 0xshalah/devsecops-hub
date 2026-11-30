@@ -37,8 +37,11 @@ export function NotifiersPanel() {
   const { can } = usePermissions();
   const canManage = can('connectors:write');
   const canTest = can('intel:sync');
-  const [channels, setChannels] = useState<NotifierChannel[]>([]);
-  const [loading, setLoading] = useState(true);
+  // `null` means "not loaded yet": loading is derived instead of being a second piece of state,
+  // so the mount effect never has to call setState synchronously.
+  const [channels, setChannels] = useState<NotifierChannel[] | null>(null);
+  const loading = channels === null;
+  const channelList = channels ?? [];
   const [testingId, setTestingId] = useState<string | null>(null);
 
   // New channel form
@@ -55,20 +58,16 @@ export function NotifiersPanel() {
   const [saving, setSaving] = useState(false);
 
   const loadChannels = useCallback(async () => {
-    if (!canManage) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+    if (!canManage) return;
     const res = await apiFetch('/api/v1/notifiers').catch(() => null);
     if (res?.ok) {
       const body = await res.json();
       setChannels(body.items ?? []);
     }
-    setLoading(false);
   }, [canManage]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- mount-time fetch of the channel list
     void loadChannels();
   }, [loadChannels]);
 
@@ -162,10 +161,10 @@ export function NotifiersPanel() {
         <CardContent className='space-y-3'>
           {loading ? (
             <p className='text-muted-foreground text-sm'>{t('misc.notifiers.loading')}</p>
-          ) : channels.length === 0 ? (
+          ) : channelList.length === 0 ? (
             <p className='text-muted-foreground text-sm'>{t('misc.notifiers.empty')}</p>
           ) : (
-            channels.map((ch) => (
+            channelList.map((ch) => (
               <div key={ch.id} className='flex flex-col gap-2 rounded-md border p-3 text-sm'>
                 <div className='flex flex-wrap items-center justify-between gap-2'>
                   <div className='flex items-center gap-2'>

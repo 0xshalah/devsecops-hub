@@ -40,10 +40,7 @@ export function useScanRunsRealtime({ workspaceId, onEvent }: UseScanRunsRealtim
   }, []);
 
   useEffect(() => {
-    if (!workspaceId) {
-      setStatus('disconnected');
-      return;
-    }
+    if (!workspaceId) return;
 
     const channel = `scan_runs:${workspaceId}`;
     let active = true;
@@ -84,10 +81,9 @@ export function useScanRunsRealtime({ workspaceId, onEvent }: UseScanRunsRealtim
       if (active && subscribed) setStatus('live');
     };
 
-    setStatus('reconnecting');
-
     (async () => {
       try {
+        setStatus('reconnecting');
         await rt.connect();
         if (!active) return;
         const sub = await rt.subscribe(channel);

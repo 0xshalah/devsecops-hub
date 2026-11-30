@@ -186,7 +186,7 @@ export default function ScanRunsPage() {
     return <AccessRestricted requiredPermission='scans:read' />;
   }
 
-  async function handleTriggerScan(e: React.FormEvent) {
+  async function handleTriggerScan(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canTrigger || !selectedServiceId.trim()) return;
     setTriggering(true);
@@ -209,7 +209,7 @@ export default function ScanRunsPage() {
     void fetchRuns();
   }
 
-  async function handleUploadSarif(e: React.FormEvent) {
+  async function handleUploadSarif(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canTrigger || !sarifServiceId.trim() || !sarifFile) return;
     if (sarifFile.size > MAX_SARIF_BYTES) {

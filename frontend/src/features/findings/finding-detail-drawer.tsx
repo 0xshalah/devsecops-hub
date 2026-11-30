@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useI18n } from '@/components/i18n/locale-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -80,24 +80,23 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
   const { can } = usePermissions();
   const canTriageFix = can('findings:triage_fix');
   const canTriageRisk = can('findings:triage_risk');
-  const [status, setStatus] = useState<FindingStatus>('in_progress');
-  const [reason, setReason] = useState('');
-  const [expiresAt, setExpiresAt] = useState('');
+  // The parent remounts the drawer with key={finding.id}, so the draft state below is seeded
+  // exactly once per finding. Keeping it out of an effect avoids a second render on every open.
+  const [status, setStatus] = useState<FindingStatus>(() =>
+    finding ? (finding.status === 'open' ? 'in_progress' : finding.status) : 'in_progress'
+  );
+  const [reason, setReason] = useState(() => finding?.triage_reason ?? '');
+  const [expiresAt, setExpiresAt] = useState(() =>
+    finding?.risk_accepted_until ? finding.risk_accepted_until.slice(0, 10) : ''
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (finding) {
-      setStatus(finding.status === 'open' ? 'in_progress' : finding.status);
-      setReason(finding.triage_reason ?? '');
-      setExpiresAt(finding.risk_accepted_until ? finding.risk_accepted_until.slice(0, 10) : '');
-      setError(null);
-    }
-  }, [finding]);
-
   if (!finding) return null;
 
+  // oxlint-disable-next-line react/purity -- wall-clock bounds for the risk-acceptance date input
   const maxDate = new Date(Date.now() + maxAcceptanceDays * 86_400_000).toISOString().slice(0, 10);
+  // oxlint-disable-next-line react/purity -- wall-clock bounds for the risk-acceptance date input
   const minDate = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   const breakdown = finding.rbvm_breakdown ?? {
     cvss_component: Math.round((finding.cvss_score / 10) * 35),

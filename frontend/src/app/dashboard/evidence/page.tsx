@@ -99,7 +99,7 @@ export default function EvidenceReportsPage() {
     return <AccessRestricted requiredPermission='evidence:export' />;
   }
 
-  async function handleExport(e: React.FormEvent) {
+  async function handleExport(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     setExporting(true);
     setError(null);

@@ -255,7 +255,7 @@ export default function SupplyChainPage() {
     }
   }
 
-  async function handleUploadSbom(e: React.FormEvent) {
+  async function handleUploadSbom(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canWrite || !sbomServiceId.trim() || !sbomFile) return;
     if (sbomFile.size > MAX_UPLOAD_BYTES) {
@@ -307,7 +307,7 @@ export default function SupplyChainPage() {
     void runSearch();
   }
 
-  async function handleRecordAttestation(e: React.FormEvent) {
+  async function handleRecordAttestation(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canWrite || !attServiceId.trim() || !attImageRef.trim()) return;
     const cleanDigest = attImageDigest.trim().toLowerCase();

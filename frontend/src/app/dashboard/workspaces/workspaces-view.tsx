@@ -58,7 +58,7 @@ export default function WorkspacesView() {
     }
   }
 
-  async function handleRenameSubmit(e: React.FormEvent) {
+  async function handleRenameSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!renameTarget) return;
     const clean = renameValue.trim();

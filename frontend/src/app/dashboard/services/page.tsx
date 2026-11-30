@@ -182,7 +182,7 @@ export default function ServicesPage() {
     setModalOpen(true);
   }
 
-  async function handleSaveService(e: React.FormEvent) {
+  async function handleSaveService(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canWrite) return;
     setSaving(true);
@@ -209,7 +209,7 @@ export default function ServicesPage() {
     void loadServices();
   }
 
-  async function handleQuickScan(e: React.FormEvent) {
+  async function handleQuickScan(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!scanTarget || !canTrigger) return;
     setTriggering(true);

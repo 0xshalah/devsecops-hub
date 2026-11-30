@@ -259,7 +259,7 @@ export default function SettingsPage() {
     }
   }
 
-  async function handleInviteMember(e: React.FormEvent) {
+  async function handleInviteMember(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canWriteMembers || !inviteUserId.trim()) return;
     setInviting(true);
