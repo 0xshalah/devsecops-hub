@@ -216,3 +216,65 @@ async def patch_workspace_settings(
     await db.commit()
     await db.refresh(row)
     return await serialize_workspace_settings(db, row)
+
+
+DEFAULT_SLA_TARGETS_DAYS: dict[str, int] = {
+    "kev": 7,
+    "P0_CRITICAL": 7,
+    "P1_HIGH": 14,
+    "P2_MEDIUM": 30,
+    "P3_LOW": 90,
+}
+DEFAULT_COMPOSITE_RISK_WEIGHTS: dict[str, float] = {
+    "cvss": 0.35,
+    "epss": 0.30,
+    "kev": 0.25,
+    "exposure": 0.15,
+}
+DEFAULT_RAW_SARIF_RETENTION_DAYS = 90
+RESETTABLE_SECTIONS = frozenset({"sla", "risk_weights", "retention"})
+
+
+async def reset_workspace_settings_defaults(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    sections: set[str],
+    actor_id: str | None,
+    actor_email: str | None,
+) -> dict[str, Any]:
+    """Put the chosen policy sections back to their factory defaults and record it in the audit trail."""
+    unknown = sections - RESETTABLE_SECTIONS
+    if unknown or not sections:
+        raise ValueError(f"Unknown settings section: {', '.join(sorted(unknown)) or 'none'}")
+    row = await get_or_create_workspace_settings(db, workspace_id, commit=False)
+    if "sla" in sections:
+        row.default_sla_critical_days = 7
+        row.default_sla_high_days = 30
+        row.default_sla_medium_days = 90
+        row.default_sla_low_days = 180
+        row.kev_sla_override_days = 3
+        row.sla_targets_days = dict(DEFAULT_SLA_TARGETS_DAYS)
+    if "risk_weights" in sections:
+        row.composite_risk_weights = dict(DEFAULT_COMPOSITE_RISK_WEIGHTS)
+    if "retention" in sections:
+        row.raw_sarif_retention_days = DEFAULT_RAW_SARIF_RETENTION_DAYS
+
+    try:
+        row.updated_by = str(UUID(actor_id)) if actor_id else None
+    except ValueError:
+        row.updated_by = None
+    row.updated_at = utcnow()
+    append_audit_log(
+        db,
+        workspace_id=workspace_id,
+        action="settings.defaults_restored",
+        resource_type="workspace_settings",
+        resource_id=workspace_id,
+        actor_id=actor_id,
+        actor_email=actor_email,
+        metadata={"sections": sorted(sections)},
+    )
+    await db.commit()
+    await db.refresh(row)
+    return await serialize_workspace_settings(db, row)

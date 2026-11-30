@@ -385,6 +385,56 @@ async def test_workspace_member_summary_and_roster():
 
 
 @pytest.mark.asyncio
+async def test_settings_restore_defaults_is_scoped_and_audited(owner_cookies):
+    async with _client(owner_cookies) as client:
+        changed = await client.patch(
+            "/api/v1/settings",
+            json={
+                "sla_targets_days": {"kev": 1, "P0_CRITICAL": 2, "P1_HIGH": 3, "P2_MEDIUM": 4, "P3_LOW": 5},
+                "composite_risk_weights": {"cvss": 0.9, "epss": 0.05, "kev": 0.03, "exposure": 0.02},
+                "raw_sarif_retention_days": 365,
+            },
+        )
+        assert changed.status_code == 200, changed.text
+
+        restored = await client.post(
+            "/api/v1/settings/defaults",
+            json={"sections": ["sla", "risk_weights", "retention"]},
+        )
+        assert restored.status_code == 200, restored.text
+        body = restored.json()
+        assert body["sla_targets_days"] == {
+            "kev": 7,
+            "P0_CRITICAL": 7,
+            "P1_HIGH": 14,
+            "P2_MEDIUM": 30,
+            "P3_LOW": 90,
+        }
+        assert body["composite_risk_weights"] == {
+            "cvss": 0.35,
+            "epss": 0.30,
+            "kev": 0.25,
+            "exposure": 0.15,
+        }
+        assert body["raw_sarif_retention_days"] == 90
+
+        audit = (
+            await client.get("/api/v1/audit-logs", params={"action": "settings.defaults_restored"})
+        ).json()
+        assert audit["total"] == 1
+        assert audit["items"][0]["metadata_json"]["sections"] == ["retention", "risk_weights", "sla"]
+
+        # A scoped reset must not touch the sections the caller left out.
+        tweaked = await client.patch("/api/v1/settings", json={"sla_targets_days": {"kev": 2}})
+        assert tweaked.status_code == 200, tweaked.text
+        only_retention = await client.post("/api/v1/settings/defaults", json={"sections": ["retention"]})
+        assert only_retention.status_code == 200
+        after = (await client.get("/api/v1/settings")).json()
+        assert after["sla_targets_days"]["kev"] == 2
+        assert after["raw_sarif_retention_days"] == 90
+
+
+@pytest.mark.asyncio
 async def test_bulk_triage_updates_every_selected_finding(owner_cookies):
     await _seed_findings(3)
     async with _client(owner_cookies) as client:

@@ -237,6 +237,25 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleRestoreDefaults() {
+    const sections: string[] = [];
+    if (canWritePolicy) sections.push('sla', 'risk_weights');
+    if (canWriteSecurity) sections.push('retention');
+    if (sections.length === 0) return;
+    const res = await apiFetch('/api/v1/settings/defaults', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sections })
+    }).catch(() => null);
+    if (res?.ok) {
+      setStatusMessage(t('pagesD.settings.status.defaultsRestored'));
+      toast.success(t('pagesD.settings.toast.defaultsRestored'));
+      await loadSettings();
+    } else {
+      toast.error(t('pagesD.settings.error.restoreDefaults'));
+    }
+  }
+
   async function handleSyncFeeds() {
     setSyncingFeeds(true);
     const res = await apiFetch('/api/v1/threat-intel/sync', { method: 'POST' }).catch(() => null);
@@ -337,6 +356,9 @@ export default function SettingsPage() {
           </div>
           <div className='flex items-center gap-2'>
             {isReadOnly && <Badge variant='outline'>{t('pagesD.settings.readOnly')}</Badge>}
+            <Button variant='outline' onClick={() => void handleRestoreDefaults()} disabled={isReadOnly}>
+              {t('pagesD.settings.restoreDefaults')}
+            </Button>
             <Button onClick={() => void handleSaveSettings()} disabled={isReadOnly}>{t('pagesD.settings.saveChanges')}</Button>
           </div>
         </div>

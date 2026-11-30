@@ -29,6 +29,7 @@ from app.services.settings_service import (
     SYNC_COOLDOWN_SECONDS,
     get_or_create_workspace_settings,
     patch_workspace_settings,
+    reset_workspace_settings_defaults,
     serialize_workspace_settings,
 )
 from app.services.retention_service import run_sarif_retention_cleanup
@@ -65,6 +66,13 @@ class SettingsPatchRequest(BaseModel):
     allow_private_connector_hosts: list[str] | None = None
     notification_routing: dict[str, bool] | None = None
     webhook_signing_secret: str | None = Field(default=None, min_length=16, max_length=256)
+
+
+class SettingsResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    sections: list[Literal["sla", "risk_weights", "retention"]] = Field(
+        default_factory=lambda: ["sla", "risk_weights", "retention"], min_length=1, max_length=3
+    )
 
 
 class ConnectorCreateRequest(BaseModel):
@@ -148,6 +156,29 @@ async def patch_settings(
         )
     except SSRFBlockedError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/settings/defaults")
+async def reset_settings_defaults(
+    req: SettingsResetRequest | None = None,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(
+        require_any_permission(Permission.SETTINGS_WRITE_POLICY, Permission.SETTINGS_WRITE_SECURITY)
+    ),
+) -> dict[str, Any]:
+    """Restore the factory values for SLA targets, risk weights, and SARIF retention."""
+    sections: set[str] = set(req.sections) if req else {"sla", "risk_weights", "retention"}
+    if sections & {"sla", "risk_weights"}:
+        ensure_permission(ctx, Permission.SETTINGS_WRITE_POLICY)
+    if "retention" in sections:
+        ensure_permission(ctx, Permission.SETTINGS_WRITE_SECURITY)
+    return await reset_workspace_settings_defaults(
+        db,
+        workspace_id=ctx.workspace_id,
+        sections=sections,
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+    )
 
 
 @router.get("/connectors")

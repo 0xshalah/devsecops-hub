@@ -73,7 +73,7 @@ Urutan kerja dan kriteria selesai. Setiap item: edit, `tsc --noEmit`, `bun run l
 | 5 | Notifikasi | filter jenis (gate fail, KEV, P1) dan tandai semua dibaca | filter bekerja di server, aksi massal mengubah unread_count | selesai |
 | 6 | Profile | preferensi tampilan (densitas tabel, halaman mendarat) | pilihan bertahan setelah reload | selesai |
 | 7 | Workspaces | ringkasan anggota dan peran per workspace | daftar anggota tampil tanpa pindah ke Settings | selesai |
-| 8 | Settings | tombol "kembalikan ke default" untuk SLA, bobot, retensi | nilai kembali ke default dan tercatat di audit | belum |
+| 8 | Settings | tombol "kembalikan ke default" untuk SLA, bobot, retensi | nilai kembali ke default dan tercatat di audit | selesai |
 | 9 | Connectors | filter kesehatan + paging | hanya connector degraded yang tampil | belum |
 | 10 | Policy Gates | filter berdasarkan keputusan (block/allow) | daftar menyempit sesuai keputusan terakhir | belum |
 
@@ -91,7 +91,7 @@ bukti endpoint atau test di kolom terakhir.
 | MCP Tokens | 9,5 | cari + filter status + revoke massal + paging |
 | Policy Gates | 9,5 | ambang per policy, cari, filter status, aktif/nonaktif massal |
 | Services | 9,5 | CRUD, cari, filter exposure, urut nama/findings/KEV |
-| Settings | 9 | SLA, bobot, retensi, allowlist, routing, webhook, blokir KEV |
+| Settings | 10 | `POST /settings/defaults` (per section, izin policy/security) mengembalikan SLA, bobot, retensi ke nilai pabrik dan menulis `settings.defaults_restored`; `test_settings_restore_defaults_is_scoped_and_audited` |
 | Audit Logs | 10 | `/views?scope=audit_logs` + `test_audit_saved_views_are_available_to_auditors` + `ColumnPicker` (localStorage `dsh.audit.columns`) |
 | Connectors | 9 | CRUD, Test, Sync, build, cari, filter provider |
 | Supply Chain | 10 | `/attestations?service_id=&verification_status=&image_digest=` + `test_attestation_filters_narrow_the_list` + filter bar pada tab attestations |
