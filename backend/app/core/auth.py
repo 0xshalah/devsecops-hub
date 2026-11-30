@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import secrets
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import Depends, HTTPException, Request, Response
 import jwt
@@ -89,6 +89,13 @@ def verify_insforge_jwt(token: str) -> dict[str, Any]:
     sub = str(claims.get("sub", "")).strip()
     if not sub:
         raise HTTPException(status_code=401, detail="InsForge token missing subject claim")
+    # The subject is an identity key: InsForge issues UUIDs, and the Postgres
+    # path rejects anything else. Enforce it here so the in-memory fallback
+    # cannot mint users keyed on arbitrary attacker-chosen strings.
+    try:
+        claims["sub"] = str(UUID(sub))
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail="Invalid InsForge subject claim") from exc
     return claims
 
 

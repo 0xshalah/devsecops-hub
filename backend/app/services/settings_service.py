@@ -44,11 +44,16 @@ def validate_ssrf_allowlist(entries: list[str]) -> list[str]:
             continue
         try:
             net = ipaddress.ip_network(item, strict=False)
-            if any(net.overlaps(blocked) for blocked in PERMANENTLY_BLOCKED_NETWORKS):
-                raise SSRFBlockedError(f"Link-local/metadata network cannot be allowlisted: {item}")
         except ValueError:
+            # Not a CIDR: allow as a hostname, but never cloud metadata names.
             if item in {"metadata.google.internal", "instance-data"}:
                 raise SSRFBlockedError(f"Cloud metadata hostname cannot be allowlisted: {item}")
+            cleaned.append(item)
+            continue
+        # NOTE: SSRFBlockedError subclasses ValueError, so keep this check out of the
+        # try/except above or the guard silently accepts metadata/link-local CIDRs.
+        if any(net.overlaps(blocked) for blocked in PERMANENTLY_BLOCKED_NETWORKS):
+            raise SSRFBlockedError(f"Link-local/metadata network cannot be allowlisted: {item}")
         cleaned.append(item)
     return cleaned
 

@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 import ipaddress
+import re
 import socket
 from typing import Any
 from urllib.parse import urlparse
@@ -10,6 +11,8 @@ import httpx
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 ResolverFn = Callable[[str, int], list[str]]
+
+_IPV4_PART_RE = re.compile(r"^(?:0[xX][0-9a-fA-F]+|[0-9]+)$")
 
 PERMANENTLY_BLOCKED_NETWORKS: tuple[IPNetwork, ...] = (
     ipaddress.ip_network("169.254.0.0/16"),
@@ -51,31 +54,45 @@ def _normalize_ip(raw_ip: str) -> IPAddress:
     return ip
 
 
+def _parse_ipv4_number(part: str) -> int:
+    """Parse one inet_aton component: decimal, 0x-hex, or leading-zero octal."""
+    if not _IPV4_PART_RE.match(part):
+        raise ValueError(f"Not a numeric IPv4 component: {part!r}")
+    if part.lower().startswith("0x"):
+        return int(part, 16)
+    if len(part) > 1 and part.startswith("0"):
+        # inet_aton treats a leading zero as octal: 0251 == 169, 0376 == 254
+        return int(part, 8)
+    return int(part, 10)
+
+
 def _try_parse_obfuscated_ip(hostname: str) -> IPAddress | None:
-    """Detect decimal (e.g. 2852039166), hex (0xa9fea9fe), or literal IPv4/IPv6 hostnames."""
+    """Detect literal and inet_aton-obfuscated IPv4 hosts (decimal, hex, octal)."""
     clean = hostname.strip().strip("[]")
     try:
         return _normalize_ip(clean)
     except ValueError:
         pass
-    # Single integer decimal or hex IPv4 (e.g. 2852039166 or 0xa9fea9fe)
-    try:
-        if clean.isdigit() or clean.lower().startswith("0x"):
-            val = int(clean, 0)
-            if 0 <= val <= 0xFFFFFFFF:
-                return ipaddress.IPv4Address(val)
-    except ValueError:
-        pass
-    # Dotted hex/octal IPv4 (e.g. 0xa9.0xfe.0xa9.0xfe or 0251.0376.0251.0376)
+    # inet_aton accepts 1-4 numeric components: 2852039166, 0xa9fea9fe,
+    # 169.254.169.254, 0251.0376.0251.0376, 0xa9fe.0xa9fe, 169.254.43518, ...
     parts = clean.split(".")
-    if len(parts) == 4:
-        try:
-            octets = [int(p, 0) for p in parts]
-            if all(0 <= o <= 255 for o in octets):
-                return ipaddress.IPv4Address(".".join(str(o) for o in octets))
-        except ValueError:
-            pass
-    return None
+    if not 1 <= len(parts) <= 4 or not all(parts):
+        return None
+    widths_by_count = {1: (32,), 2: (8, 24), 3: (8, 8, 16), 4: (8, 8, 8, 8)}
+    widths = widths_by_count[len(parts)]
+    try:
+        numbers = [_parse_ipv4_number(p) for p in parts]
+    except ValueError:
+        return None
+    if any(n >= (1 << w) for n, w in zip(numbers, widths)):
+        return None
+    value = 0
+    for n, w in zip(numbers, widths):
+        value = (value << w) | n
+    try:
+        return ipaddress.IPv4Address(value)
+    except ipaddress.AddressValueError:
+        return None
 
 
 def _is_permanently_blocked(ip: IPAddress) -> bool:

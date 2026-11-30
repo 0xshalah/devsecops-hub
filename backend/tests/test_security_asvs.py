@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core import auth as auth_mod
-from app.core.auth import ACCESS_COOKIE, issue_access_token
+from app.core.auth import ACCESS_COOKIE, auth_store, issue_access_token
 from app.core.config import settings
 from app.core.crypto import CredentialCipher, decode_key, generate_key
 from app.core.database import get_engine
@@ -659,7 +659,8 @@ class TestASVSAntiIDORAndTenantIsolation:
             ("GET", "/api/v1/findings/{finding_b_id}", None),
             ("PATCH", "/api/v1/findings/{finding_b_id}/triage", {"status": "in_progress", "triage_reason": "IDOR"}),
             ("GET", "/api/v1/connectors/{connector_b_id}", None),
-            ("PATCH", "/api/v1/connectors/{connector_b_id}", {"display_name": "Hijacked"}),
+            # `name` is the real PATCH field; `display_name` is rejected by extra="forbid" (422)
+            ("PATCH", "/api/v1/connectors/{connector_b_id}", {"name": "Hijacked"}),
             ("DELETE", "/api/v1/connectors/{connector_b_id}", None),
             ("GET", "/api/v1/scan-runs/{scan_run_b_id}", None),
             ("GET", "/api/v1/scan-runs/{scan_run_b_id}/sarif", None),
@@ -900,9 +901,9 @@ class TestASVSCryptoMaskingAndWebhookReplay:
         with pytest.raises(Exception):
             cipher.decrypt(ct1, workspace_id="ws-a", connector_id="conn-b")
 
-        raw = bytearray(base64.b64decode(ct1.split(":", 1)[1]))
+        raw = bytearray(base64.urlsafe_b64decode(ct1.split(":", 1)[1]))
         raw[-1] ^= 0x01
-        tampered = "v1:" + base64.b64encode(bytes(raw)).decode("ascii")
+        tampered = "v1:" + base64.urlsafe_b64encode(bytes(raw)).decode("ascii")
         with pytest.raises(Exception):
             cipher.decrypt(tampered, workspace_id="ws-a", connector_id="conn-a")
 
@@ -1243,6 +1244,10 @@ class TestASVSWorkspacesAndInAppNotifications:
         )
         assert created.status_code == 201
         b_ws_id = created.json()["id"]
+        # The route persists membership to SQL only, while bearer auth resolves
+        # workspaces from the in-memory store in the no-Postgres test path.
+        auth_store.create_workspace(name="Tenant B Isolated", mode="team", workspace_id=b_ws_id)
+        auth_store.add_membership(asvs_env.owner_b.user_id, b_ws_id, "owner")
 
         notifs_b = client.get(
             "/api/v1/notifications",

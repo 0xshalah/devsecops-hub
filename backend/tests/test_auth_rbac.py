@@ -1,13 +1,14 @@
+from uuid import NAMESPACE_DNS, uuid5
+
 import httpx
 import pytest
 
 from app.core.auth import ACCESS_COOKIE, REFRESH_COOKIE, auth_store
 from app.main import app
-from app.routes import findings as findings_route
-from app.routes import settings_connectors as sc
-from app.services.findings_service import FindingsStore, seed_realistic_findings
-from app.services.settings_service import WorkspaceState
-from tests.conftest import seed_owner_session
+from tests.conftest import DEFAULT_TEST_WS_ID, seed_owner_session
+from tests.db_seed import FND_001, db, seed_realistic_findings, seed_workspace
+
+WS_OTHER = str(uuid5(NAMESPACE_DNS, "devsecops-hub.test.ws_other"))
 
 
 @pytest.mark.asyncio
@@ -19,7 +20,7 @@ async def test_setup_once_register_disabled_and_httponly_cookie_login():
 
         setup_payload = {
             "full_name": "Admin One",
-            "email": "admin@devsecops.local",
+            "email": "admin@devsecops.example.com",
             "password": "SuperStrongPass!2026",
             "workspace_name": "Primary SecOps",
             "mode": "personal",
@@ -51,7 +52,7 @@ async def test_refresh_rotation_reuse_detection_and_logout():
             "/api/v1/auth/setup",
             json={
                 "full_name": "Owner",
-                "email": "owner@devsecops.local",
+                "email": "owner@devsecops.example.com",
                 "password": "SuperStrongPass!2026",
                 "workspace_name": "SecOps",
             },
@@ -77,7 +78,7 @@ async def test_refresh_rotation_reuse_detection_and_logout():
         # Fresh login + logout invalidates session
         r_login = await client.post(
             "/api/v1/auth/login",
-            json={"email": "owner@devsecops.local", "password": "SuperStrongPass!2026"},
+            json={"email": "owner@devsecops.example.com", "password": "SuperStrongPass!2026"},
         )
         assert r_login.status_code == 200
         access_before_logout = r_login.cookies.get(ACCESS_COOKIE)
@@ -89,13 +90,22 @@ async def test_refresh_rotation_reuse_detection_and_logout():
 
 @pytest.mark.asyncio
 async def test_workspace_isolation_and_auditor_rbac_403():
-    sc.state = WorkspaceState()
-    findings_route.store = FindingsStore()
-    seed_realistic_findings(findings_route.store, sc.state.sla_targets_days)
+    # DB-backed findings live in the default test workspace; tenant B owns none.
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        await seed_workspace(session, WS_OTHER, slug="ws-other")
+        await seed_realistic_findings(session, DEFAULT_TEST_WS_ID)
+        await session.commit()
 
-    ws_a_owner = seed_owner_session(auth_store, email="a@sec.local", workspace_id="ws_default", role="owner")
-    ws_b_owner = seed_owner_session(auth_store, email="b@sec.local", workspace_id="ws_other", role="owner")
-    ws_a_auditor = seed_owner_session(auth_store, email="aud@sec.local", workspace_id="ws_default", role="auditor")
+    ws_a_owner = seed_owner_session(
+        auth_store, email="a@sec.local", workspace_id=DEFAULT_TEST_WS_ID, role="owner"
+    )
+    ws_b_owner = seed_owner_session(
+        auth_store, email="b@sec.local", workspace_id=WS_OTHER, role="owner"
+    )
+    ws_a_auditor = seed_owner_session(
+        auth_store, email="aud@sec.local", workspace_id=DEFAULT_TEST_WS_ID, role="auditor"
+    )
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -106,14 +116,14 @@ async def test_workspace_isolation_and_auditor_rbac_403():
         # Workspace B cannot see Workspace A findings (isolation + 404 anti-BOLA)
         rb = await client.get("/api/v1/findings", cookies=ws_b_owner)
         assert rb.status_code == 200 and rb.json()["total"] == 0
-        rb_detail = await client.get("/api/v1/findings/fnd_001", cookies=ws_b_owner)
+        rb_detail = await client.get(f"/api/v1/findings/{FND_001}", cookies=ws_b_owner)
         assert rb_detail.status_code == 404
 
         # Auditor can read findings, but gets 403 on triage and PATCH settings
         r_aud_read = await client.get("/api/v1/findings", cookies=ws_a_auditor)
         assert r_aud_read.status_code == 200
         r_aud_triage = await client.patch(
-            "/api/v1/findings/fnd_001/triage",
+            f"/api/v1/findings/{FND_001}/triage",
             json={"status": "in_progress"},
             cookies=ws_a_auditor,
         )

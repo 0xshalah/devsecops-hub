@@ -4,16 +4,23 @@ import httpx
 import pytest
 
 from app.main import app
-from app.routes import findings as findings_route
-from app.routes import metrics as metrics_route
-from app.routes import settings_connectors as sc
-from app.services.findings_service import FindingRecord, FindingsStore, seed_realistic_findings
-from app.services.metrics_service import ScanRunRecord, compute_overview_metrics, seed_realistic_scan_runs
-from app.services.settings_service import WorkspaceState
+from app.services.metrics_service import compute_overview_metrics_db
+from tests.conftest import DEFAULT_TEST_WS_ID
+from tests.db_seed import (
+    db,
+    seed_findings,
+    seed_realistic_findings,
+    seed_scan_run,
+    seed_workspace,
+    make_id,
+    utcnow,
+)
+
+SLA_TARGETS = {"kev": 7, "P0_CRITICAL": 7, "P1_HIGH": 14, "P2_MEDIUM": 30, "P3_LOW": 90}
 
 
-def _make_finding(
-    fid: str,
+def _finding(
+    label: str,
     *,
     status: str,
     priority_band: str,
@@ -21,60 +28,98 @@ def _make_finding(
     age_days: int,
     resolved_age_days: int | None,
     now: datetime,
-) -> FindingRecord:
+    risk_score: float = 80.0,
+) -> dict:
     first = now - timedelta(days=age_days)
-    res = (now - timedelta(days=resolved_age_days)) if resolved_age_days is not None else None
-    return FindingRecord(
-        id=fid, workspace_id="ws_default", service_id="svc_api", service_name="tollgate-api",
-        exposure="internet_facing_prod", first_run_id="r1", last_run_id="r2", fingerprint=f"fp_{fid}",
-        scanner_name="trivy", category="sca", rule_id=f"RULE-{fid}", title=f"Title {fid}",
-        file_path="app.py", start_line=1, snippet="", remediation_hint="", cve_id=None, cwe_id=None,
-        owasp_category=None, cvss_score=8.0, epss_score=0.5, is_kev=is_kev, composite_risk_score=80.0,
-        priority_band=priority_band, status=status, first_seen_at=first, last_seen_at=now,
-        sla_due_at=first + timedelta(days=7), resolved_at=res,
+    resolved = now - timedelta(days=resolved_age_days) if resolved_age_days is not None else None
+    return dict(
+        finding_id=make_id(f"metrics.finding.{label}"),
+        service_name="tollgate-api",
+        scanner_name="trivy",
+        category="sca",
+        triage_status=status,
+        priority_band=priority_band,
+        in_kev=is_kev,
+        risk_score=risk_score,
+        cvss_score=8.0,
+        epss_score=0.5,
+        first_seen_at=first,
+        last_seen_at=now,
+        sla_due_at=first + timedelta(days=7),
+        resolved_at=resolved,
     )
 
 
-def test_mttr_excludes_fp_and_risk_accepted_and_returns_null_when_empty():
+async def _seed_rows(findings: list[dict], runs: list[dict] | None = None) -> None:
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        await seed_findings(session, DEFAULT_TEST_WS_ID, findings)
+        for run in runs or []:
+            await seed_scan_run(session, DEFAULT_TEST_WS_ID, **run)
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_mttr_excludes_fp_and_risk_accepted_and_returns_null_when_empty():
     now = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
     findings = [
-        _make_finding("1", status="resolved", priority_band="P0_CRITICAL", is_kev=False, age_days=10, resolved_age_days=6, now=now),  # 4d
-        _make_finding("2", status="resolved", priority_band="P0_CRITICAL", is_kev=False, age_days=12, resolved_age_days=6, now=now),  # 6d
-        _make_finding("3", status="false_positive", priority_band="P0_CRITICAL", is_kev=True, age_days=1, resolved_age_days=0, now=now),
-        _make_finding("4", status="risk_accepted", priority_band="P0_CRITICAL", is_kev=True, age_days=2, resolved_age_days=1, now=now),
+        # resolved critical: 4d and 6d -> mean/median 5.0, SLA target 7d -> met
+        _finding("1", status="resolved", priority_band="P0_CRITICAL", is_kev=False, age_days=10, resolved_age_days=6, now=now),
+        _finding("2", status="resolved", priority_band="P0_CRITICAL", is_kev=False, age_days=12, resolved_age_days=6, now=now),
+        # FP + risk_accepted KEV findings are NOT remediation samples
+        _finding("3", status="false_positive", priority_band="P0_CRITICAL", is_kev=True, age_days=1, resolved_age_days=0, now=now),
+        _finding("4", status="risk_accepted", priority_band="P0_CRITICAL", is_kev=True, age_days=2, resolved_age_days=1, now=now),
     ]
-    sla = {"kev": 7, "P0_CRITICAL": 7, "P1_HIGH": 14, "P2_MEDIUM": 30, "P3_LOW": 90}
-    out = compute_overview_metrics(findings, [], sla, window="30d", now=now)
+    await _seed_rows(findings)
+
+    async with db() as session:
+        out = await compute_overview_metrics_db(
+            session, workspace_id=DEFAULT_TEST_WS_ID, window="30d", now=now
+        )
 
     assert out["mttr"]["critical"]["count"] == 2
     assert out["mttr"]["critical"]["mean_days"] == 5.0
     assert out["mttr"]["critical"]["median_days"] == 5.0
+    assert out["mttr"]["critical"]["sla_target_days"] == SLA_TARGETS["P0_CRITICAL"]
     assert out["mttr"]["critical"]["sla_met"] is True
     # No resolved KEV (only FP + risk_accepted) -> MUST be None, never 0
+    assert out["mttr"]["kev"]["count"] == 0
     assert out["mttr"]["kev"]["mean_days"] is None
     assert out["mttr"]["kev"]["sla_met"] is None
 
 
-def test_gate_pass_rate_delta_burndown_and_age_buckets():
+@pytest.mark.asyncio
+async def test_gate_pass_rate_delta_burndown_and_age_buckets():
     now = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
     findings = [
-        _make_finding("a", status="open", priority_band="P0_CRITICAL", is_kev=True, age_days=3, resolved_age_days=None, now=now),      # 0_7d
-        _make_finding("b", status="open", priority_band="P1_HIGH", is_kev=False, age_days=15, resolved_age_days=None, now=now),         # 8_30d
-        _make_finding("c", status="in_progress", priority_band="P2_MEDIUM", is_kev=False, age_days=45, resolved_age_days=None, now=now),# 31_90d
-        _make_finding("d", status="open", priority_band="P3_LOW", is_kev=False, age_days=120, resolved_age_days=None, now=now),         # 90_plus_d
-        _make_finding("e", status="risk_accepted", priority_band="P1_HIGH", is_kev=False, age_days=120, resolved_age_days=None, now=now),# 90_plus_d RA
-        _make_finding("f", status="resolved", priority_band="P1_HIGH", is_kev=False, age_days=10, resolved_age_days=2, now=now),
+        # 0_7d
+        _finding("a", status="open", priority_band="P0_CRITICAL", is_kev=True, age_days=3, resolved_age_days=None, now=now, risk_score=90.0),
+        # 8_30d
+        _finding("b", status="open", priority_band="P1_HIGH", is_kev=False, age_days=15, resolved_age_days=None, now=now, risk_score=70.0),
+        # 31_90d
+        _finding("c", status="in_progress", priority_band="P2_MEDIUM", is_kev=False, age_days=45, resolved_age_days=None, now=now, risk_score=50.0),
+        # 90_plus_d
+        _finding("d", status="open", priority_band="P3_LOW", is_kev=False, age_days=120, resolved_age_days=None, now=now, risk_score=30.0),
+        # 90_plus_d risk-accepted
+        _finding("e", status="risk_accepted", priority_band="P1_HIGH", is_kev=False, age_days=120, resolved_age_days=None, now=now, risk_score=20.0),
+        # resolved -> not part of the open backlog
+        _finding("f", status="resolved", priority_band="P1_HIGH", is_kev=False, age_days=10, resolved_age_days=2, now=now, risk_score=60.0),
     ]
     runs = [
-        ScanRunRecord("r1", "svc_api", "tollgate-api", "aaa", "main", "PASS", [], now - timedelta(days=2)),
-        ScanRunRecord("r2", "svc_api", "tollgate-api", "bbb", "main", "FAIL", ["KEV active"], now - timedelta(days=5)),
-        ScanRunRecord("r3", "svc_api", "tollgate-api", "ccc", "main", "FAIL", ["KEV active"], now - timedelta(days=40)),
+        dict(run_id=make_id("metrics.run.r1"), gate_decision="PASS", blocking_reasons=[], commit_sha="aaa", started_at=now - timedelta(days=2)),
+        dict(run_id=make_id("metrics.run.r2"), gate_decision="FAIL", blocking_reasons=["KEV active"], commit_sha="bbb", started_at=now - timedelta(days=5)),
+        dict(run_id=make_id("metrics.run.r3"), gate_decision="FAIL", blocking_reasons=["KEV active"], commit_sha="ccc", started_at=now - timedelta(days=40)),
     ]
-    sla = {"kev": 7, "P0_CRITICAL": 7, "P1_HIGH": 14, "P2_MEDIUM": 30, "P3_LOW": 90}
-    out = compute_overview_metrics(findings, runs, sla, window="30d", now=now)
+    await _seed_rows(findings, runs)
 
+    async with db() as session:
+        out = await compute_overview_metrics_db(
+            session, workspace_id=DEFAULT_TEST_WS_ID, window="30d", now=now
+        )
+
+    assert out["policy_gate"]["total_runs"] == 2
     assert out["policy_gate"]["pass_pct"] == 50.0
-    assert out["policy_gate"]["pass_rate_delta_pct"] == 50.0  # 50% vs 0% prior
+    assert out["policy_gate"]["pass_rate_delta_pct"] == 50.0  # 50% vs 0% in the prior window
     assert out["policy_gate"]["top_block_reasons"][0]["reason"] == "KEV active"
     assert len(out["burndown"]) >= 4
     assert out["burndown"][-1]["net_open_backlog"] == 4
@@ -89,10 +134,21 @@ def test_gate_pass_rate_delta_burndown_and_age_buckets():
 
 @pytest.mark.asyncio
 async def test_metrics_overview_endpoint_and_findings_age_bucket_filter(owner_cookies):
-    sc.state = WorkspaceState()
-    findings_route.store = FindingsStore()
-    seed_realistic_findings(findings_route.store, sc.state.sla_targets_days)
-    metrics_route.scan_runs_store = seed_realistic_scan_runs()
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        await seed_realistic_findings(session, DEFAULT_TEST_WS_ID)
+        now = utcnow()
+        for idx, decision in enumerate(["PASS", "FAIL", "WARN", "PASS", "FAIL"], start=1):
+            await seed_scan_run(
+                session,
+                DEFAULT_TEST_WS_ID,
+                run_id=make_id(f"metrics.recent_run.{idx}"),
+                gate_decision=decision,
+                blocking_reasons=["KEV active"] if decision == "FAIL" else [],
+                commit_sha=f"sha{idx}",
+                started_at=now - timedelta(days=idx),
+            )
+        await session.commit()
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=owner_cookies) as client:
