@@ -228,6 +228,49 @@ async def test_audit_saved_views_are_available_to_auditors(owner_cookies):
 
 
 @pytest.mark.asyncio
+async def test_attestation_filters_narrow_the_list(owner_cookies):
+    """The supply-chain filters must narrow on the server, and the summary must follow."""
+    digest_a = "sha256:" + "b" * 64
+    digest_b = "sha256:" + "c" * 64
+    async with _client(owner_cookies) as client:
+        created_a = await client.post(
+            "/api/v1/ingest/attestation",
+            json={
+                "service_id": "payments-api",
+                "image_ref": "ghcr.io/org/payments:1.2.0",
+                "image_digest": digest_a,
+                "verification_status": "verified",
+            },
+        )
+        assert created_a.status_code == 201, created_a.text
+        created_b = await client.post(
+            "/api/v1/ingest/attestation",
+            json={
+                "service_id": "search-api",
+                "image_ref": "ghcr.io/org/search:2.0.0",
+                "image_digest": digest_b,
+                "verification_status": "failed",
+            },
+        )
+        assert created_b.status_code == 201, created_b.text
+
+        by_service = (
+            await client.get("/api/v1/attestations", params={"service_id": created_a.json()["service_id"]})
+        ).json()
+        assert [item["service_name"] for item in by_service["items"]] == ["payments-api"]
+        assert by_service["summary"]["total"] == 1
+
+        by_status = (
+            await client.get("/api/v1/attestations", params={"verification_status": "failed"})
+        ).json()
+        assert [item["service_name"] for item in by_status["items"]] == ["search-api"]
+        assert by_status["summary"]["failed"] == 1
+
+        by_digest = (await client.get("/api/v1/attestations", params={"image_digest": digest_b})).json()
+        assert [item["service_name"] for item in by_digest["items"]] == ["search-api"]
+
+
+@pytest.mark.asyncio
 async def test_bulk_triage_updates_every_selected_finding(owner_cookies):
     await _seed_findings(3)
     async with _client(owner_cookies) as client:

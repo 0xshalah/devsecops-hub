@@ -99,6 +99,7 @@ export const flexEn = {
   'flex.supply.anyVerification': 'Any status',
   'flex.supply.digest': 'Image digest',
   'flex.supply.apply': 'Apply filters',
+  'flex.supply.reset': 'Reset filters',
   'flex.notifications.type': 'Type',
   'flex.notifications.allTypes': 'All types',
   'flex.mcp.status': 'Status',

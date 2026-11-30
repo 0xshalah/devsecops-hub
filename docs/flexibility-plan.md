@@ -67,7 +67,7 @@ Urutan kerja dan kriteria selesai. Setiap item: edit, `tsc --noEmit`, `bun run l
 | # | Halaman | Pekerjaan | Selesai kalau | Status |
 |---|---|---|---|---|
 | 1 | Audit Logs | simpan view (pakai `/views?scope=audit_logs`) dan pilih kolom | kombinasi filter bisa disimpan, dipanggil, dan kolom bisa disembunyikan | selesai |
-| 2 | Supply Chain | sambungkan filter attestation: service, verification status, image digest | daftar attestation menyempit sesuai filter, tanpa reload penuh | belum |
+| 2 | Supply Chain | sambungkan filter attestation: service, verification status, image digest | daftar attestation menyempit sesuai filter, tanpa reload penuh | selesai |
 | 3 | Evidence | filter aksi + paging pada riwayat ekspor | 100 ekspor terakhir bisa dicari dan dihalaman | belum |
 | 4 | Overview | tombol unduh JSON dari payload metrik | file berisi window, service, dan angka yang sama dengan layar | belum |
 | 5 | Notifikasi | filter jenis (gate fail, KEV, P1) dan tandai semua dibaca | filter bekerja di server, aksi massal mengubah unread_count | belum |
@@ -94,7 +94,7 @@ bukti endpoint atau test di kolom terakhir.
 | Settings | 9 | SLA, bobot, retensi, allowlist, routing, webhook, blokir KEV |
 | Audit Logs | 10 | `/views?scope=audit_logs` + `test_audit_saved_views_are_available_to_auditors` + `ColumnPicker` (localStorage `dsh.audit.columns`) |
 | Connectors | 9 | CRUD, Test, Sync, build, cari, filter provider |
-| Supply Chain | 8 | SBOM q/ecosystem/license/service/KEV, unggah, attestation |
+| Supply Chain | 10 | `/attestations?service_id=&verification_status=&image_digest=` + `test_attestation_filters_narrow_the_list` + filter bar pada tab attestations |
 | Evidence | 8 | jendela 7/30/90, filter service, PDF/Markdown, checksum |
 | Overview | 8 | jendela 30/90/180, filter service |
 | Notifikasi | 6 | tab semua/belum dibaca, hitungan unread |

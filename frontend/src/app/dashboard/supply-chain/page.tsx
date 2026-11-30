@@ -145,6 +145,9 @@ export default function SupplyChainPage() {
   const [attestations, setAttestations] = useState<AttestationItem[]>([]);
   const [attSummary, setAttSummary] = useState({ total: 0, verified: 0, failed: 0, unverified: 0, unsigned: 0 });
   const [attLoading, setAttLoading] = useState(false);
+  const [attServiceFilter, setAttServiceFilter] = useState('');
+  const [attStatusFilter, setAttStatusFilter] = useState('');
+  const [attDigestFilter, setAttDigestFilter] = useState('');
 
   // Upload SBOM modal state
   const [sbomOpen, setSbomOpen] = useState(false);
@@ -190,16 +193,31 @@ export default function SupplyChainPage() {
     setDocsLoading(false);
   }, []);
 
-  const loadAttestations = useCallback(async () => {
+  const loadAttestations = useCallback(async (override?: { service?: string; status?: string; digest?: string }) => {
+    const service = override?.service ?? attServiceFilter;
+    const status = override?.status ?? attStatusFilter;
+    const digest = override?.digest ?? attDigestFilter;
     setAttLoading(true);
-    const res = await apiFetch('/api/v1/attestations').catch(() => null);
+    const params = new URLSearchParams();
+    if (service) params.set('service_id', service);
+    if (status) params.set('verification_status', status);
+    if (digest.trim()) params.set('image_digest', digest.trim());
+    const qs = params.toString();
+    const res = await apiFetch(`/api/v1/attestations${qs ? `?${qs}` : ''}`).catch(() => null);
     if (res?.ok) {
       const body = await res.json();
       setAttestations(body.items ?? []);
       if (body.summary) setAttSummary(body.summary);
     }
     setAttLoading(false);
-  }, []);
+  }, [attDigestFilter, attServiceFilter, attStatusFilter]);
+
+  function resetAttestationFilters() {
+    setAttServiceFilter('');
+    setAttStatusFilter('');
+    setAttDigestFilter('');
+    void loadAttestations({ service: '', status: '', digest: '' });
+  }
 
   useEffect(() => {
     if (permLoading || !canRead) return;
@@ -592,6 +610,51 @@ export default function SupplyChainPage() {
                 <CardDescription>{t('pagesC.supplyChain.attestations.description')}</CardDescription>
               </CardHeader>
               <CardContent className='space-y-3'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <select
+                    aria-label={t('flex.supply.service')}
+                    value={attServiceFilter}
+                    onChange={(e) => setAttServiceFilter(e.target.value)}
+                    className='bg-background h-9 rounded-md border px-3 text-sm'
+                  >
+                    <option value=''>{t('flex.supply.allServices')}</option>
+                    {services.map((service) => (
+                      <option key={service.id} value={service.id}>
+                        {service.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={t('flex.supply.verification')}
+                    value={attStatusFilter}
+                    onChange={(e) => setAttStatusFilter(e.target.value)}
+                    className='bg-background h-9 rounded-md border px-3 text-sm'
+                  >
+                    <option value=''>{t('flex.supply.anyVerification')}</option>
+                    <option value='verified'>{t('pagesC.supplyChain.attestations.status.verified')}</option>
+                    <option value='failed'>{t('pagesC.supplyChain.attestations.status.failed')}</option>
+                    <option value='unverified'>unverified</option>
+                    <option value='unsigned'>unsigned</option>
+                  </select>
+                  <Input
+                    className='h-9 w-72 font-mono text-xs'
+                    placeholder={t('flex.supply.digest')}
+                    value={attDigestFilter}
+                    onChange={(e) => setAttDigestFilter(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void loadAttestations();
+                    }}
+                  />
+                  <Button size='sm' variant='outline' onClick={() => void loadAttestations()}>
+                    {t('flex.supply.apply')}
+                  </Button>
+                  <Button size='sm' variant='ghost' onClick={resetAttestationFilters}>
+                    {t('flex.supply.reset')}
+                  </Button>
+                  <span className='text-muted-foreground text-xs tabular-nums'>
+                    {attSummary.total}
+                  </span>
+                </div>
                 {attLoading ? (
                   <div className='text-muted-foreground py-8 text-center text-sm'>{t('pagesC.supplyChain.attestations.loading')}</div>
                 ) : attestations.length === 0 ? (

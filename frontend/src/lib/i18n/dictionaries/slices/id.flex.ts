@@ -99,6 +99,7 @@ export const flexId = {
   'flex.supply.anyVerification': 'Semua status',
   'flex.supply.digest': 'Digest image',
   'flex.supply.apply': 'Terapkan filter',
+  'flex.supply.reset': 'Reset filter',
   'flex.notifications.type': 'Jenis',
   'flex.notifications.allTypes': 'Semua jenis',
   'flex.mcp.status': 'Status',
