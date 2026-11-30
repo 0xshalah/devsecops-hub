@@ -80,7 +80,7 @@ export const pagesAId: Record<keyof typeof pagesAEn, string> = {
   'pagesA.drawer.audit.empty': 'Belum ada transisi triage yang tercatat.',
 
   // Overview: header
-  'pagesA.overview.title': 'Security Overview',
+  'pagesA.overview.title': 'Ringkasan Keamanan',
   'pagesA.overview.subtitle':
     'Pantau risiko keamanan yang sudah diprioritaskan, kecepatan remediasi, kesehatan release gate, dan backlog open.',
   'pagesA.overview.realtime.live': 'Live',
