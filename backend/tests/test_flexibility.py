@@ -4,12 +4,14 @@ must match what the export writes.
 
 import httpx
 import pytest
+from uuid import NAMESPACE_DNS, uuid5
 
 from app.main import app
 from tests.conftest import DEFAULT_TEST_WS_ID, seed_owner_session
-from tests.db_seed import db, make_id, seed_finding, seed_scan_run, seed_workspace
+from tests.db_seed import db, make_id, seed_finding, seed_membership, seed_scan_run, seed_workspace
 
 SVC = make_id("svc-flex")
+WS_OTHER = str(uuid5(NAMESPACE_DNS, "devsecops-hub.test.ws_summary_other"))
 
 
 async def _seed_findings(count: int = 25) -> None:
@@ -339,6 +341,47 @@ async def test_notification_type_filter_and_read_all(owner_cookies):
         after = (await client.get("/api/v1/notifications", params={"unread_only": True})).json()
         assert after["items"] == []
         assert after["unread_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_workspace_member_summary_and_roster():
+    """Every workspace row carries a member summary, and its roster is readable without Settings."""
+    from app.core.auth import auth_store
+
+    owner = seed_owner_session(auth_store, email="ws-summary-owner@a.local", role="owner")
+    owner_id = auth_store.users_by_email["ws-summary-owner@a.local"]
+    seed_owner_session(auth_store, email="ws-summary-dev@a.local", role="developer")
+    dev_id = auth_store.users_by_email["ws-summary-dev@a.local"]
+    stranger = seed_owner_session(
+        auth_store, email="ws-summary-stranger@b.local", workspace_id=WS_OTHER, role="owner"
+    )
+
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        await seed_workspace(session, WS_OTHER)
+        await seed_membership(session, DEFAULT_TEST_WS_ID, owner_id, "owner")
+        await seed_membership(session, DEFAULT_TEST_WS_ID, dev_id, "developer")
+        await seed_membership(session, WS_OTHER, auth_store.users_by_email["ws-summary-stranger@b.local"], "owner")
+        await session.commit()
+
+    async with _client(owner) as client:
+        listed = (await client.get("/api/v1/workspaces")).json()
+        summary = next(item for item in listed["items"] if str(item["id"]) == DEFAULT_TEST_WS_ID)
+        assert summary["member_count"] == 2
+        assert summary["role_counts"] == {"owner": 1, "developer": 1}
+
+        roster = (await client.get(f"/api/v1/workspaces/{DEFAULT_TEST_WS_ID}/members")).json()
+        assert roster["member_count"] == 2
+        assert {row["user_id"] for row in roster["items"]} == {owner_id, dev_id}
+        assert roster["role_counts"] == {"owner": 1, "developer": 1}
+
+        forbidden = await client.get(f"/api/v1/workspaces/{WS_OTHER}/members")
+        assert forbidden.status_code == 404
+
+    async with _client(stranger) as client:
+        own = (await client.get(f"/api/v1/workspaces/{WS_OTHER}/members")).json()
+        assert own["member_count"] == 1
+        assert own["items"][0]["role"] == "owner"
 
 
 @pytest.mark.asyncio

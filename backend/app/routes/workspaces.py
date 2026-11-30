@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,6 +71,23 @@ async def list_user_workspaces(
             .order_by(WorkspaceMembership.created_at.asc())
         )
     ).all()
+    workspace_ids = [ws.id for ws, _role in rows]
+    role_counts: dict[str, dict[str, int]] = {}
+    if workspace_ids:
+        count_rows = (
+            await db.execute(
+                select(
+                    WorkspaceMembership.workspace_id,
+                    WorkspaceMembership.role,
+                    func.count(WorkspaceMembership.id),
+                )
+                .where(WorkspaceMembership.workspace_id.in_(workspace_ids))
+                .group_by(WorkspaceMembership.workspace_id, WorkspaceMembership.role)
+            )
+        ).all()
+        for ws_id, role, count in count_rows:
+            key = str(ws_id)
+            role_counts.setdefault(key, {})[str(role)] = int(count)
     return {
         "items": [
             {
@@ -80,9 +97,59 @@ async def list_user_workspaces(
                 "mode": ws.mode,
                 "role": role,
                 "created_at": ws.created_at.isoformat() if ws.created_at else None,
+                "member_count": sum(role_counts.get(str(ws.id), {}).values()),
+                "role_counts": role_counts.get(str(ws.id), {}),
             }
             for ws, role in rows
         ]
+    }
+
+
+@router.get("/workspaces/{workspace_id}/members")
+async def list_workspace_members(
+    workspace_id: str,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.AUTH_SESSION)),
+) -> dict[str, Any]:
+    """Member roster for one workspace the caller belongs to. Cross-tenant reads are 404."""
+    norm_uid = _normalize_uuid(ctx.user.id)
+    norm_ws_id = _normalize_uuid(workspace_id)
+    if not norm_uid or not norm_ws_id:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    membership = (
+        await db.execute(
+            select(WorkspaceMembership.id).where(
+                WorkspaceMembership.workspace_id == norm_ws_id,
+                WorkspaceMembership.user_id == norm_uid,
+            )
+        )
+    ).scalar_one_or_none()
+    if membership is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+
+    rows = (
+        await db.execute(
+            select(WorkspaceMembership)
+            .where(WorkspaceMembership.workspace_id == norm_ws_id)
+            .order_by(WorkspaceMembership.created_at.asc())
+        )
+    ).scalars().all()
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[str(row.role)] = counts.get(str(row.role), 0) + 1
+    return {
+        "items": [
+            {
+                "id": row.id,
+                "user_id": row.user_id,
+                "workspace_id": row.workspace_id,
+                "role": row.role,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in rows
+        ],
+        "member_count": len(rows),
+        "role_counts": counts,
     }
 
 

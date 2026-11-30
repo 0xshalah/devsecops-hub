@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconEdit, IconPlus } from '@tabler/icons-react';
 import { toast } from 'sonner';
@@ -32,9 +32,50 @@ export default function WorkspacesView() {
   const [renameTarget, setRenameTarget] = useState<{ id: string; name: string } | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [renaming, setRenaming] = useState(false);
+  const [summaries, setSummaries] = useState<Record<string, { member_count: number; role_counts: Record<string, number> }>>({});
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [roster, setRoster] = useState<{ id: string; user_id: string; role: string; created_at: string | null }[]>([]);
+  const [rosterLoading, setRosterLoading] = useState(false);
 
   const activeWorkspace = me?.active_workspace;
   const workspaces = me?.workspaces ?? [];
+
+  useEffect(() => {
+    let active = true;
+    void apiFetch('/api/v1/workspaces')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json();
+        const next: Record<string, { member_count: number; role_counts: Record<string, number> }> = {};
+        for (const item of Array.isArray(body.items) ? body.items : []) {
+          next[String(item.id)] = {
+            member_count: Number(item.member_count ?? 0),
+            role_counts: item.role_counts ?? {}
+          };
+        }
+        if (active) setSummaries(next);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function toggleMembers(workspaceId: string) {
+    if (expandedId === workspaceId) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(workspaceId);
+    setRoster([]);
+    setRosterLoading(true);
+    const res = await apiFetch(`/api/v1/workspaces/${workspaceId}/members`).catch(() => null);
+    if (res?.ok) {
+      const body = await res.json();
+      setRoster(Array.isArray(body.items) ? body.items : []);
+    }
+    setRosterLoading(false);
+  }
 
   async function handleSwitch(workspaceId: string, workspaceName: string) {
     if (activeWorkspace?.id === workspaceId) return;
@@ -116,6 +157,7 @@ export default function WorkspacesView() {
               workspaces.map((ws) => {
                 const isActive = ws.id === activeWorkspace?.id;
                 const isOwner = ws.role === 'owner';
+                const summary = summaries[ws.id];
                 return (
                   <div
                     key={ws.id}
@@ -159,6 +201,56 @@ export default function WorkspacesView() {
                             ? t('pagesD.workspaces.switching')
                             : t('pagesD.workspaces.switch')}
                       </Button>
+                    </div>
+                    <div className='basis-full border-t pt-2'>
+                      <div className='flex flex-wrap items-center gap-2 text-xs'>
+                        <span className='text-muted-foreground'>
+                          {t('pagesD.workspaces.members.summary', { count: summary?.member_count ?? 0 })}
+                        </span>
+                        {Object.entries(summary?.role_counts ?? {}).map(([role, count]) => (
+                          <Badge key={role} variant='outline' className='capitalize'>
+                            {role}: {count}
+                          </Badge>
+                        ))}
+                        <Button
+                          size='sm'
+                          variant='ghost'
+                          className='ml-auto h-7 text-xs'
+                          onClick={() => void toggleMembers(ws.id)}
+                        >
+                          {expandedId === ws.id
+                            ? t('pagesD.workspaces.members.hide')
+                            : t('pagesD.workspaces.members.show')}
+                        </Button>
+                      </div>
+                      {expandedId === ws.id && (
+                        <div className='mt-2 space-y-1'>
+                          {rosterLoading ? (
+                            <p className='text-muted-foreground text-xs'>
+                              {t('pagesD.workspaces.members.loading')}
+                            </p>
+                          ) : roster.length === 0 ? (
+                            <p className='text-muted-foreground text-xs'>{t('pagesD.workspaces.members.empty')}</p>
+                          ) : (
+                            roster.map((member) => (
+                              <div
+                                key={member.id}
+                                className='bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded px-2 py-1 text-xs'
+                              >
+                                <span className='truncate font-mono'>{member.user_id}</span>
+                                <div className='flex items-center gap-2'>
+                                  <Badge variant='secondary' className='capitalize'>
+                                    {member.role}
+                                  </Badge>
+                                  <span className='text-muted-foreground tabular-nums'>
+                                    {member.created_at ? new Date(member.created_at).toLocaleDateString() : '-'}
+                                  </span>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
