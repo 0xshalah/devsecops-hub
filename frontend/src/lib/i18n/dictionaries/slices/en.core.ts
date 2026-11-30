@@ -243,4 +243,7 @@ export const coreEn = {
   'mcpCard.tab.stdio': 'mcp.json (stdio)',
   'mcpCard.formatAria': 'Agent connection format',
   'mcpCard.hint': 'Paste into Claude Code, Cursor, Codex, or any coding agent',
+
+  'meta.landing.title': 'DevSecOps Hub — Risk-Based Security Control Plane',
+  'meta.landing.description': 'Fail-closed DevSecOps control plane unifying SARIF 2.1.0, FIRST EPSS + CISA KEV RBVM scoring, CycloneDX/SPDX SBOM correlation, Cosign v3 digests, and scoped MCP agents.',
 } as const;

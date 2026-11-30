@@ -245,4 +245,7 @@ export const coreId: Record<keyof typeof coreEn, string> = {
   'mcpCard.tab.stdio': 'mcp.json (stdio)',
   'mcpCard.formatAria': 'Format koneksi agent',
   'mcpCard.hint': 'Tempel ke Claude Code, Cursor, Codex, atau coding agent lain',
+
+  'meta.landing.title': 'DevSecOps Hub · Control Plane Keamanan Berbasis Risiko',
+  'meta.landing.description': 'Control plane DevSecOps yang fail-closed: menyatukan SARIF 2.1.0, skoring RBVM FIRST EPSS + CISA KEV, korelasi SBOM CycloneDX/SPDX, digest Cosign v3, dan agent MCP dengan scope terbatas.',
 };
