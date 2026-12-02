@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   IconArrowUpRight,
   IconEdit,
@@ -99,6 +100,7 @@ export default function ServicesPage() {
   const [exposureTier, setExposureTier] = useState<ExposureTier>('internal_prod');
   const [repoUrl, setRepoUrl] = useState('');
   const [defaultBranch, setDefaultBranch] = useState('main');
+  const [ownerTeam, setOwnerTeam] = useState('');
   const [saving, setSaving] = useState(false);
 
   // Quick Run Scan modal
@@ -120,6 +122,10 @@ export default function ServicesPage() {
   const [archiveTarget, setArchiveTarget] = useState<ServiceItem | null>(null);
   const [archiveImpact, setArchiveImpact] = useState<Record<string, number> | null>(null);
   const [archiving, setArchiving] = useState(false);
+  const [views, setViews] = useState<Array<{ id: string; name: string; query: Record<string, string> }>>([]);
+  const [viewName, setViewName] = useState('');
+  const [viewBusy, setViewBusy] = useState(false);
+  const [selectedViewId, setSelectedViewId] = useState('');
 
   const exposureLabels: Record<ExposureTier, string> = {
     internet_facing_prod: t('pagesB.services.exposure.internetFacingProd'),
@@ -163,6 +169,65 @@ export default function ServicesPage() {
     setCiTargets(Array.isArray(body?.items) ? body.items : []);
     setCiBindings(Array.isArray(body?.bindings) ? body.bindings : []);
   }, []);
+
+  useEffect(() => {
+    if (permLoading || !canRead) return;
+    let active = true;
+    void apiFetch('/api/v1/views?scope=services')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json();
+        if (active) setViews(Array.isArray(body.items) ? body.items : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead]);
+
+  async function saveServiceView() {
+    if (!viewName.trim()) return;
+    setViewBusy(true);
+    const res = await apiFetch('/api/v1/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: viewName.trim(),
+        scope: 'services',
+        query: { q: search, exposure, sort: sortBy }
+      })
+    }).catch(() => null);
+    setViewBusy(false);
+    if (!res?.ok) {
+      const body = res ? await res.json().catch(() => ({})) : {};
+      toast.error(String(body.detail ?? t('flex.services.views.saveFailed')));
+      return;
+    }
+    const created = await res.json();
+    setViews((prev) => [...prev, created]);
+    setViewName('');
+    toast.success(t('flex.services.views.saved'));
+  }
+
+  function applyServiceView(id: string) {
+    setSelectedViewId(id);
+    const view = views.find((item) => item.id === id);
+    if (!view) return;
+    setSearch(String(view.query.q ?? ''));
+    setExposure(String(view.query.exposure ?? ''));
+    setSortBy((view.query.sort as 'name' | 'findings' | 'kev') ?? 'name');
+    setPage(1);
+  }
+
+  async function deleteServiceView(id: string) {
+    const res = await apiFetch(`/api/v1/views/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.services.views.deleteFailed'));
+      return;
+    }
+    setViews((prev) => prev.filter((item) => item.id !== id));
+    if (selectedViewId === id) setSelectedViewId('');
+  }
 
   useEffect(() => {
     if (permLoading || !canRead) return;
@@ -225,6 +290,14 @@ export default function ServicesPage() {
     onEvent: handleRealtimeEvent
   });
 
+  const searchParams = useSearchParams();
+  const newParam = searchParams.get('new');
+  useEffect(() => {
+    if (!permLoading && canWrite && newParam === '1') {
+      openAdd();
+    }
+  }, [permLoading, canWrite, newParam]);
+
   if (permLoading) {
     return (
       <PageContainer>
@@ -242,6 +315,7 @@ export default function ServicesPage() {
     setExposureTier('internal_prod');
     setRepoUrl('');
     setDefaultBranch('main');
+    setOwnerTeam('');
     setModalOpen(true);
   }
 
@@ -251,6 +325,7 @@ export default function ServicesPage() {
     setExposureTier(svc.exposure_tier || 'internal_prod');
     setRepoUrl(svc.repo_url || '');
     setDefaultBranch(svc.default_branch || 'main');
+    setOwnerTeam(svc.owner_team || '');
     setModalOpen(true);
   }
 
@@ -267,7 +342,8 @@ export default function ServicesPage() {
         name: name.trim(),
         exposure_tier: exposureTier,
         repo_url: repoUrl.trim() || null,
-        default_branch: defaultBranch.trim() || 'main'
+        default_branch: defaultBranch.trim() || 'main',
+        owner_team: ownerTeam.trim() || null
       })
     }).catch(() => null);
     setSaving(false);
@@ -538,6 +614,48 @@ export default function ServicesPage() {
                 <option value='staging'>staging</option>
                 <option value='dev'>dev</option>
               </select>
+              {views.length > 0 && (
+                <select
+                  aria-label={t('flex.services.views.label')}
+                  value={selectedViewId}
+                  onChange={(e) => e.target.value && applyServiceView(e.target.value)}
+                  className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+                >
+                  <option value=''>{t('flex.services.views.label')}</option>
+                  {views.map((view) => (
+                    <option key={view.id} value={view.id}>{view.name}</option>
+                  ))}
+                </select>
+              )}
+              {canWrite && (
+                <div className='flex items-center gap-1'>
+                  <Input
+                    value={viewName}
+                    onChange={(e) => setViewName(e.target.value)}
+                    placeholder={t('flex.services.views.namePlaceholder')}
+                    className='h-8 w-40 text-xs'
+                  />
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    disabled={viewBusy || !viewName.trim()}
+                    onClick={() => void saveServiceView()}
+                  >
+                    {t('flex.services.views.save')}
+                  </Button>
+                  {views.length > 0 && (
+                    <Button
+                      size='sm'
+                      variant='ghost'
+                      aria-label={t('flex.services.views.delete')}
+                      disabled={!selectedViewId}
+                      onClick={() => void deleteServiceView(selectedViewId)}
+                    >
+                      <IconTrash className='h-3.5 w-3.5' />
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
 
             {pagedServices.map((svc) => (
@@ -708,6 +826,15 @@ export default function ServicesPage() {
               <div className='space-y-1.5'>
                 <Label htmlFor='svc-branch'>{t('pagesB.services.form.branch')}</Label>
                 <Input id='svc-branch' required value={defaultBranch} onChange={(e) => setDefaultBranch(e.target.value)} />
+              </div>
+              <div className='space-y-1.5'>
+                <Label htmlFor='svc-owner'>{t('flex.services.ownerTeam')}</Label>
+                <Input
+                  id='svc-owner'
+                  value={ownerTeam}
+                  onChange={(e) => setOwnerTeam(e.target.value)}
+                  placeholder={t('flex.services.ownerTeamPlaceholder')}
+                />
               </div>
               <DialogFooter>
                 <Button type='button' variant='outline' onClick={() => setModalOpen(false)}>

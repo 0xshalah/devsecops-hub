@@ -105,6 +105,37 @@ async def test_connector_health_timeout_and_sanitized_errors():
 
 
 @pytest.mark.asyncio
+async def test_connector_probe_rejects_bad_jenkins_credentials(owner_cookies):
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        await session.commit()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=owner_cookies) as client:
+        res = await client.post(
+            "/api/v1/connectors/probe",
+            json={
+                "provider": "jenkins",
+                "base_url": "https://jenkins.example.com",
+                "api_token": "token-without-username",
+                "include_jobs": True,
+            },
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["health_status"] == "auth_error"
+        assert "username:apiToken" in body["error"]
+        assert body["jobs"] == []
+
+        blocked = await client.post(
+            "/api/v1/connectors/probe",
+            json={"provider": "jenkins", "base_url": "http://127.0.0.1:8080"},
+        )
+        assert blocked.status_code == 200
+        assert blocked.json()["health_status"] in {"unreachable", "degraded"}
+
+
+@pytest.mark.asyncio
 async def test_connector_sync_cooldown_is_enforced_and_read_only(
     owner_cookies,
     monkeypatch: pytest.MonkeyPatch,

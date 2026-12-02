@@ -36,6 +36,7 @@ export default function WorkspacesView() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [roster, setRoster] = useState<{ id: string; user_id: string; role: string; created_at: string | null }[]>([]);
   const [rosterLoading, setRosterLoading] = useState(false);
+  const [transferringId, setTransferringId] = useState<string | null>(null);
 
   const activeWorkspace = me?.active_workspace;
   const workspaces = me?.workspaces ?? [];
@@ -108,6 +109,25 @@ export default function WorkspacesView() {
     }
     toast.success(t('flex.workspaces.left', { name: workspace.name }));
     await refreshPermissions();
+    router.refresh();
+  }
+
+  async function handleTransferOwner(workspaceId: string, userId: string) {
+    if (!window.confirm(t('flex.workspaces.transferConfirm'))) return;
+    setTransferringId(userId);
+    const res = await apiFetch(`/api/v1/workspaces/${workspaceId}/transfer-owner`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userId })
+    }).catch(() => null);
+    setTransferringId(null);
+    if (!res?.ok) {
+      toast.error(t('flex.workspaces.transferFailed'));
+      return;
+    }
+    toast.success(t('flex.workspaces.transferred'));
+    await refreshPermissions();
+    if (expandedId === workspaceId) void toggleMembers(workspaceId);
     router.refresh();
   }
 
@@ -297,6 +317,17 @@ export default function WorkspacesView() {
                                   <Badge variant='secondary' className='capitalize'>
                                     {member.role}
                                   </Badge>
+                                  {isOwner && member.role !== 'owner' && (
+                                    <Button
+                                      size='sm'
+                                      variant='ghost'
+                                      className='h-6 px-2 text-xs'
+                                      disabled={transferringId === member.user_id}
+                                      onClick={() => void handleTransferOwner(ws.id, member.user_id)}
+                                    >
+                                      {t('flex.workspaces.transfer')}
+                                    </Button>
+                                  )}
                                   <span className='text-muted-foreground tabular-nums'>
                                     {member.created_at ? new Date(member.created_at).toLocaleDateString() : '-'}
                                   </span>

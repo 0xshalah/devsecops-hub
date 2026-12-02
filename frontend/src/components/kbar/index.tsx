@@ -65,6 +65,42 @@ export default function KBar({ children }: { children: React.ReactNode }) {
     });
 
     const extraActions: Action[] = [
+      ...(can('metrics:read')
+        ? [
+            {
+              id: 'createServiceAction',
+              name: t('kbar.createService.name'),
+              keywords: 'new add service create register repository',
+              section: t('kbar.section.navigation'),
+              subtitle: t('kbar.createService.subtitle'),
+              perform: () => navigateTo('/dashboard/services?new=1')
+            }
+          ]
+        : []),
+      ...(can('connectors:write')
+        ? [
+            {
+              id: 'connectJenkinsAction',
+              name: t('kbar.connectJenkins.name'),
+              keywords: 'new add connector jenkins ci integration preset',
+              section: t('kbar.section.navigation'),
+              subtitle: t('kbar.connectJenkins.subtitle'),
+              perform: () => navigateTo('/dashboard/connectors?new=jenkins')
+            }
+          ]
+        : []),
+      ...(can('policies:write')
+        ? [
+            {
+              id: 'createPolicyAction',
+              name: t('kbar.createPolicy.name'),
+              keywords: 'new add policy gate template create',
+              section: t('kbar.section.navigation'),
+              subtitle: t('kbar.createPolicy.subtitle'),
+              perform: () => navigateTo('/dashboard/policy-gates?new=1')
+            }
+          ]
+        : []),
       ...(can('sbom:read')
         ? [
             {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { IconEdit, IconPlayerPlay, IconPlus, IconTrash } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
@@ -109,6 +110,12 @@ export default function ConnectorsPage() {
   const [installationId, setInstallationId] = useState('');
   const [privateKeyPem, setPrivateKeyPem] = useState('');
   const [token, setToken] = useState('');
+  const [jenkinsUser, setJenkinsUser] = useState('');
+  const [jenkinsPreset, setJenkinsPreset] = useState<'local' | 'vps' | 'cloud' | 'custom'>('local');
+  const [probeState, setProbeState] = useState<'idle' | 'ok' | 'error'>('idle');
+  const [probeMessage, setProbeMessage] = useState('');
+  const [jenkinsJobs, setJenkinsJobs] = useState<string[]>([]);
+  const [probing, setProbing] = useState(false);
   const [jobName, setJobName] = useState('devsecops-hub-ci');
   const [environment, setEnvironment] = useState<'local' | 'vps' | 'cloud'>('cloud');
   const [priority, setPriority] = useState(100);
@@ -201,6 +208,14 @@ export default function ConnectorsPage() {
     return () => clearInterval(timer);
   }, []);
 
+  const searchParams = useSearchParams();
+  const newParam = searchParams.get('new');
+  useEffect(() => {
+    if (!permLoading && canWrite && newParam === 'jenkins') {
+      openCreateModal('jenkins');
+    }
+  }, [permLoading, canWrite, newParam]);
+
   if (permLoading) {
     return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesD.connectors.loadingPermissions')}</div></PageContainer>;
   }
@@ -208,11 +223,11 @@ export default function ConnectorsPage() {
     return <AccessRestricted requiredPermission='connectors:read' />;
   }
 
-  function openCreateModal() {
+  function openCreateModal(initialProvider: 'github_actions' | 'jenkins' = 'github_actions') {
     setEditingId(null);
-    setProvider('github_actions');
+    setProvider(initialProvider);
     setDisplayName('');
-    setBaseUrl('https://api.github.com');
+    setBaseUrl(initialProvider === 'jenkins' ? 'http://localhost:8080' : 'https://api.github.com');
     setGhAuthMode('github_app');
     setOwnerRepo('');
     setWorkflowId('security-scan.yml');
@@ -220,8 +235,13 @@ export default function ConnectorsPage() {
     setInstallationId('');
     setPrivateKeyPem('');
     setToken('');
+    setJenkinsUser('');
+    setJenkinsPreset(initialProvider === 'jenkins' ? 'local' : 'custom');
+    setProbeState('idle');
+    setProbeMessage('');
+    setJenkinsJobs([]);
     setJobName('devsecops-hub-ci');
-    setEnvironment('cloud');
+    setEnvironment(initialProvider === 'jenkins' ? 'local' : 'cloud');
     setPriority(100);
     setIsDefault(false);
     setTimeoutSeconds(10);
@@ -235,6 +255,11 @@ export default function ConnectorsPage() {
     setDisplayName(item.name);
     setBaseUrl(item.baseUrl);
     setToken('');
+    setJenkinsUser('');
+    setJenkinsPreset('custom');
+    setProbeState('idle');
+    setProbeMessage('');
+    setJenkinsJobs([]);
     setPrivateKeyPem('');
     setAppId('');
     setInstallationId('');
@@ -246,9 +271,90 @@ export default function ConnectorsPage() {
     setOpenAdd(true);
   }
 
+  function jenkinsSecret(): string {
+    const username = jenkinsUser.trim();
+    const apiToken = token.trim();
+    if (!username) return apiToken;
+    return `${username}:${apiToken}`;
+  }
+
+  function applyJenkinsPreset(preset: 'local' | 'vps' | 'cloud' | 'custom') {
+    setJenkinsPreset(preset);
+    setProbeState('idle');
+    setProbeMessage('');
+    setJenkinsJobs([]);
+    if (preset === 'local') {
+      setBaseUrl('http://localhost:8080');
+      setEnvironment('local');
+      setPriority(100);
+      setTimeoutSeconds(10);
+      setJobName('devsecops-hub-ci');
+    } else if (preset === 'vps') {
+      setBaseUrl('https://jenkins.example.com');
+      setEnvironment('vps');
+      setPriority(200);
+      setTimeoutSeconds(15);
+    } else if (preset === 'cloud') {
+      setBaseUrl('https://jenkins.example.com');
+      setEnvironment('cloud');
+      setPriority(300);
+      setTimeoutSeconds(30);
+    }
+  }
+
+  async function probeConnector(includeJobs = false) {
+    if (!baseUrl.trim()) {
+      toast.error(t('pagesD.connectors.error.requiredNameUrl'));
+      return;
+    }
+    if (provider === 'jenkins' && !editingId && (!token.trim() || !jenkinsUser.trim())) {
+      toast.error(t('flex.connectors.probe.credentialsRequired'));
+      return;
+    }
+    setProbing(true);
+    setProbeState('idle');
+    setProbeMessage('');
+    const res = await apiFetch('/api/v1/connectors/probe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider,
+        base_url: baseUrl.trim(),
+        api_token: provider === 'jenkins' ? jenkinsSecret() : token.trim(),
+        connector_id: editingId || undefined,
+        include_jobs: includeJobs,
+        timeout_seconds: Math.min(Math.max(timeoutSeconds, 1), 30)
+      })
+    }).catch(() => null);
+    setProbing(false);
+    const data = res?.ok ? await res.json().catch(() => null) : null;
+    if (!res?.ok || !data) {
+      setProbeState('error');
+      setProbeMessage(t('flex.connectors.probe.failed'));
+      return;
+    }
+    if (data.health_status === 'healthy') {
+      setProbeState('ok');
+      setProbeMessage(
+        data.jenkins_version
+          ? t('flex.connectors.probe.okVersion', { version: data.jenkins_version })
+          : t('flex.connectors.probe.ok')
+      );
+      setJenkinsJobs(Array.isArray(data.jobs) ? data.jobs : []);
+      if (includeJobs && Array.isArray(data.jobs) && data.jobs.length === 0) {
+        setProbeMessage(t('flex.connectors.probe.noJobs'));
+      }
+    } else {
+      setProbeState('error');
+      setProbeMessage(String(data.error ?? t('flex.connectors.probe.failed')));
+    }
+  }
+
   async function handleSaveConnector() {
     const secretToken =
-      provider === 'github_actions' && ghAuthMode === 'github_app'
+      provider === 'jenkins'
+        ? jenkinsSecret()
+        : provider === 'github_actions' && ghAuthMode === 'github_app'
         ? appId.trim() || installationId.trim() || privateKeyPem.trim()
           ? JSON.stringify({ app_id: appId.trim(), installation_id: installationId.trim(), private_key_pem: privateKeyPem })
           : ''
@@ -257,6 +363,18 @@ export default function ConnectorsPage() {
     if (!displayName.trim() || !baseUrl.trim()) {
       toast.error(t('pagesD.connectors.error.requiredNameUrl'));
       return;
+    }
+    if (provider === 'jenkins') {
+      const hasUser = Boolean(jenkinsUser.trim());
+      const hasToken = Boolean(token.trim());
+      if (!editingId && (!hasUser || !hasToken)) {
+        toast.error(t('flex.connectors.probe.credentialsRequired'));
+        return;
+      }
+      if (editingId && hasUser !== hasToken) {
+        toast.error(t('flex.connectors.probe.credentialsPairRequired'));
+        return;
+      }
     }
     if (!editingId && !secretToken) {
       toast.error(t('pagesD.connectors.error.credentialsRequired'));
@@ -432,7 +550,7 @@ export default function ConnectorsPage() {
             </p>
           </div>
           {canWrite && (
-            <Button onClick={openCreateModal}>
+            <Button onClick={() => openCreateModal()}>
               <IconPlus className='mr-1.5 h-4 w-4' />
               {t('pagesD.connectors.add')}
             </Button>
@@ -622,8 +740,20 @@ export default function ConnectorsPage() {
                     onChange={(e) => {
                       const p = e.target.value as 'github_actions' | 'jenkins' | 'gitlab';
                       setProvider(p);
-                      if (p === 'github_actions') setBaseUrl('https://api.github.com');
-                      if (p === 'gitlab') setBaseUrl('https://gitlab.com');
+                      setProbeState('idle');
+                      setProbeMessage('');
+                      setJenkinsJobs([]);
+                      if (p === 'github_actions') {
+                        setBaseUrl('https://api.github.com');
+                        setJenkinsPreset('custom');
+                      }
+                      if (p === 'gitlab') {
+                        setBaseUrl('https://gitlab.com');
+                        setJenkinsPreset('custom');
+                      }
+                      if (p === 'jenkins') {
+                        applyJenkinsPreset('local');
+                      }
                     }}
                     className='bg-background h-9 w-full rounded-md border px-3 text-sm disabled:opacity-50'
                   >
@@ -646,6 +776,33 @@ export default function ConnectorsPage() {
               {provider === 'jenkins' && (
                 <div className='space-y-3 rounded-md border p-3'>
                   <div className='space-y-1.5'>
+                    <Label htmlFor='connector-preset'>{t('flex.connectors.preset.label')}</Label>
+                    <select
+                      id='connector-preset'
+                      value={jenkinsPreset}
+                      onChange={(e) =>
+                        applyJenkinsPreset(e.target.value as 'local' | 'vps' | 'cloud' | 'custom')
+                      }
+                      className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                    >
+                      <option value='local'>{t('flex.connectors.preset.local')}</option>
+                      <option value='vps'>{t('flex.connectors.preset.vps')}</option>
+                      <option value='cloud'>{t('flex.connectors.preset.cloud')}</option>
+                      <option value='custom'>{t('flex.connectors.preset.custom')}</option>
+                    </select>
+                    <p className='text-muted-foreground text-xs'>{t('flex.connectors.preset.hint')}</p>
+                  </div>
+                  <div className='space-y-1.5'>
+                    <Label htmlFor='connector-jenkins-user'>{t('flex.connectors.username')}</Label>
+                    <Input
+                      id='connector-jenkins-user'
+                      value={jenkinsUser}
+                      onChange={(e) => setJenkinsUser(e.target.value)}
+                      placeholder={editingId ? t('flex.connectors.usernameKeep') : 'admin'}
+                      autoComplete='username'
+                    />
+                  </div>
+                  <div className='space-y-1.5'>
                     <Label htmlFor='connector-job'>{t('pagesD.connectors.trigger.jobLabel')}</Label>
                     <Input
                       id='connector-job'
@@ -653,6 +810,30 @@ export default function ConnectorsPage() {
                       onChange={(e) => setJobName(e.target.value)}
                       placeholder='devsecops-hub-ci'
                     />
+                    <div className='flex flex-wrap items-center gap-2'>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant='outline'
+                        disabled={probing || !canOperate}
+                        onClick={() => void probeConnector(true)}
+                      >
+                        {probing ? t('flex.connectors.probe.running') : t('flex.connectors.browseJobs')}
+                      </Button>
+                      {jenkinsJobs.length > 0 && (
+                        <select
+                          aria-label={t('flex.connectors.jobs')}
+                          value={jenkinsJobs.includes(jobName) ? jobName : ''}
+                          onChange={(e) => e.target.value && setJobName(e.target.value)}
+                          className='bg-background h-8 rounded-md border px-2 text-sm'
+                        >
+                          <option value=''>{t('flex.connectors.pickJob')}</option>
+                          {jenkinsJobs.map((job) => (
+                            <option key={job} value={job}>{job}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
                   </div>
                   <div className='grid gap-3 sm:grid-cols-3'>
                     <div className='space-y-1.5'>
@@ -737,9 +918,11 @@ export default function ConnectorsPage() {
                   <Label>
                     {editingId
                       ? t('pagesD.connectors.dialog.rotateToken')
-                      : provider === 'github_actions'
-                        ? t('pagesD.connectors.dialog.pat')
-                        : t('pagesD.connectors.dialog.apiToken')}
+                      : provider === 'jenkins'
+                        ? t('flex.connectors.apiToken')
+                        : provider === 'github_actions'
+                          ? t('pagesD.connectors.dialog.pat')
+                          : t('pagesD.connectors.dialog.apiToken')}
                   </Label>
                   <Input
                     type='password'
@@ -751,18 +934,44 @@ export default function ConnectorsPage() {
                         : t('pagesD.connectors.dialog.tokenPlaceholderNew')
                     }
                   />
+                  {provider === 'jenkins' && (
+                    <p className='text-muted-foreground text-xs'>
+                      {t('flex.connectors.credentialsHint')}
+                    </p>
+                  )}
                 </div>
               )}
+              {probeMessage && (
+                <p
+                  className={
+                    probeState === 'ok'
+                      ? 'text-sm text-emerald-600'
+                      : 'text-sm text-destructive'
+                  }
+                >
+                  {probeMessage}
+                </p>
+              )}
             </div>
-            <DialogFooter>
-              <Button variant='outline' onClick={() => setOpenAdd(false)}>{t('common.cancel')}</Button>
-              <Button onClick={() => void handleSaveConnector()} disabled={saving}>
-                {saving
-                  ? t('pagesD.connectors.dialog.saving')
-                  : editingId
-                    ? t('pagesD.connectors.dialog.saveChanges')
-                    : t('pagesD.connectors.dialog.save')}
+            <DialogFooter className='flex-wrap gap-2 sm:justify-between'>
+              <Button
+                type='button'
+                variant='outline'
+                disabled={probing || !canOperate}
+                onClick={() => void probeConnector(false)}
+              >
+                {probing ? t('flex.connectors.probe.running') : t('flex.connectors.testBeforeSave')}
               </Button>
+              <div className='flex gap-2'>
+                <Button variant='outline' onClick={() => setOpenAdd(false)}>{t('common.cancel')}</Button>
+                <Button onClick={() => void handleSaveConnector()} disabled={saving}>
+                  {saving
+                    ? t('pagesD.connectors.dialog.saving')
+                    : editingId
+                      ? t('pagesD.connectors.dialog.saveChanges')
+                      : t('pagesD.connectors.dialog.save')}
+                </Button>
+              </div>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -804,15 +1013,19 @@ export default function ConnectorsPage() {
                 <option value='auto'>{t('flex.connectors.trigger.auto')}</option>
               </select>
             </div>
-            <Label htmlFor='trigger-job'>{t('pagesD.connectors.trigger.jobLabel')}</Label>
-            <Input
-              id='trigger-job'
-              value={triggerJob}
-              onChange={(e) => setTriggerJob(e.target.value)}
-              placeholder='devsecops-hub-ci'
-              autoComplete='off'
-            />
-            <p className='text-muted-foreground text-xs'>{t('pagesD.connectors.trigger.jobHint')}</p>
+            {triggerStrategy === 'explicit' && (
+              <>
+                <Label htmlFor='trigger-job'>{t('pagesD.connectors.trigger.jobLabel')}</Label>
+                <Input
+                  id='trigger-job'
+                  value={triggerJob}
+                  onChange={(e) => setTriggerJob(e.target.value)}
+                  placeholder='devsecops-hub-ci'
+                  autoComplete='off'
+                />
+                <p className='text-muted-foreground text-xs'>{t('pagesD.connectors.trigger.jobHint')}</p>
+              </>
+            )}
             {triggerTarget && (
               <p className='text-muted-foreground font-mono text-xs break-all'>{triggerTarget.baseUrl}</p>
             )}

@@ -23,6 +23,7 @@ from app.services.connectors_service import (
     request_connector_sync,
     serialize_connector,
     test_connector_health,
+    probe_connector_config,
 )
 from app.services.audit_service import append_audit_log
 from app.services.settings_service import get_credential_cipher, utcnow
@@ -89,6 +90,16 @@ class ConnectorCreateRequest(BaseModel):
     priority: int = Field(default=100, ge=0, le=10000)
     is_default: bool = False
     timeout_seconds: int = Field(default=10, ge=1, le=120)
+
+
+class ConnectorProbeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["jenkins", "github_actions", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy"]
+    base_url: str = Field(min_length=1, max_length=512)
+    api_token: str = Field(default="", max_length=512)
+    connector_id: str | None = Field(default=None, max_length=64)
+    include_jobs: bool = False
+    timeout_seconds: int = Field(default=10, ge=1, le=30)
 
 
 class ConnectorPatchRequest(BaseModel):
@@ -239,6 +250,25 @@ async def create_connector(
         await db.commit()
         created = serialize_connector(row)
     return created
+
+
+@router.post("/connectors/probe")
+async def probe_connector(
+    req: ConnectorProbeRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_OPERATE)),
+) -> dict[str, Any]:
+    provider = "github_actions" if req.provider == "github" else req.provider
+    return await probe_connector_config(
+        db,
+        workspace_id=ctx.workspace_id,
+        provider=provider,
+        base_url=req.base_url,
+        api_token=req.api_token,
+        connector_id=req.connector_id,
+        include_jobs=req.include_jobs,
+        timeout_seconds=req.timeout_seconds,
+    )
 
 
 @router.get("/connectors/{connector_id}")

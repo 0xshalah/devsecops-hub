@@ -224,6 +224,12 @@ export const coreEn = {
   'kbar.footer.navigate': 'navigate',
   'kbar.footer.open': 'open',
   'kbar.footer.close': 'close',
+  'kbar.createService.name': 'Create service',
+  'kbar.createService.subtitle': 'Open the service form with an empty template',
+  'kbar.connectJenkins.name': 'Connect Jenkins',
+  'kbar.connectJenkins.subtitle': 'Open the Jenkins preset and test the connection',
+  'kbar.createPolicy.name': 'Create policy gate',
+  'kbar.createPolicy.subtitle': 'Start from a policy template',
 
   'shell.toggleSidebar': 'Toggle sidebar',
   'shell.toggleTheme': 'Toggle dark mode',

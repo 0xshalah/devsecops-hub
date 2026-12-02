@@ -112,7 +112,7 @@ export const pagesDEn = {
   'pagesD.settings.members.remove': 'Remove member',
   'pagesD.settings.members.inviteTitle': 'Invite Workspace Member',
   'pagesD.settings.members.inviteDescription':
-    'Grant a registered user UUID access to this workspace with a specific RBAC role.',
+    'Grant a registered teammate access to this workspace by email with a specific RBAC role.',
   'pagesD.settings.members.userUuid': 'User UUID',
   'pagesD.settings.members.role': 'Role',
   'pagesD.settings.members.adding': 'Adding...',

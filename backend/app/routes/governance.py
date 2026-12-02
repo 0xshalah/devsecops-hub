@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import AuthContext
+from app.core.auth import AuthContext, auth_store
 from app.core.database import get_db
 from app.core.rbac import Permission, require_permission
 from app.models.domain import PolicyGate, ScanRun, WorkspaceMembership
@@ -26,7 +26,8 @@ router = APIRouter(prefix="/api/v1", tags=["governance"])
 
 class MemberAddRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    user_id: str = Field(min_length=1, max_length=64)
+    user_id: str | None = Field(default=None, min_length=1, max_length=64)
+    email: str | None = Field(default=None, min_length=3, max_length=254)
     role: Literal["owner", "appsec", "developer", "auditor"]
 
 
@@ -96,7 +97,12 @@ async def add_member(
     ctx: AuthContext = Depends(require_permission(Permission.MEMBERS_WRITE)),
 ) -> dict[str, Any]:
     try:
-        norm_uid = str(UUID(req.user_id))
+        raw_user_id = req.user_id
+        if not raw_user_id and req.email:
+            raw_user_id = auth_store.users_by_email.get(req.email.strip().lower())
+        if not raw_user_id:
+            raise HTTPException(status_code=404, detail="No user found for that email")
+        norm_uid = str(UUID(raw_user_id))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="user_id must be a valid InsForge user UUID") from exc
 

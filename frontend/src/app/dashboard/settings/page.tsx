@@ -81,7 +81,7 @@ export default function SettingsPage() {
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [membersLoading, setMembersLoading] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteUserId, setInviteUserId] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>('developer');
   const [inviting, setInviting] = useState(false);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
@@ -288,12 +288,12 @@ export default function SettingsPage() {
 
   async function handleInviteMember(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!canWriteMembers || !inviteUserId.trim()) return;
+    if (!canWriteMembers || !inviteEmail.trim()) return;
     setInviting(true);
     const res = await apiFetch('/api/v1/members', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: inviteUserId.trim(), role: inviteRole })
+      body: JSON.stringify({ email: inviteEmail.trim().toLowerCase(), role: inviteRole })
     }).catch(() => null);
     setInviting(false);
     if (!res?.ok) {
@@ -302,7 +302,7 @@ export default function SettingsPage() {
       return;
     }
     toast.success(t('pagesD.settings.toast.memberAdded'));
-    setInviteUserId('');
+    setInviteEmail('');
     setInviteRole('developer');
     setInviteOpen(false);
     void loadMembers();
@@ -697,15 +697,16 @@ export default function SettingsPage() {
             </DialogHeader>
             <form onSubmit={handleInviteMember} className='space-y-4'>
               <div className='space-y-1.5'>
-                <Label htmlFor='inv-uid'>{t('pagesD.settings.members.userUuid')}</Label>
+                <Label htmlFor='inv-email'>{t('flex.members.email')}</Label>
                 <Input
-                  id='inv-uid'
+                  id='inv-email'
                   required
-                  placeholder='00000000-0000-0000-0000-000000000000'
-                  value={inviteUserId}
-                  onChange={(e) => setInviteUserId(e.target.value)}
-                  className='font-mono text-xs'
+                  type='email'
+                  placeholder='teammate@company.com'
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
                 />
+                <p className='text-muted-foreground text-xs'>{t('flex.members.emailHint')}</p>
               </div>
               <div className='space-y-1.5'>
                 <Label htmlFor='inv-role'>{t('pagesD.settings.members.role')}</Label>

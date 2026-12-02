@@ -1,4 +1,4 @@
-from uuid import NAMESPACE_DNS, uuid5
+from uuid import NAMESPACE_DNS, uuid4, uuid5
 
 import httpx
 import pytest
@@ -158,3 +158,45 @@ async def test_profile_update_change_password_and_session_management():
         )
         assert r_pw.status_code == 200 and r_pw.json()["revoked_other_sessions"] == 1
         assert (await client.get("/api/v1/auth/me", cookies=cookies_2)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_saved_views_support_services_and_policies(owner_cookies):
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=owner_cookies) as client:
+        for scope in ("services", "policies"):
+            created = await client.post(
+                "/api/v1/views",
+                json={"name": f"My {scope}", "scope": scope, "query": {"q": "prod"}},
+            )
+            assert created.status_code == 201, created.text
+            listed = await client.get(f"/api/v1/views?scope={scope}")
+            assert [item["name"] for item in listed.json()["items"]] == [f"My {scope}"]
+            deleted = await client.delete(f"/api/v1/views/{created.json()['id']}")
+            assert deleted.status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_owner_can_invite_member_by_email(owner_cookies):
+    invitee = auth_store.create_user(
+        email="teammate@devsecops.local",
+        full_name="Teammate",
+        password="StrongPass!2026#Sec",
+        user_id=str(uuid4()),
+    )
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=owner_cookies) as client:
+        res = await client.post(
+            "/api/v1/members",
+            json={"email": "teammate@devsecops.local", "role": "developer"},
+        )
+        assert res.status_code == 201, res.text
+        assert res.json()["user_id"] == invitee.id
+        members = (await client.get("/api/v1/members")).json()["items"]
+        assert any(item["user_id"] == invitee.id for item in members)
+
+        unknown = await client.post(
+            "/api/v1/members",
+            json={"email": "nobody@devsecops.local", "role": "developer"},
+        )
+        assert unknown.status_code == 404

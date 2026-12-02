@@ -226,6 +226,12 @@ export const coreId: Record<keyof typeof coreEn, string> = {
   'kbar.footer.navigate': 'navigasi',
   'kbar.footer.open': 'buka',
   'kbar.footer.close': 'tutup',
+  'kbar.createService.name': 'Buat service',
+  'kbar.createService.subtitle': 'Buka form service dengan template kosong',
+  'kbar.connectJenkins.name': 'Hubungkan Jenkins',
+  'kbar.connectJenkins.subtitle': 'Buka preset Jenkins dan tes koneksi',
+  'kbar.createPolicy.name': 'Buat policy gate',
+  'kbar.createPolicy.subtitle': 'Mulai dari template policy',
 
   'shell.toggleSidebar': 'Buka tutup sidebar',
   'shell.toggleTheme': 'Ganti mode gelap',

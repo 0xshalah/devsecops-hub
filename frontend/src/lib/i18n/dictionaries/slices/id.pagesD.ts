@@ -116,7 +116,7 @@ export const pagesDId: Record<keyof typeof pagesDEn, string> = {
   'pagesD.settings.members.remove': 'Keluarkan member',
   'pagesD.settings.members.inviteTitle': 'Undang Member Workspace',
   'pagesD.settings.members.inviteDescription':
-    'Beri user UUID terdaftar akses ke workspace ini dengan role RBAC tertentu.',
+    'Beri anggota terdaftar akses ke workspace ini lewat email dengan role RBAC tertentu.',
   'pagesD.settings.members.userUuid': 'User UUID',
   'pagesD.settings.members.role': 'Role',
   'pagesD.settings.members.adding': 'Menambahkan...',

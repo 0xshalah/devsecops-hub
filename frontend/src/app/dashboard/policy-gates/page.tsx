@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   IconEdit,
   IconLock,
@@ -63,8 +64,13 @@ export default function PolicyGatesPage() {
   const [blockOnKev, setBlockOnKev] = useState(true);
   const [blockOnSecrets, setBlockOnSecrets] = useState(true);
   const [severityThreshold, setSeverityThreshold] = useState('critical');
+  const [templateId, setTemplateId] = useState('kev-block');
   const [saving, setSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [selectedViewId, setSelectedViewId] = useState('');
+  const [views, setViews] = useState<Array<{ id: string; name: string; query: Record<string, string> }>>([]);
+  const [viewName, setViewName] = useState('');
+  const [viewBusy, setViewBusy] = useState(false);
 
   const loadPolicies = useCallback(
     async (next?: { decision?: string; enabled?: string; q?: string }) => {
@@ -132,6 +138,29 @@ export default function PolicyGatesPage() {
     void loadPolicies({ decision: value });
   }
 
+  useEffect(() => {
+    if (permLoading || !canRead) return;
+    let active = true;
+    void apiFetch('/api/v1/views?scope=policies')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json();
+        if (active) setViews(Array.isArray(body.items) ? body.items : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead]);
+
+  const searchParams = useSearchParams();
+  const newParam = searchParams.get('new');
+  useEffect(() => {
+    if (!permLoading && canWrite && newParam === '1') {
+      openCreate();
+    }
+  }, [permLoading, canWrite, newParam]);
+
   if (permLoading) {
     return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesC.common.loadingPermissions')}</div></PageContainer>;
   }
@@ -139,14 +168,33 @@ export default function PolicyGatesPage() {
     return <AccessRestricted requiredPermission='policies:read' />;
   }
 
+  function applyTemplate(id: string) {
+    setTemplateId(id);
+    if (id === 'kev-block') {
+      setFailClosed(true);
+      setEpssThreshold('0.70');
+      setBlockOnKev(true);
+      setBlockOnSecrets(true);
+      setSeverityThreshold('critical');
+    } else if (id === 'asvs-baseline') {
+      setFailClosed(true);
+      setEpssThreshold('0.50');
+      setBlockOnKev(true);
+      setBlockOnSecrets(true);
+      setSeverityThreshold('high');
+    } else if (id === 'warn-only') {
+      setFailClosed(false);
+      setEpssThreshold('0.80');
+      setBlockOnKev(false);
+      setBlockOnSecrets(true);
+      setSeverityThreshold('high');
+    }
+  }
+
   function openCreate() {
     setEditingId(null);
     setName('');
-    setFailClosed(true);
-    setEpssThreshold('0.70');
-    setBlockOnKev(true);
-    setBlockOnSecrets(true);
-    setSeverityThreshold('critical');
+    applyTemplate('kev-block');
     setFormOpen(true);
     setNotice(null);
   }
@@ -247,6 +295,53 @@ export default function PolicyGatesPage() {
     setBulkBusy(false);
   }
 
+  async function savePolicyView() {
+    if (!viewName.trim()) return;
+    setViewBusy(true);
+    const res = await apiFetch('/api/v1/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: viewName.trim(),
+        scope: 'policies',
+        query: { q: search, status: statusFilter, decision: decisionFilter }
+      })
+    }).catch(() => null);
+    setViewBusy(false);
+    if (!res?.ok) {
+      const body = res ? await res.json().catch(() => ({})) : {};
+      toast.error(String(body.detail ?? t('flex.policies.views.saveFailed')));
+      return;
+    }
+    const created = await res.json();
+    setViews((prev) => [...prev, created]);
+    setViewName('');
+    toast.success(t('flex.policies.views.saved'));
+  }
+
+  function applyPolicyView(id: string) {
+    setSelectedViewId(id);
+    const view = views.find((item) => item.id === id);
+    if (!view) return;
+    const q = String(view.query.q ?? '');
+    const status = String(view.query.status ?? '');
+    const decision = String(view.query.decision ?? '');
+    setSearch(q);
+    setStatusFilter(status);
+    setDecisionFilter(decision);
+    void loadPolicies({ q, enabled: status, decision });
+  }
+
+  async function deletePolicyView(id: string) {
+    const res = await apiFetch(`/api/v1/views/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.policies.views.deleteFailed'));
+      return;
+    }
+    setViews((prev) => prev.filter((item) => item.id !== id));
+    if (selectedViewId === id) setSelectedViewId('');
+  }
+
   const shown = items;
 
   return (
@@ -317,6 +412,48 @@ export default function PolicyGatesPage() {
             <option value='block'>{t('flex.policies.block')}</option>
             <option value='allow'>{t('flex.policies.allow')}</option>
           </select>
+          {views.length > 0 && (
+            <select
+              aria-label={t('flex.policies.views.label')}
+              value={selectedViewId}
+              onChange={(e) => e.target.value && applyPolicyView(e.target.value)}
+              className="border-input bg-background h-8 rounded-md border px-2 text-sm"
+            >
+              <option value=''>{t('flex.policies.views.label')}</option>
+              {views.map((view) => (
+                <option key={view.id} value={view.id}>{view.name}</option>
+              ))}
+            </select>
+          )}
+          {canWrite && (
+            <div className='flex items-center gap-1'>
+              <Input
+                value={viewName}
+                onChange={(e) => setViewName(e.target.value)}
+                placeholder={t('flex.policies.views.namePlaceholder')}
+                className='h-8 w-40 text-xs'
+              />
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={viewBusy || !viewName.trim()}
+                onClick={() => void savePolicyView()}
+              >
+                {t('flex.policies.views.save')}
+              </Button>
+              {views.length > 0 && (
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  aria-label={t('flex.policies.views.delete')}
+                  disabled={!selectedViewId}
+                  onClick={() => void deletePolicyView(selectedViewId)}
+                >
+                  <IconTrash className='h-3.5 w-3.5' />
+                </Button>
+              )}
+            </div>
+          )}
           {selectedIds.length > 0 && canWrite && (
             <div className='ml-auto flex items-center gap-2'>
               <span className='text-xs text-muted-foreground tabular-nums'>
@@ -344,6 +481,22 @@ export default function PolicyGatesPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSave} className='space-y-4'>
+                {!editingId && (
+                  <div className='space-y-1.5'>
+                    <Label htmlFor='pol-template'>{t('flex.policyTemplates.label')}</Label>
+                    <select
+                      id='pol-template'
+                      value={templateId}
+                      onChange={(e) => applyTemplate(e.target.value)}
+                      className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm'
+                    >
+                      <option value='kev-block'>{t('flex.policyTemplates.kevBlock')}</option>
+                      <option value='asvs-baseline'>{t('flex.policyTemplates.asvs')}</option>
+                      <option value='warn-only'>{t('flex.policyTemplates.warnOnly')}</option>
+                    </select>
+                    <p className='text-muted-foreground text-xs'>{t('flex.policyTemplates.hint')}</p>
+                  </div>
+                )}
                 <div className='grid gap-4 md:grid-cols-2'>
                   <div className='space-y-1.5'>
                     <Label htmlFor='pol-name'>{t('pagesC.policyGates.form.name')}</Label>

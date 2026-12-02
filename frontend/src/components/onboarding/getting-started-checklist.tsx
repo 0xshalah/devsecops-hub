@@ -125,7 +125,7 @@ export function GettingStartedChecklist() {
       title: t('shell.checklist.step.integration.title'),
       description: t('shell.checklist.step.integration.desc'),
       done: signals.hasIntegration,
-      href: can('connectors:write') ? '/dashboard/mcp-tokens' : '/dashboard/connectors',
+      href: can('connectors:write') ? '/dashboard/connectors' : '/dashboard/mcp-tokens',
       cta: t('shell.checklist.step.integration.cta')
     },
     {

@@ -272,6 +272,111 @@ async def test_connector_health(
     }
 
 
+async def probe_connector_config(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    provider: str,
+    base_url: str,
+    api_token: str,
+    connector_id: str | None = None,
+    include_jobs: bool = False,
+    timeout_seconds: float = HEALTH_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """Validate an unsaved connector and optionally list Jenkins jobs.
+
+    Never persists the secret or writes an audit row; this is a read-only preflight.
+    """
+    secret = (api_token or "").strip()
+    row: CIConnection | None = None
+    if not secret and connector_id:
+        row = await get_connector_or_404(db, workspace_id, connector_id)
+        try:
+            secret = _decrypt_connector_secret(row)
+        except Exception:
+            secret = ""
+
+    ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
+    allowlist = list(ws_settings.allow_private_connector_hosts or [])
+    base = (base_url or "").rstrip("/")
+    if not base:
+        raise HTTPException(status_code=400, detail="Connector URL is required")
+
+    headers: dict[str, str] = {}
+    path = ""
+    if provider == "jenkins":
+        if secret:
+            try:
+                user, token = parse_jenkins_credentials(secret)
+            except HTTPException as exc:
+                return {
+                    "health_status": "auth_error",
+                    "status_code": None,
+                    "error": str(exc.detail),
+                    "jobs": [],
+                }
+            headers["Authorization"] = "Basic " + base64.b64encode(
+                f"{user}:{token}".encode("utf-8")
+            ).decode("ascii")
+        path = "/api/json?tree=jobs[name]"
+    elif provider == "github_actions":
+        if secret:
+            headers["Authorization"] = f"Bearer {secret}"
+        path = "/user"
+    elif provider == "gitlab":
+        if secret:
+            headers["PRIVATE-TOKEN"] = secret
+        path = "/api/v4/user"
+    else:
+        if secret:
+            headers["Authorization"] = f"Bearer {secret}"
+
+    allow_http = _private_http_allowed(f"{base}/", allowlist)
+    try:
+        resp = await safe_request(
+            "GET",
+            f"{base}{path}",
+            allow_private_hosts=allowlist,
+            allow_http=allow_http,
+            timeout=timeout_seconds,
+            headers=headers,
+        )
+    except Exception as exc:
+        status, message = sanitize_connector_error(exc)
+        return {"health_status": status, "status_code": None, "error": message, "jobs": []}
+
+    if resp.status_code in {401, 403}:
+        health_status = "auth_error"
+        error = f"Authentication failed (HTTP {resp.status_code})"
+    elif 200 <= resp.status_code < 400:
+        health_status = "healthy"
+        error = None
+    else:
+        health_status = "degraded"
+        error = f"Upstream returned HTTP {resp.status_code}"
+
+    jobs: list[str] = []
+    if include_jobs and provider == "jenkins" and health_status == "healthy":
+        try:
+            payload = resp.json()
+        except Exception:
+            payload = {}
+        for item in payload.get("jobs", []) if isinstance(payload, dict) else []:
+            if isinstance(item, dict) and isinstance(item.get("name"), str):
+                name = item["name"].strip()
+                if name and len(name) <= 200:
+                    jobs.append(name)
+        jobs = jobs[:100]
+
+    return {
+        "health_status": health_status,
+        "status_code": resp.status_code,
+        "error": error,
+        "jenkins_version": resp.headers.get("X-Jenkins"),
+        "jobs": jobs,
+    }
+
+
 async def request_connector_sync(
     db: AsyncSession,
     *,
