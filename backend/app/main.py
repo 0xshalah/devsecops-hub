@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import asyncio
 import hmac
 import logging
 import os
@@ -38,6 +39,7 @@ from app.routes.webhooks import claim_webhook_delivery_db, router as webhooks_ro
 from app.routes.workspaces import router as workspaces_router
 from app.models.domain import Workspace
 from app.services.ingest_service import ingest_sarif_run
+from app.services.jenkins_health import jenkins_health_loop, probe_interval
 from app.services.retention_service import run_sarif_retention_cleanup
 from app.services.settings_service import get_credential_cipher, get_or_create_workspace_settings
 from app.services.storage_service import SarifPayloadTooLargeError
@@ -49,7 +51,16 @@ _ci_delivery_dedup = DeliveryDeduplicator(ttl_seconds=3600)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    health_task: asyncio.Task[None] | None = None
+    if probe_interval() > 0:
+        health_task = asyncio.create_task(jenkins_health_loop(probe_interval()))
     yield
+    if health_task is not None:
+        health_task.cancel()
+        try:
+            await health_task
+        except asyncio.CancelledError:
+            pass
     await dispose_engine()
 
 

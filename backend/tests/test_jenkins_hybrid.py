@@ -2,6 +2,8 @@
 
 from urllib.parse import urlsplit
 
+from datetime import datetime, timezone
+
 import httpx
 import pytest
 from sqlalchemy import select
@@ -10,7 +12,7 @@ from app.core import auth as auth_mod
 from app.core.ssrf import SSRFBlockedError
 from app.main import app
 from app.models.domain import CIConnection, ServiceCITarget
-from app.services import connectors_service
+from app.services import connectors_service, jenkins_health
 from tests.conftest import DEFAULT_TEST_WS_ID, seed_owner_session
 from tests.db_seed import db, make_id, seed_connector, seed_service, seed_workspace
 
@@ -311,3 +313,62 @@ async def test_only_one_default_connector_per_workspace(owner_cookies):
         ).scalars().all()
     defaults = [row.id for row in rows if row.is_default]
     assert defaults == [second.json()["id"]]
+
+
+@pytest.mark.asyncio
+async def test_health_probe_marks_healthy_then_auth_error(monkeypatch):
+    await _seed_targets()
+    async def _healthy(*args, **kwargs):  # noqa: ANN001, ANN003
+        return _response(200)
+
+    monkeypatch.setattr(jenkins_health, "safe_request", _healthy)
+    async with db() as session:
+        first = await jenkins_health.probe_workspace_jenkins(session, DEFAULT_TEST_WS_ID)
+    assert first["probed"] == 2
+
+    async with db() as session:
+        rows = (
+            await session.execute(
+                select(CIConnection).where(CIConnection.workspace_id == DEFAULT_TEST_WS_ID)
+            )
+        ).scalars().all()
+    assert {row.last_health_status for row in rows} == {"healthy"}
+
+    async def _unauthorized(*args, **kwargs):  # noqa: ANN001, ANN003
+        return _response(401)
+
+    monkeypatch.setattr(jenkins_health, "safe_request", _unauthorized)
+    async with db() as session:
+        await jenkins_health.probe_workspace_jenkins(session, DEFAULT_TEST_WS_ID)
+    async with db() as session:
+        rows = (
+            await session.execute(
+                select(CIConnection).where(CIConnection.workspace_id == DEFAULT_TEST_WS_ID)
+            )
+        ).scalars().all()
+    assert {row.last_health_status for row in rows} == {"auth_error"}
+    assert all(row.last_health_checked_at is not None for row in rows)
+
+
+@pytest.mark.asyncio
+async def test_resolver_skips_fresh_auth_error(owner_cookies):
+    service_id, laptop_id = await _seed_targets()
+    now = datetime.now(timezone.utc)
+    async with db() as session:
+        vps = (
+            await session.execute(
+                select(CIConnection).where(CIConnection.environment == "vps")
+            )
+        ).scalar_one()
+        vps.last_health_status = "auth_error"
+        vps.last_health_checked_at = now
+        await session.commit()
+
+    async with _client(owner_cookies) as client:
+        res = await client.get(f"/api/v1/ci/targets?service_id={service_id}")
+    assert res.status_code == 200, res.text
+    items = res.json()["items"]
+    assert items[0]["eligible"] is False
+    assert "auth_error" in (items[0]["reason"] or "")
+    assert items[1]["connector_id"] == laptop_id
+    assert items[1]["eligible"] is True

@@ -156,7 +156,29 @@ async def get_ci_targets(
         job_name=job_name,
         force=force,
     )
-    return {"items": [target_payload(target) for target in targets]}
+    bindings = list(
+        (
+            await db.execute(
+                select(ServiceCITarget)
+                .where(ServiceCITarget.workspace_id == ctx.workspace_id)
+                .order_by(ServiceCITarget.priority.asc(), ServiceCITarget.created_at.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "items": [target_payload(target) for target in targets],
+        "bindings": [
+            {
+                "service_id": binding.service_id,
+                "connector_id": binding.connector_id,
+                "job_name": binding.job_name,
+                "priority": binding.priority,
+            }
+            for binding in bindings
+        ],
+    }
 
 
 @router.get("/ci/triggers")

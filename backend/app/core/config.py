@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     login_rate_limit_attempts: int = 5
     login_rate_limit_window_seconds: int = 300
     allow_private_connector_hosts: str = ""
+    jenkins_health_probe_seconds: int = 0
+    jenkins_health_stale_seconds: int = 300
     epss_api_url: str = "https://api.first.org/data/v1/epss"
     cisa_kev_url: str = (
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
