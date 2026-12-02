@@ -69,6 +69,7 @@ async def probe_workspace_jenkins(
                     CIConnection.workspace_id == workspace_id,
                     CIConnection.provider == "jenkins",
                     CIConnection.is_active.is_(True),
+                    CIConnection.deleted_at.is_(None),
                 )
             )
         )

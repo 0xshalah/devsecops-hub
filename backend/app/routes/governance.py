@@ -18,6 +18,7 @@ from app.services.storage_service import StorageError, get_storage_adapter
 from app.services.audit_service import append_audit_log, list_audit_logs as list_audit_logs_db, query_audit_logs
 from app.services.in_app_notification_service import emit_workspace_notification
 from app.services.ingest_service import list_scan_runs as list_scan_runs_db, trigger_scan_run as trigger_scan_run_db
+from app.services.records_service import archive_records
 from app.services.settings_service import utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["governance"])
@@ -335,6 +336,27 @@ async def export_scan_runs(
     )
 
 
+@router.delete("/scan-runs/{run_id}")
+async def archive_scan_run(
+    run_id: str,
+    reason: str | None = Query(default=None, max_length=500),
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.RECORDS_DELETE)),
+) -> dict[str, Any]:
+    result = await archive_records(
+        db,
+        workspace_id=ctx.workspace_id,
+        record_type="scan_run",
+        ids=[run_id],
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+        reason=reason,
+    )
+    if result["count"] == 0 and run_id in result["missing"]:
+        raise HTTPException(status_code=404, detail="Scan run not found")
+    return {"status": "archived", "run_id": run_id, **result}
+
+
 @router.get("/scan-runs/{run_id}")
 async def get_scan_run(
     run_id: str,
@@ -346,6 +368,7 @@ async def get_scan_run(
             select(ScanRun).where(
                 ScanRun.id == run_id,
                 ScanRun.workspace_id == ctx.workspace_id,
+                ScanRun.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
@@ -376,6 +399,7 @@ async def download_scan_run_sarif(
             select(ScanRun).where(
                 ScanRun.id == run_id,
                 ScanRun.workspace_id == ctx.workspace_id,
+                ScanRun.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
@@ -444,7 +468,11 @@ async def list_policies(
     ctx: AuthContext = Depends(require_permission(Permission.POLICIES_READ)),
 ) -> dict[str, Any]:
     """List policy definitions. `decision=block` means fail-closed, `allow` means warn-only."""
-    conditions = [PolicyGate.workspace_id == ctx.workspace_id, PolicyGate.scan_run_id.is_(None)]
+    conditions = [
+        PolicyGate.workspace_id == ctx.workspace_id,
+        PolicyGate.scan_run_id.is_(None),
+        PolicyGate.deleted_at.is_(None),
+    ]
     if decision == "block":
         conditions.append(PolicyGate.fail_closed.is_(True))
     elif decision == "allow":
@@ -526,6 +554,7 @@ async def bulk_enable_policies(
                 PolicyGate.workspace_id == ctx.workspace_id,
                 PolicyGate.id.in_(req.ids),
                 PolicyGate.scan_run_id.is_(None),
+                PolicyGate.deleted_at.is_(None),
             )
         )
     ).scalars().all()
@@ -560,6 +589,7 @@ async def update_policy(
                 PolicyGate.id == policy_id,
                 PolicyGate.workspace_id == ctx.workspace_id,
                 PolicyGate.scan_run_id.is_(None),
+                PolicyGate.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
@@ -596,7 +626,7 @@ async def update_policy(
 async def delete_policy(
     policy_id: str,
     db: AsyncSession = Depends(get_db),
-    ctx: AuthContext = Depends(require_permission(Permission.POLICIES_WRITE)),
+    ctx: AuthContext = Depends(require_permission(Permission.RECORDS_DELETE)),
 ) -> dict[str, str]:
     pol = (
         await db.execute(
@@ -604,20 +634,24 @@ async def delete_policy(
                 PolicyGate.id == policy_id,
                 PolicyGate.workspace_id == ctx.workspace_id,
                 PolicyGate.scan_run_id.is_(None),
+                PolicyGate.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
     if pol is None:
         raise HTTPException(status_code=404, detail="Policy not found")
-    await db.delete(pol)
+    pol.deleted_at = utcnow()
+    pol.deleted_by = ctx.user.id
+    pol.delete_reason = "archived from policy gates page"
     append_audit_log(
         db,
         workspace_id=ctx.workspace_id,
-        action="policy.deleted",
+        action="policy.archived",
         resource_type="policy_gate",
         resource_id=policy_id,
         actor_id=ctx.user.id,
         actor_email=ctx.user.email,
+        metadata={"name": pol.name},
     )
     await db.commit()
-    return {"status": "deleted", "policy_id": policy_id}
+    return {"status": "archived", "policy_id": policy_id}

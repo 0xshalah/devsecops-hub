@@ -16,6 +16,7 @@ from app.services.findings_service import (
     list_findings_db,
     triage_finding_db,
 )
+from app.services.records_service import archive_records
 
 router = APIRouter(prefix="/api/v1", tags=["findings"])
 
@@ -173,6 +174,27 @@ async def get_finding_detail(
     ctx: AuthContext = Depends(require_permission(Permission.FINDINGS_READ)),
 ) -> dict[str, Any]:
     return await get_finding_detail_db(db, workspace_id=ctx.workspace_id, finding_id=finding_id)
+
+
+@router.delete("/findings/{finding_id}")
+async def archive_finding(
+    finding_id: str,
+    reason: str | None = Query(default=None, max_length=500),
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.RECORDS_DELETE)),
+) -> dict[str, Any]:
+    result = await archive_records(
+        db,
+        workspace_id=ctx.workspace_id,
+        record_type="finding",
+        ids=[finding_id],
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+        reason=reason,
+    )
+    if result["count"] == 0 and finding_id in result["missing"]:
+        raise HTTPException(status_code=404, detail="Finding not found")
+    return {"status": "archived", "finding_id": finding_id, **result}
 
 
 @router.patch("/findings/{finding_id}/triage")

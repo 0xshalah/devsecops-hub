@@ -10,6 +10,7 @@ from app.core.database import get_db
 from app.core.rbac import Permission, require_permission
 from app.services.in_app_notification_service import (
     VALID_EVENT_TYPES,
+    bulk_delete_user_notifications,
     delete_user_notification,
     list_user_notifications,
     mark_all_notifications_read,
@@ -23,6 +24,12 @@ router = APIRouter(prefix="/api/v1", tags=["notifications"])
 class ReadAllRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     up_to: datetime | None = None
+
+
+class NotificationBulkDeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[str] | None = Field(default=None, max_length=200)
+    read_only: bool = False
 
 
 class NotificationPrefsPatchRequest(BaseModel):
@@ -90,6 +97,22 @@ async def delete_notification(
         workspace_id=ctx.workspace_id,
         user_id=ctx.user.id,
         notification_id=notification_id,
+    )
+
+
+@router.post("/notifications/bulk-delete")
+async def bulk_delete_notifications(
+    req: NotificationBulkDeleteRequest,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.AUTH_SESSION)),
+) -> dict[str, Any]:
+    return await bulk_delete_user_notifications(
+        db,
+        workspace_id=ctx.workspace_id,
+        user_id=ctx.user.id,
+        ids=req.ids,
+        read_only=req.read_only,
+        actor_email=ctx.user.email,
     )
 
 

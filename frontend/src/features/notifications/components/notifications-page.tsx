@@ -121,6 +121,21 @@ export default function NotificationsPage() {
     }
   }
 
+  async function clearRead() {
+    const res = await apiFetch('/api/v1/notifications/bulk-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ read_only: true })
+    }).catch(() => null);
+    if (res?.ok) {
+      const body = await res.json().catch(() => null);
+      toast.success(t('flex.notifications.cleared', { count: body?.count ?? readCount }));
+      void load(tab, eventType);
+    } else {
+      toast.error(t('flex.notifications.error'));
+    }
+  }
+
   function openNotification(item: NotificationItem) {
     void markAsRead(item.id);
     if (item.action_url) router.push(item.action_url);
@@ -173,11 +188,18 @@ export default function NotificationsPage() {
       pageTitle={t('flex.notifications.title')}
       pageDescription={t('flex.notifications.description')}
       pageHeaderAction={
-        unreadCount > 0 ? (
-          <Button variant='outline' size='sm' onClick={() => void markAllAsRead()}>
-            {t('flex.notifications.markAllRead')}
-          </Button>
-        ) : undefined
+        <div className='flex flex-wrap items-center gap-2'>
+          {readCount > 0 && (
+            <Button variant='outline' size='sm' onClick={() => void clearRead()}>
+              {t('flex.notifications.clearRead')}
+            </Button>
+          )}
+          {unreadCount > 0 && (
+            <Button variant='outline' size='sm' onClick={() => void markAllAsRead()}>
+              {t('flex.notifications.markAllRead')}
+            </Button>
+          )}
+        </div>
       }
     >
       <div className='mb-4 flex flex-wrap items-center gap-2'>

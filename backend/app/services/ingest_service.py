@@ -517,7 +517,11 @@ async def list_scan_runs(
 ) -> dict[str, Any]:
     """Filtered, paged scan runs. The dashboard used to show the newest 50 with no way to ask
     "which FAILs did service X have last week", which is the first question anyone asks."""
-    conditions = [ScanRun.workspace_id == workspace_id]
+    conditions = [
+        ScanRun.workspace_id == workspace_id,
+        ScanRun.deleted_at.is_(None),
+        Service.deleted_at.is_(None),
+    ]
     if service_id:
         conditions.append(ScanRun.service_id == service_id)
     if gate_decision:

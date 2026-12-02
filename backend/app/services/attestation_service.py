@@ -168,7 +168,11 @@ async def list_attestations_db(
     stmt = (
         select(ArtifactAttestation, Service.name)
         .join(Service, Service.id == ArtifactAttestation.service_id)
-        .where(ArtifactAttestation.workspace_id == workspace_id)
+        .where(
+            ArtifactAttestation.workspace_id == workspace_id,
+            ArtifactAttestation.deleted_at.is_(None),
+            Service.deleted_at.is_(None),
+        )
         .order_by(desc(ArtifactAttestation.created_at))
         .limit(limit)
     )
@@ -198,6 +202,8 @@ async def get_attestation_detail_db(
             .where(
                 ArtifactAttestation.id == attestation_id,
                 ArtifactAttestation.workspace_id == workspace_id,
+                ArtifactAttestation.deleted_at.is_(None),
+                Service.deleted_at.is_(None),
             )
         )
     ).first()

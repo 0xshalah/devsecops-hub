@@ -16,6 +16,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -50,7 +51,17 @@ class Base(DeclarativeBase):
     pass
 
 
-class Workspace(Base):
+class SoftDeleteMixin:
+    """Archive instead of destroying user content; purge is a separate, owner-only action."""
+
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    deleted_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    delete_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class Workspace(SoftDeleteMixin, Base):
     __tablename__ = "workspaces"
     id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -72,7 +83,20 @@ class WorkspaceMembership(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
 
-class SavedView(Base):
+class AccountDeletionRequest(Base):
+    __tablename__ = "account_deletion_requests"
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    user_id: Mapped[str] = mapped_column(UUIDType, nullable=False, unique=True, index=True)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    execute_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SavedView(SoftDeleteMixin, Base):
     __tablename__ = "saved_views"
 
     id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=lambda: str(uuid4()))
@@ -122,7 +146,7 @@ class WorkspaceSettings(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
 
-class CIConnection(Base):
+class CIConnection(SoftDeleteMixin, Base):
     __tablename__ = "ci_connections"
     id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
     workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -202,9 +226,18 @@ class CIBuildTrigger(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
-class Service(Base):
+class Service(SoftDeleteMixin, Base):
     __tablename__ = "services"
-    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_service_workspace_name"),)
+    __table_args__ = (
+        Index(
+            "uq_service_workspace_name_active",
+            "workspace_id",
+            "name",
+            unique=True,
+            sqlite_where=text("deleted_at IS NULL"),
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
     id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
     workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -218,7 +251,7 @@ class Service(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
 
-class ScanRun(Base):
+class ScanRun(SoftDeleteMixin, Base):
     __tablename__ = "scan_runs"
     __table_args__ = (
         Index("idx_scan_runs_ws_created_desc", "workspace_id", "created_at"),
@@ -264,7 +297,7 @@ class ThreatIntelCache(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
 
-class Finding(Base):
+class Finding(SoftDeleteMixin, Base):
     __tablename__ = "findings"
     __table_args__ = (
         UniqueConstraint("workspace_id", "service_id", "fingerprint", name="uq_findings_ws_service_fp"),
@@ -322,7 +355,7 @@ class RiskScoreSnapshot(Base):
     computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
-class PolicyGate(Base):
+class PolicyGate(SoftDeleteMixin, Base):
     __tablename__ = "policy_gates"
     id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
     workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -356,7 +389,7 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
-class SBOMDocument(Base):
+class SBOMDocument(SoftDeleteMixin, Base):
     __tablename__ = "sbom_documents"
     __table_args__ = (
         Index("idx_sbom_documents_ws_svc_created", "workspace_id", "service_id", "created_at"),
@@ -404,7 +437,7 @@ class SBOMComponent(Base):
     dependency_refs: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
 
 
-class ArtifactAttestation(Base):
+class ArtifactAttestation(SoftDeleteMixin, Base):
     __tablename__ = "artifact_attestations"
     __table_args__ = (
         Index("idx_artifact_attestations_ws_svc_created", "workspace_id", "service_id", "created_at"),
@@ -448,7 +481,7 @@ class MCPToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
-class NotificationChannel(Base):
+class NotificationChannel(SoftDeleteMixin, Base):
     __tablename__ = "notification_channels"
     __table_args__ = (
         Index("idx_notification_channels_ws_provider_enabled", "workspace_id", "provider", "is_enabled"),

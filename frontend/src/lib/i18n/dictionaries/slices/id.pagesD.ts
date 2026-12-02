@@ -344,11 +344,11 @@ export const pagesDId: Record<keyof typeof pagesDEn, string> = {
   'pagesD.connectors.dialog.saving': 'Menyimpan...',
   'pagesD.connectors.dialog.saveChanges': 'Simpan Perubahan',
   'pagesD.connectors.dialog.save': 'Simpan Connector',
-  'pagesD.connectors.dialog.deleteTitle': 'Hapus Connector?',
+  'pagesD.connectors.dialog.deleteTitle': 'Arsipkan Connector?',
   'pagesD.connectors.dialog.deleteDescription':
-    'Hapus permanen "{name}" dan kredensial terenkripsinya dari workspace ini. Riwayat scan run yang sudah ada tetap utuh.',
-  'pagesD.connectors.dialog.deleting': 'Menghapus...',
-  'pagesD.connectors.dialog.delete': 'Hapus Connector',
+    'Keluarkan "{name}" dari daftar aktif. Kredensial tetap terenkripsi dan connector bisa dipulihkan dari Sampah dalam 30 hari.',
+  'pagesD.connectors.dialog.deleting': 'Mengarsipkan...',
+  'pagesD.connectors.dialog.delete': 'Arsipkan Connector',
   'pagesD.connectors.error.requiredNameUrl': 'Isi nama tampilan dan base URL.',
   'pagesD.connectors.error.credentialsRequired':
     'Kredensial wajib diisi saat membuat connector.',

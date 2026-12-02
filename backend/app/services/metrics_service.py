@@ -48,7 +48,7 @@ async def _query_summary(
     db: AsyncSession, workspace_id: str, service_id: str | None, now: datetime
 ) -> dict[str, int]:
     soon_cutoff = now + timedelta(days=7)
-    base_cond = [Finding.workspace_id == workspace_id]
+    base_cond = [Finding.workspace_id == workspace_id, Finding.deleted_at.is_(None)]
     if service_id:
         base_cond.append(Finding.service_id == service_id)
 
@@ -169,6 +169,7 @@ async def _query_mttr(
         Finding.resolved_at.is_not(None),
         Finding.resolved_at >= start,
         Finding.resolved_at <= now,
+        Finding.deleted_at.is_(None),
     ]
     if service_id:
         conds.append(Finding.service_id == service_id)
@@ -205,7 +206,7 @@ async def _query_policy_gate_stats(
 ) -> dict[str, Any]:
     cur_start = now - timedelta(days=days)
     prev_start = now - timedelta(days=days * 2)
-    base = [ScanRun.workspace_id == workspace_id]
+    base = [ScanRun.workspace_id == workspace_id, ScanRun.deleted_at.is_(None)]
     if service_id:
         base.append(ScanRun.service_id == service_id)
 
@@ -261,7 +262,7 @@ async def _query_burndown(
     db: AsyncSession, workspace_id: str, service_id: str | None, days: int, now: datetime
 ) -> list[dict[str, Any]]:
     weeks = max(4, math.ceil(days / 7))
-    base = [Finding.workspace_id == workspace_id]
+    base = [Finding.workspace_id == workspace_id, Finding.deleted_at.is_(None)]
     if service_id:
         base.append(Finding.service_id == service_id)
 
@@ -334,7 +335,7 @@ async def _query_age_buckets(
     ).label("bucket")
 
     is_active = Finding.triage_status.in_(ACTIVE_STATUSES)
-    base = [Finding.workspace_id == workspace_id]
+    base = [Finding.workspace_id == workspace_id, Finding.deleted_at.is_(None)]
     if service_id:
         base.append(Finding.service_id == service_id)
 
@@ -367,7 +368,12 @@ async def _query_age_buckets(
 async def _query_top_at_risk_services(
     db: AsyncSession, workspace_id: str, service_id: str | None
 ) -> list[dict[str, Any]]:
-    base = [Finding.workspace_id == workspace_id, Finding.triage_status.in_(ACTIVE_STATUSES)]
+    base = [
+        Finding.workspace_id == workspace_id,
+        Finding.deleted_at.is_(None),
+        Finding.triage_status.in_(ACTIVE_STATUSES),
+        Service.deleted_at.is_(None),
+    ]
     if service_id:
         base.append(Finding.service_id == service_id)
 
@@ -398,7 +404,11 @@ async def _query_top_at_risk_services(
 async def _query_recent_gate_runs(
     db: AsyncSession, workspace_id: str, service_id: str | None
 ) -> list[dict[str, Any]]:
-    base = [ScanRun.workspace_id == workspace_id]
+    base = [
+        ScanRun.workspace_id == workspace_id,
+        ScanRun.deleted_at.is_(None),
+        Service.deleted_at.is_(None),
+    ]
     if service_id:
         base.append(ScanRun.service_id == service_id)
 

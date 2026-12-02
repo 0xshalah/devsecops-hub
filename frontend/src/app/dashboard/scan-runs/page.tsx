@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { IconPlayerPlay, IconUpload } from '@tabler/icons-react';
+import { IconPlayerPlay, IconTrash, IconUpload } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
 import { ColumnPicker, useColumnVisibility } from '@/components/column-picker';
@@ -62,6 +62,7 @@ export default function ScanRunsPage() {
   const { me, can, loading: permLoading } = usePermissions();
   const canRead = can('scans:read');
   const canTrigger = can('scans:trigger');
+  const canDelete = can('records:delete');
   const workspaceId = me?.active_workspace?.id ?? null;
 
   const [runs, setRuns] = useState<ScanRunItem[]>([]);
@@ -306,6 +307,17 @@ export default function ScanRunsPage() {
     }
     toast.success(t('pagesB.scanRuns.toast.triggered'));
     setTriggerOpen(false);
+    void fetchRuns();
+  }
+
+  async function archiveRun(run: ScanRunItem) {
+    if (!window.confirm(t('flex.scanRuns.archiveConfirm', { name: run.service_name }))) return;
+    const res = await apiFetch(`/api/v1/scan-runs/${run.id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.scanRuns.archiveFailed'));
+      return;
+    }
+    toast.success(t('flex.scanRuns.archived', { name: run.service_name }));
     void fetchRuns();
   }
 
@@ -597,6 +609,7 @@ export default function ScanRunsPage() {
                     {columns.isVisible('verdict') && <TableHead>{t('pagesB.scanRuns.table.verdict')}</TableHead>}
                     {columns.isVisible('findings') && <TableHead className='text-right'>{t('pagesB.scanRuns.table.findings')}</TableHead>}
                     {columns.isVisible('sarif') && <TableHead>{t('pagesB.scanRuns.table.sarif')}</TableHead>}
+                    <TableHead className='w-10' />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -641,6 +654,18 @@ export default function ScanRunsPage() {
                           <Badge variant='outline'>{t('pagesB.scanRuns.sarif.pending')}</Badge>
                         )}
                       </TableCell>}
+                      <TableCell className='text-right'>
+                        {canDelete && (
+                          <Button
+                            size='icon'
+                            variant='ghost'
+                            aria-label={t('flex.scanRuns.archive')}
+                            onClick={() => void archiveRun(run)}
+                          >
+                            <IconTrash className='h-4 w-4 text-destructive' />
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

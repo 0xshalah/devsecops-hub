@@ -130,7 +130,10 @@ async def list_channels_db(db: AsyncSession, workspace_id: str) -> list[dict[str
     rows = (
         await db.execute(
             select(NotificationChannel)
-            .where(NotificationChannel.workspace_id == workspace_id)
+            .where(
+                NotificationChannel.workspace_id == workspace_id,
+                NotificationChannel.deleted_at.is_(None),
+            )
             .order_by(desc(NotificationChannel.created_at))
         )
     ).scalars().all()
@@ -199,6 +202,7 @@ async def update_channel_db(
             select(NotificationChannel).where(
                 NotificationChannel.id == channel_id,
                 NotificationChannel.workspace_id == workspace_id,
+                NotificationChannel.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
@@ -246,16 +250,20 @@ async def delete_channel_db(
             select(NotificationChannel).where(
                 NotificationChannel.id == channel_id,
                 NotificationChannel.workspace_id == workspace_id,
+                NotificationChannel.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
     if channel is None:
         raise HTTPException(status_code=404, detail="Notification channel not found")
-    await db.delete(channel)
+    channel.deleted_at = _utcnow()
+    channel.deleted_by = actor_id
+    channel.delete_reason = "archived from notifiers panel"
+    channel.is_enabled = False
     append_audit_log(
         db,
         workspace_id=workspace_id,
-        action="notifier.deleted",
+        action="notifier.archived",
         resource_type="notification_channel",
         resource_id=channel_id,
         actor_id=actor_id,
@@ -263,7 +271,7 @@ async def delete_channel_db(
         metadata={"provider": channel.provider, "name": channel.name},
     )
     await db.commit()
-    return {"status": "deleted", "channel_id": channel_id}
+    return {"status": "archived", "channel_id": channel_id}
 
 
 async def dispatch_security_event(
@@ -280,6 +288,7 @@ async def dispatch_security_event(
             select(NotificationChannel).where(
                 NotificationChannel.workspace_id == workspace_id,
                 NotificationChannel.is_enabled.is_(True),
+                NotificationChannel.deleted_at.is_(None),
             )
         )
     ).scalars().all()
@@ -318,6 +327,7 @@ async def send_test_alert_db(
             select(NotificationChannel).where(
                 NotificationChannel.id == channel_id,
                 NotificationChannel.workspace_id == workspace_id,
+                NotificationChannel.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()

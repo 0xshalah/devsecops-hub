@@ -326,7 +326,7 @@ async def trigger_connector(
 async def delete_connector(
     connector_id: str,
     db: AsyncSession = Depends(get_db),
-    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_WRITE)),
+    ctx: AuthContext = Depends(require_permission(Permission.RECORDS_DELETE)),
 ) -> dict[str, str]:
     return await delete_connector_db(
         db,

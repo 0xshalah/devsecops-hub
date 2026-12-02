@@ -303,6 +303,30 @@ function FindingsContent() {
     }
   }
 
+  async function bulkArchive() {
+    if (selectedIds.length === 0) return;
+    if (!window.confirm(t('flex.bulk.archiveConfirm', { count: selectedIds.length }))) return;
+    setBulkBusy(true);
+    const res = await apiFetch('/api/v1/records/bulk-archive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'finding',
+        ids: selectedIds,
+        reason: t('flex.bulk.archiveReason')
+      })
+    }).catch(() => null);
+    setBulkBusy(false);
+    if (res?.ok) {
+      const data = await res.json();
+      toast.success(t('flex.bulk.archived', { count: data.count ?? selectedIds.length }));
+      setSelectedIds([]);
+      void fetchFindingsSilent(queryString);
+    } else {
+      toast.error(t('flex.bulk.archiveFailed'));
+    }
+  }
+
   async function submitBulkTriage() {
     if (selectedIds.length === 0) return;
     setBulkBusy(true);
@@ -523,6 +547,9 @@ function FindingsContent() {
               </Button>
               <Button size='sm' onClick={() => setBulkOpen(true)}>
                 {t('flex.bulk.triage')}
+              </Button>
+              <Button size='sm' variant='outline' disabled={bulkBusy} onClick={() => void bulkArchive()}>
+                {t('flex.bulk.archive')}
               </Button>
             </div>
           </div>

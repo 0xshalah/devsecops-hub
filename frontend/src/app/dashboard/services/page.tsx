@@ -7,7 +7,8 @@ import {
   IconEdit,
   IconPlayerPlay,
   IconPlus,
-  IconServer
+  IconServer,
+  IconTrash
 } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
@@ -77,6 +78,7 @@ export default function ServicesPage() {
   const canRead = can('metrics:read');
   const canWrite = can('policies:write');
   const canBindCi = can('connectors:write');
+  const canDelete = can('records:delete');
   const canTrigger = can('scans:trigger');
   const workspaceId = me?.active_workspace?.id ?? null;
   const inFlightRef = useRef(false);
@@ -113,6 +115,11 @@ export default function ServicesPage() {
   const [ciJobName, setCiJobName] = useState('devsecops-hub-ci');
   const [ciPriority, setCiPriority] = useState(100);
   const [ciSaving, setCiSaving] = useState(false);
+
+  // Archive service with a dependency preview
+  const [archiveTarget, setArchiveTarget] = useState<ServiceItem | null>(null);
+  const [archiveImpact, setArchiveImpact] = useState<Record<string, number> | null>(null);
+  const [archiving, setArchiving] = useState(false);
 
   const exposureLabels: Record<ExposureTier, string> = {
     internet_facing_prod: t('pagesB.services.exposure.internetFacingProd'),
@@ -371,6 +378,35 @@ export default function ServicesPage() {
     void loadCiTargets();
   }
 
+  async function openArchiveDialog(service: ServiceItem) {
+    setArchiveTarget(service);
+    setArchiveImpact(null);
+    const res = await apiFetch(`/api/v1/services/${service.id}/deletion-impact`).catch(() => null);
+    if (res?.ok) {
+      const body = await res.json().catch(() => null);
+      setArchiveImpact(body?.counts ?? null);
+    }
+  }
+
+  async function archiveService() {
+    if (!archiveTarget) return;
+    setArchiving(true);
+    const res = await apiFetch(
+      `/api/v1/services/${archiveTarget.id}?reason=${encodeURIComponent(t('flex.services.archive.reason'))}`,
+      { method: 'DELETE' }
+    ).catch(() => null);
+    setArchiving(false);
+    if (!res?.ok) {
+      toast.error(t('flex.services.archive.failed'));
+      return;
+    }
+    toast.success(t('flex.services.archive.done', { name: archiveTarget.name }));
+    setArchiveTarget(null);
+    setArchiveImpact(null);
+    void loadServices();
+    void loadCiTargets();
+  }
+
   const searchTerm = search.trim().toLowerCase();
   const shown = items
     .filter((row: ServiceItem) => (exposure ? row.exposure_tier === exposure : true))
@@ -512,16 +548,28 @@ export default function ServicesPage() {
                       <CardTitle className='truncate text-base'>{svc.name}</CardTitle>
                       <CardDescription className='truncate font-mono text-xs'>{svc.slug}</CardDescription>
                     </div>
-                    {canWrite && (
-                      <Button
-                        size='icon'
-                        variant='ghost'
-                        aria-label={t('pagesB.services.card.editAria')}
-                        onClick={() => openEdit(svc)}
-                      >
-                        <IconEdit className='h-4 w-4' />
-                      </Button>
-                    )}
+                    <div className='flex items-center gap-1'>
+                      {canDelete && (
+                        <Button
+                          size='icon'
+                          variant='ghost'
+                          aria-label={t('flex.services.archive.confirm')}
+                          onClick={() => void openArchiveDialog(svc)}
+                        >
+                          <IconTrash className='h-4 w-4 text-destructive' />
+                        </Button>
+                      )}
+                      {canWrite && (
+                        <Button
+                          size='icon'
+                          variant='ghost'
+                          aria-label={t('pagesB.services.card.editAria')}
+                          onClick={() => openEdit(svc)}
+                        >
+                          <IconEdit className='h-4 w-4' />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                   <div className='flex flex-wrap gap-1.5 pt-1'>
                     <Badge variant={svc.exposure_tier === 'internet_facing_prod' ? 'destructive' : 'secondary'}>
@@ -722,6 +770,40 @@ export default function ServicesPage() {
                 </Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={Boolean(archiveTarget)} onOpenChange={(open) => !open && setArchiveTarget(null)}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>{t('flex.services.archive.title')}</DialogTitle>
+              <DialogDescription>{t('flex.services.archive.description')}</DialogDescription>
+            </DialogHeader>
+            <div className='space-y-3 text-sm'>
+              <div className='font-medium'>{archiveTarget?.name}</div>
+              <div className='rounded-md border p-3'>
+                <div className='text-muted-foreground mb-2 text-xs'>{t('flex.services.archive.impact')}</div>
+                {archiveImpact ? (
+                  <div className='grid grid-cols-2 gap-2 text-xs tabular-nums'>
+                    <div className='flex justify-between'><span>{t('flex.services.archive.findings')}</span><span>{archiveImpact.findings ?? 0}</span></div>
+                    <div className='flex justify-between'><span>{t('flex.services.archive.scanRuns')}</span><span>{archiveImpact.scan_runs ?? 0}</span></div>
+                    <div className='flex justify-between'><span>{t('flex.services.archive.sbom')}</span><span>{archiveImpact.sbom_documents ?? 0}</span></div>
+                    <div className='flex justify-between'><span>{t('flex.services.archive.attestations')}</span><span>{archiveImpact.attestations ?? 0}</span></div>
+                    <div className='flex justify-between'><span>{t('flex.services.archive.ciTargets')}</span><span>{archiveImpact.ci_targets ?? 0}</span></div>
+                  </div>
+                ) : (
+                  <p className='text-muted-foreground text-xs'>{t('flex.services.archive.noImpact')}</p>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant='outline' onClick={() => setArchiveTarget(null)}>
+                {t('pagesB.services.form.cancel')}
+              </Button>
+              <Button variant='destructive' disabled={archiving} onClick={() => void archiveService()}>
+                {archiving ? t('pagesB.services.form.saving') : t('flex.services.archive.confirm')}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 

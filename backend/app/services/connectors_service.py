@@ -62,7 +62,10 @@ def serialize_connector(row: CIConnection) -> dict[str, Any]:
 async def list_connectors(db: AsyncSession, workspace_id: str) -> list[dict[str, Any]]:
     stmt = (
         select(CIConnection)
-        .where(CIConnection.workspace_id == workspace_id)
+        .where(
+            CIConnection.workspace_id == workspace_id,
+            CIConnection.deleted_at.is_(None),
+        )
         .order_by(CIConnection.created_at.desc())
     )
     rows = (await db.execute(stmt)).scalars().all()
@@ -80,7 +83,10 @@ async def query_connectors(
     page_size: int = 50,
 ) -> dict[str, Any]:
     """Filtered, counted connector list. Health is the stored probe result, not a live check."""
-    conditions = [CIConnection.workspace_id == workspace_id]
+    conditions = [
+        CIConnection.workspace_id == workspace_id,
+        CIConnection.deleted_at.is_(None),
+    ]
     if health:
         conditions.append(CIConnection.last_health_status == health)
     if provider:
@@ -115,6 +121,7 @@ async def get_connector_or_404(db: AsyncSession, workspace_id: str, connector_id
     stmt = select(CIConnection).where(
         CIConnection.id == connector_id,
         CIConnection.workspace_id == workspace_id,
+        CIConnection.deleted_at.is_(None),
     )
     row = (await db.execute(stmt)).scalar_one_or_none()
     if row is None:
@@ -193,19 +200,23 @@ async def delete_connector(
     actor_email: str | None,
 ) -> dict[str, str]:
     row = await get_connector_or_404(db, workspace_id, connector_id)
-    await db.delete(row)
+    row.deleted_at = utcnow()
+    row.deleted_by = actor_id
+    row.delete_reason = "archived from connectors page"
+    row.is_default = False
+    row.updated_at = utcnow()
     append_audit_log(
         db,
         workspace_id=workspace_id,
-        action="connector.deleted",
+        action="connector.archived",
         resource_type="ci_connection",
         resource_id=connector_id,
         actor_id=actor_id,
         actor_email=actor_email,
-        metadata={"provider": row.provider},
+        metadata={"provider": row.provider, "name": row.display_name},
     )
     await db.commit()
-    return {"status": "deleted", "connector_id": connector_id}
+    return {"status": "archived", "connector_id": connector_id}
 
 
 async def test_connector_health(

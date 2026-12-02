@@ -337,11 +337,11 @@ export const pagesDEn = {
   'pagesD.connectors.dialog.saving': 'Saving...',
   'pagesD.connectors.dialog.saveChanges': 'Save Changes',
   'pagesD.connectors.dialog.save': 'Save Connector',
-  'pagesD.connectors.dialog.deleteTitle': 'Delete Connector?',
+  'pagesD.connectors.dialog.deleteTitle': 'Archive Connector?',
   'pagesD.connectors.dialog.deleteDescription':
-    'Permanently remove "{name}" and its encrypted credentials from this workspace. Existing scan run history will remain intact.',
-  'pagesD.connectors.dialog.deleting': 'Deleting...',
-  'pagesD.connectors.dialog.delete': 'Delete Connector',
+    'Remove "{name}" from active lists. Its credentials stay encrypted and the connector can be restored from Trash within 30 days.',
+  'pagesD.connectors.dialog.deleting': 'Archiving...',
+  'pagesD.connectors.dialog.delete': 'Archive Connector',
   'pagesD.connectors.error.requiredNameUrl': 'Fill in display name and base URL.',
   'pagesD.connectors.error.credentialsRequired':
     'Credentials are required when creating a connector.',

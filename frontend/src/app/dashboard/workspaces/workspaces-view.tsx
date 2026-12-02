@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { IconEdit, IconPlus } from '@tabler/icons-react';
+import { IconEdit, IconLogout, IconPlus, IconTrash } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
@@ -75,6 +75,40 @@ export default function WorkspacesView() {
       setRoster(Array.isArray(body.items) ? body.items : []);
     }
     setRosterLoading(false);
+  }
+
+  async function handleArchive(workspace: { id: string; name: string }) {
+    const typed = window.prompt(t('flex.workspaces.archiveConfirm', { name: workspace.name }));
+    if (typed === null) return;
+    if (typed.trim() !== workspace.name) {
+      toast.error(t('flex.workspaces.archiveMismatch'));
+      return;
+    }
+    const res = await apiFetch(
+      `/api/v1/workspaces/${workspace.id}?confirm_name=${encodeURIComponent(typed.trim())}&reason=archived%20from%20workspaces%20page`,
+      { method: 'DELETE' }
+    ).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.workspaces.archiveFailed'));
+      return;
+    }
+    toast.success(t('flex.workspaces.archived', { name: workspace.name }));
+    await refreshPermissions();
+    router.refresh();
+  }
+
+  async function handleLeave(workspace: { id: string; name: string }) {
+    if (!window.confirm(t('flex.workspaces.leaveConfirm', { name: workspace.name }))) return;
+    const res = await apiFetch(`/api/v1/workspaces/${workspace.id}/leave`, {
+      method: 'POST'
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.workspaces.leaveFailed'));
+      return;
+    }
+    toast.success(t('flex.workspaces.left', { name: workspace.name }));
+    await refreshPermissions();
+    router.refresh();
   }
 
   async function handleSwitch(workspaceId: string, workspaceName: string) {
@@ -212,10 +246,31 @@ export default function WorkspacesView() {
                             {role}: {count}
                           </Badge>
                         ))}
+                        {isOwner ? (
+                          <Button
+                            size='sm'
+                            variant='ghost'
+                            className='ml-auto h-7 text-xs text-destructive'
+                            onClick={() => void handleArchive({ id: ws.id, name: ws.name })}
+                          >
+                            <IconTrash className='mr-1 h-3.5 w-3.5' />
+                            {t('flex.workspaces.archive')}
+                          </Button>
+                        ) : (
+                          <Button
+                            size='sm'
+                            variant='ghost'
+                            className='ml-auto h-7 text-xs'
+                            onClick={() => void handleLeave({ id: ws.id, name: ws.name })}
+                          >
+                            <IconLogout className='mr-1 h-3.5 w-3.5' />
+                            {t('flex.workspaces.leave')}
+                          </Button>
+                        )}
                         <Button
                           size='sm'
                           variant='ghost'
-                          className='ml-auto h-7 text-xs'
+                          className='h-7 text-xs'
                           onClick={() => void toggleMembers(ws.id)}
                         >
                           {expandedId === ws.id

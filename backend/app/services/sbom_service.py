@@ -432,7 +432,11 @@ async def list_sbom_documents_db(
     stmt = (
         select(SBOMDocument, Service.name)
         .join(Service, Service.id == SBOMDocument.service_id)
-        .where(SBOMDocument.workspace_id == workspace_id)
+        .where(
+            SBOMDocument.workspace_id == workspace_id,
+            SBOMDocument.deleted_at.is_(None),
+            Service.deleted_at.is_(None),
+        )
         .order_by(desc(SBOMDocument.created_at))
         .limit(limit)
     )
@@ -468,7 +472,12 @@ async def get_sbom_document_detail_db(
         await db.execute(
             select(SBOMDocument, Service.name)
             .join(Service, Service.id == SBOMDocument.service_id)
-            .where(SBOMDocument.id == document_id, SBOMDocument.workspace_id == workspace_id)
+            .where(
+                SBOMDocument.id == document_id,
+                SBOMDocument.workspace_id == workspace_id,
+                SBOMDocument.deleted_at.is_(None),
+                Service.deleted_at.is_(None),
+            )
         )
     ).first()
     if row is None:

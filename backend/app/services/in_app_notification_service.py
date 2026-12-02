@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.domain import WorkspaceMembership
 from app.models.notification import InAppNotification
+from app.services.audit_service import append_audit_log
 
 logger = logging.getLogger(__name__)
 
@@ -279,3 +280,34 @@ async def delete_user_notification(
         raise HTTPException(status_code=404, detail="Notification not found")
     await db.commit()
     return {"status": "deleted", "id": notification_id}
+
+
+async def bulk_delete_user_notifications(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    user_id: str,
+    ids: list[str] | None = None,
+    read_only: bool = False,
+    actor_email: str | None = None,
+) -> dict[str, Any]:
+    base_filter = _recipient_filter(workspace_id, user_id)
+    conditions = [base_filter]
+    if ids:
+        conditions.append(InAppNotification.id.in_(ids))
+    if read_only:
+        conditions.append(InAppNotification.read_at.is_not(None))
+    result = await db.execute(delete(InAppNotification).where(*conditions))
+    count = int(result.rowcount or 0)
+    append_audit_log(
+        db,
+        workspace_id=workspace_id,
+        action="notification.cleared",
+        resource_type="in_app_notification",
+        resource_id=None,
+        actor_id=user_id,
+        actor_email=actor_email,
+        metadata={"count": count, "read_only": read_only, "explicit_ids": bool(ids)},
+    )
+    await db.commit()
+    return {"status": "deleted", "count": count}

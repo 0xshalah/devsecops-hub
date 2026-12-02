@@ -21,6 +21,7 @@ from app.core.database import check_db_health, dispose_engine, get_db
 from app.core.rbac import Permission, require_permission
 from app.core.webhook_auth import DeliveryDeduplicator, WebhookAuthError, verify_ci_webhook
 from app.routes.attestations import router as attestations_router
+from app.routes.account import router as account_router
 from app.routes.auth import router as auth_router
 from app.routes.ci import router as ci_router
 from app.routes.evidence import router as evidence_router
@@ -32,6 +33,7 @@ from app.routes.notifications import router as notifications_router
 from app.routes.views import router as views_router
 from app.routes.notifiers import router as notifiers_router
 from app.routes.profile import router as profile_router
+from app.routes.records import router as records_router
 from app.routes.sbom import router as sbom_router
 from app.routes.services import router as services_router
 from app.routes.settings_connectors import router as settings_connectors_router
@@ -80,8 +82,10 @@ app.include_router(mcp_tokens_router)
 app.include_router(notifications_router)
 app.include_router(views_router)
 app.include_router(notifiers_router)
+app.include_router(records_router)
 app.include_router(webhooks_router)
 app.include_router(workspaces_router)
+app.include_router(account_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

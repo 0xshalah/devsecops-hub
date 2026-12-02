@@ -12,6 +12,7 @@ import {
   IconShieldExclamation as ShieldAlert,
   IconShieldCheck as ShieldCheck,
   IconShieldQuestion as ShieldQuestion,
+  IconTrash as Trash2,
   IconUpload as Upload
 } from '@tabler/icons-react';
 import { toast } from 'sonner';
@@ -115,11 +116,24 @@ export default function SupplyChainPage() {
   const { can, loading: permLoading } = usePermissions();
   const canRead = can('sbom:read');
   const canWrite = can('sbom:write');
+  const canDelete = can('records:delete');
 
   function copyValue(val: string, label: string) {
     if (!val) return;
     void navigator.clipboard.writeText(val);
     toast.success(t('pagesC.supplyChain.toast.copied', { label }));
+  }
+
+  async function archiveSupplyRecord(type: 'sbom' | 'attestation', id: string, label: string) {
+    if (!window.confirm(t('flex.supply.archiveConfirm', { name: label }))) return;
+    const res = await apiFetch(`/api/v1/records/${type}/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.supply.archiveFailed'));
+      return;
+    }
+    toast.success(t('flex.supply.archived', { name: label }));
+    if (type === 'sbom') void loadDocs();
+    else void loadAttestations();
   }
 
   const initialTab = searchParams.get('tab') || 'search';
@@ -560,13 +574,16 @@ export default function SupplyChainPage() {
                         <th className='px-3 py-2'>{t('pagesC.supplyChain.inventory.components')}</th>
                         <th className='px-3 py-2'>{t('pagesC.supplyChain.inventory.digest')}</th>
                         <th className='px-3 py-2'>{t('pagesC.supplyChain.inventory.ingested')}</th>
+                        <th className='w-10 px-3 py-2'>
+                          <span className='sr-only'>{t('flex.supply.actions')}</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody className='divide-y'>
                       {docsLoading ? (
-                        <tr><td colSpan={6} className='text-muted-foreground px-3 py-8 text-center'>{t('pagesC.supplyChain.inventory.loading')}</td></tr>
+                        <tr><td colSpan={7} className='text-muted-foreground px-3 py-8 text-center'>{t('pagesC.supplyChain.inventory.loading')}</td></tr>
                       ) : docs.length === 0 ? (
-                        <tr><td colSpan={6} className='text-muted-foreground px-3 py-8 text-center'>{t('pagesC.supplyChain.inventory.empty')}</td></tr>
+                        <tr><td colSpan={7} className='text-muted-foreground px-3 py-8 text-center'>{t('pagesC.supplyChain.inventory.empty')}</td></tr>
                       ) : (
                         docs.map((doc) => (
                           <tr key={doc.id} onClick={() => void openDocDrawer(doc.id)} className='hover:bg-muted/40 cursor-pointer'>
@@ -585,6 +602,20 @@ export default function SupplyChainPage() {
                             </td>
                             <td className='text-muted-foreground px-3 py-2.5 text-xs'>
                               {doc.created_at ? doc.created_at.slice(0, 16).replace('T', ' ') : '-'}
+                            </td>
+                            <td className='px-3 py-2.5 text-right' onClick={(e) => e.stopPropagation()}>
+                              {canDelete && (
+                                <Button
+                                  size='icon'
+                                  variant='ghost'
+                                  aria-label={t('flex.supply.archiveSbom')}
+                                  onClick={() =>
+                                    void archiveSupplyRecord('sbom', doc.id, doc.service_name)
+                                  }
+                                >
+                                  <Trash2 className='h-4 w-4 text-destructive' />
+                                </Button>
+                              )}
                             </td>
                           </tr>
                         ))
@@ -677,6 +708,18 @@ export default function SupplyChainPage() {
                           </Badge>
                         ) : (
                           <Badge variant='outline' className='border-amber-500/50 text-amber-600'><ShieldQuestion className='mr-1 h-3 w-3' />{att.verification_status}</Badge>
+                        )}
+                        {canDelete && (
+                          <Button
+                            size='icon'
+                            variant='ghost'
+                            aria-label={t('flex.supply.archiveAttestation')}
+                            onClick={() =>
+                              void archiveSupplyRecord('attestation', att.id, att.service_name)
+                            }
+                          >
+                            <Trash2 className='h-4 w-4 text-destructive' />
+                          </Button>
                         )}
                       </div>
                       <div className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs'>

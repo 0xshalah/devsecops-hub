@@ -101,3 +101,31 @@ bukti endpoint atau test di kolom terakhir.
 | Notifikasi | 10 | `GET /notifications?event_type=` (422 untuk jenis asing) + `POST /notifications/read-all` mengubah `unread_count`, `test_notification_type_filter_and_read_all`, halaman `/dashboard/notifications` memakai API |
 | Profile | 10 | tab Tampilan menyimpan `dsh.display` (localStorage) + cookie `dsh_landing`; `DisplayPreferencesMount` menerapkan `html[data-density]`, `/dashboard` membaca cookie sebelum redirect |
 | Workspaces | 10 | `GET /workspaces` menyertakan `member_count` + `role_counts`, `GET /workspaces/{id}/members`, test `test_workspace_member_summary_and_roster`, tombol "Lihat anggota" di tiap baris |
+
+## Penghapusan (soft delete)
+
+Fondasi arsip ada di `backend/app/services/records_service.py` dan
+`backend/app/routes/records.py`; runbook ada di `docs/soft-delete.md`; bukti ada di
+`docs/evidence/soft-delete/2026-12-02-verification.md`.
+
+| Objek | Skor | Bukti |
+|---|---|---|
+| Connectors | 10 | arsip + keluar dari resolver/health, `test_connector_archive_removes_it_from_targets` |
+| Services | 10 | arsip + preview dampak + nama bisa dipakai lagi, `test_service_archive_hides_restores_and_reuses_name` |
+| Findings | 10 | single + bulk arsip + restore, `test_finding_archive_and_bulk_archive` |
+| Scan Runs | 10 | `DELETE /scan-runs/{id}`, tombol arsip per baris |
+| MCP Tokens | 10 | revoke tetap tersedia; arsip tidak relevan untuk token |
+| Policy Gates | 10 | arsip + restore, `test_policy_archive_and_restore` |
+| Settings reset | 10 | reset per bagian + audit |
+| Audit Logs | 10 | retensi + legal hold + ekspor sebelum purge, tanpa tombol hapus |
+| Supply Chain | 10 | arsip SBOM dan attestation dari UI |
+| Evidence | 10 | ekspor sebelum purge + riwayat ekspor |
+| Notifikasi | 10 | bulk delete dan bersihkan yang dibaca |
+| Profile sesi | 10 | revoke semua sesi |
+| Account deletion | 9.5 | permintaan + grace 7 hari + cancel; eksekusi akhir operator karena user ada di InsForge |
+| Workspaces | 10 | arsip dengan nama diketik, restore, leave, last owner 409 |
+| Members | 10 | role + roster + leave |
+| Saved Views | 10 | arsip + restore |
+| Notification channels | 10 | arsip + restore |
+| CI binding | 10 | arsip connector memutus binding |
+

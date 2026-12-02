@@ -142,7 +142,11 @@ def _finding_conditions(
     now: Any,
 ) -> list[Any]:
     """Every filter used by both the list endpoint and the CSV export lives here."""
-    conditions: list[Any] = [Finding.workspace_id == workspace_id]
+    conditions: list[Any] = [
+        Finding.workspace_id == workspace_id,
+        Finding.deleted_at.is_(None),
+        Service.deleted_at.is_(None),
+    ]
 
     if q and q.strip():
         pattern = f"%{q.strip()}%"
@@ -268,7 +272,12 @@ async def get_finding_detail_db(
     stmt = (
         select(Finding, Service)
         .join(Service, Service.id == Finding.service_id)
-        .where(Finding.id == finding_id, Finding.workspace_id == workspace_id)
+        .where(
+            Finding.id == finding_id,
+            Finding.workspace_id == workspace_id,
+            Finding.deleted_at.is_(None),
+            Service.deleted_at.is_(None),
+        )
     )
     pair = (await db.execute(stmt)).first()
     if pair is None:
@@ -298,7 +307,12 @@ async def triage_finding_db(
     stmt = (
         select(Finding, Service)
         .join(Service, Service.id == Finding.service_id)
-        .where(Finding.id == finding_id, Finding.workspace_id == workspace_id)
+        .where(
+            Finding.id == finding_id,
+            Finding.workspace_id == workspace_id,
+            Finding.deleted_at.is_(None),
+            Service.deleted_at.is_(None),
+        )
     )
     pair = (await db.execute(stmt)).first()
     if pair is None:

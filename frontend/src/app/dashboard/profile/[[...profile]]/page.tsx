@@ -65,11 +65,51 @@ function ProfileContent() {
   const [notice, setNotice] = useState<string | null>(null);
   const [revokeAllOpen, setRevokeAllOpen] = useState(false);
   const [revokingAll, setRevokingAll] = useState(false);
+  const [deletion, setDeletion] = useState<{ status: string; execute_after: string | null } | null>(null);
   const display = useDisplayPreferences();
 
   function updateDisplay(patch: Partial<typeof display>) {
     saveDisplayPreferences({ ...display, ...patch });
     toast.success(t('pagesD.profile.display.saved'));
+  }
+
+  useEffect(() => {
+    let active = true;
+    void apiFetch('/api/v1/account/deletion')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json();
+        if (active) setDeletion(body);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function requestAccountDeletion() {
+    if (!window.confirm(t('flex.account.deleteConfirm'))) return;
+    const res = await apiFetch('/api/v1/account/deletion', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'requested from profile page' })
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.account.deleteFailed'));
+      return;
+    }
+    setDeletion(await res.json());
+    toast.success(t('flex.account.deleteRequested'));
+  }
+
+  async function cancelAccountDeletion() {
+    const res = await apiFetch('/api/v1/account/deletion', { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.account.cancelFailed'));
+      return;
+    }
+    setDeletion({ status: 'none', execute_after: null });
+    toast.success(t('flex.account.cancelled'));
   }
 
   const loadProfile = useCallback(async () => {
@@ -258,6 +298,30 @@ function ProfileContent() {
                       </div>
                     ))}
                   </div>
+                </CardContent>
+              </Card>
+              <Card className='mt-4 border-destructive/40'>
+                <CardHeader>
+                  <CardTitle className='text-destructive'>{t('flex.account.deleteTitle')}</CardTitle>
+                  <CardDescription>{t('flex.account.deleteDescription')}</CardDescription>
+                </CardHeader>
+                <CardContent className='space-y-3'>
+                  {deletion?.status === 'pending' ? (
+                    <>
+                      <p className='text-sm'>
+                        {t('flex.account.deletePending', {
+                          date: deletion.execute_after?.slice(0, 10) ?? '-'
+                        })}
+                      </p>
+                      <Button variant='outline' onClick={() => void cancelAccountDeletion()}>
+                        {t('flex.account.cancelDelete')}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button variant='destructive' onClick={() => void requestAccountDeletion()}>
+                      {t('flex.account.deleteButton')}
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>

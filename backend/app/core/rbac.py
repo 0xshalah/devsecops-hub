@@ -27,6 +27,8 @@ class Permission(StrEnum):
     CONNECTORS_READ = "connectors:read"
     CONNECTORS_WRITE = "connectors:write"
     CONNECTORS_OPERATE = "connectors:operate"
+    RECORDS_DELETE = "records:delete"
+    RECORDS_PURGE = "records:purge"
     INTEL_SYNC = "intel:sync"
     SETTINGS_READ = "settings:read"
     SETTINGS_WRITE_POLICY = "settings:write_policy"

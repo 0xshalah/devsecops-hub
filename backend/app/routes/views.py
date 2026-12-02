@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -79,6 +79,7 @@ async def list_views(
         .where(
             SavedView.workspace_id == ctx.workspace_id,
             SavedView.scope == scope,
+            SavedView.deleted_at.is_(None),
             or_(SavedView.user_id == viewer_id, SavedView.is_shared.is_(True)),
         )
         .order_by(SavedView.name.asc())
@@ -146,7 +147,9 @@ async def delete_view(
     row = (
         await db.execute(
             select(SavedView).where(
-                SavedView.workspace_id == ctx.workspace_id, SavedView.id == view_id
+                SavedView.workspace_id == ctx.workspace_id,
+                SavedView.id == view_id,
+                SavedView.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
@@ -158,14 +161,16 @@ async def delete_view(
     append_audit_log(
         db,
         workspace_id=ctx.workspace_id,
-        action="view.deleted",
+        action="view.archived",
         resource_type="saved_view",
         resource_id=view_id,
         actor_id=viewer_id,
         actor_email=ctx.user.email,
         metadata={"name": row.name},
     )
-    await db.execute(delete(SavedView).where(SavedView.id == view_id))
+    row.deleted_at = utcnow()
+    row.deleted_by = viewer_id
+    row.delete_reason = "archived from saved views"
     await db.commit()
 
 

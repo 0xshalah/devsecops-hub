@@ -95,7 +95,7 @@ async def patch_notifier(
 async def delete_notifier(
     channel_id: str,
     db: AsyncSession = Depends(get_db),
-    ctx: AuthContext = Depends(require_permission(Permission.CONNECTORS_WRITE)),
+    ctx: AuthContext = Depends(require_permission(Permission.RECORDS_DELETE)),
 ) -> dict[str, str]:
     return await delete_channel_db(
         db,

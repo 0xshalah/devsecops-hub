@@ -83,6 +83,7 @@ async def list_jenkins_targets(
                 select(CIConnection).where(
                     CIConnection.workspace_id == workspace_id,
                     CIConnection.provider == "jenkins",
+                    CIConnection.deleted_at.is_(None),
                 )
             )
         )

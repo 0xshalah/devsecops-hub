@@ -2,7 +2,7 @@ import re
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import case, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.rbac import Permission, require_permission
 from app.models.domain import Finding, ScanRun, Service
 from app.services.audit_service import append_audit_log
+from app.services.records_service import archive_records, deletion_impact
 from app.services.settings_service import utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["services"])
@@ -80,7 +81,7 @@ async def list_services(
     services = (
         await db.execute(
             select(Service)
-            .where(Service.workspace_id == ctx.workspace_id)
+            .where(Service.workspace_id == ctx.workspace_id, Service.deleted_at.is_(None))
             .order_by(Service.name.asc())
         )
     ).scalars().all()
@@ -98,6 +99,7 @@ async def list_services(
             )
             .where(
                 Finding.workspace_id == ctx.workspace_id,
+                Finding.deleted_at.is_(None),
                 Finding.triage_status.in_(_ACTIVE_TRIAGE_STATES),
             )
             .group_by(Finding.service_id)
@@ -118,7 +120,7 @@ async def list_services(
             .over(partition_by=ScanRun.service_id, order_by=desc(ScanRun.created_at))
             .label("rn"),
         )
-        .where(ScanRun.workspace_id == ctx.workspace_id)
+        .where(ScanRun.workspace_id == ctx.workspace_id, ScanRun.deleted_at.is_(None))
         .subquery()
     )
     latest_rows = (
@@ -161,7 +163,12 @@ async def create_service(
     clean_name = req.name.strip()
     target_slug = _slugify(clean_name)
     existing_services = (
-        await db.execute(select(Service).where(Service.workspace_id == ctx.workspace_id))
+        await db.execute(
+            select(Service).where(
+                Service.workspace_id == ctx.workspace_id,
+                Service.deleted_at.is_(None),
+            )
+        )
     ).scalars().all()
     for ex in existing_services:
         if ex.name.strip().lower() == clean_name.lower() or _slugify(ex.name) == target_slug:
@@ -207,6 +214,7 @@ async def update_service(
             select(Service).where(
                 Service.id == service_id,
                 Service.workspace_id == ctx.workspace_id,
+                Service.deleted_at.is_(None),
             )
         )
     ).scalar_one_or_none()
@@ -222,6 +230,7 @@ async def update_service(
                 select(Service).where(
                     Service.workspace_id == ctx.workspace_id,
                     Service.id != service_id,
+                    Service.deleted_at.is_(None),
                 )
             )
         ).scalars().all()
@@ -252,3 +261,51 @@ async def update_service(
     await db.commit()
     await db.refresh(svc)
     return _serialize_service(svc)
+
+
+@router.get("/services/{service_id}/deletion-impact")
+async def get_service_deletion_impact(
+    service_id: str,
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.RECORDS_DELETE)),
+) -> dict[str, Any]:
+    svc = (
+        await db.execute(
+            select(Service).where(
+                Service.id == service_id,
+                Service.workspace_id == ctx.workspace_id,
+                Service.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if svc is None:
+        raise HTTPException(status_code=404, detail="Service not found")
+    counts = await deletion_impact(db, workspace_id=ctx.workspace_id, service_id=service_id)
+    return {
+        "service_id": service_id,
+        "name": svc.name,
+        "counts": counts,
+        "safe_to_purge": sum(counts.values()) == 0,
+        "note": "Archive keeps history; purge is only allowed after the 30 day grace window.",
+    }
+
+
+@router.delete("/services/{service_id}")
+async def archive_service(
+    service_id: str,
+    reason: str | None = Query(default=None, max_length=500),
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(require_permission(Permission.RECORDS_DELETE)),
+) -> dict[str, Any]:
+    result = await archive_records(
+        db,
+        workspace_id=ctx.workspace_id,
+        record_type="service",
+        ids=[service_id],
+        actor_id=ctx.user.id,
+        actor_email=ctx.user.email,
+        reason=reason,
+    )
+    if result["count"] == 0 and service_id in result["missing"]:
+        raise HTTPException(status_code=404, detail="Service not found")
+    return {"status": "archived", "service_id": service_id, **result}
