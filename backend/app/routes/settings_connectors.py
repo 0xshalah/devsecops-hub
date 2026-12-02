@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthContext
@@ -11,6 +12,7 @@ from app.core.config import settings
 from app.core.database import get_db, get_session_factory
 from app.core.rbac import Permission, ensure_permission, require_any_permission, require_permission
 from app.core.ssrf import SSRFBlockedError
+from app.models.domain import CIConnection
 from app.services.connectors_service import (
     trigger_connector_build,
     create_connector as create_connector_db,
@@ -83,6 +85,10 @@ class ConnectorCreateRequest(BaseModel):
     api_token: str = Field(default="", max_length=512)
     # Jenkins only: default job the dashboard's "Run build" button should queue.
     job_name: str | None = Field(default=None, max_length=200)
+    environment: Literal["local", "vps", "cloud"] = "cloud"
+    priority: int = Field(default=100, ge=0, le=10000)
+    is_default: bool = False
+    timeout_seconds: int = Field(default=10, ge=1, le=120)
 
 
 class ConnectorPatchRequest(BaseModel):
@@ -91,6 +97,10 @@ class ConnectorPatchRequest(BaseModel):
     base_url: str | None = Field(default=None, min_length=1, max_length=512)
     api_token: str | None = Field(default=None, max_length=512)
     job_name: str | None = Field(default=None, max_length=200)
+    environment: Literal["local", "vps", "cloud"] | None = None
+    priority: int | None = Field(default=None, ge=0, le=10000)
+    is_default: bool | None = None
+    timeout_seconds: int | None = Field(default=None, ge=1, le=120)
 
 
 class ConnectorTriggerRequest(BaseModel):
@@ -215,6 +225,10 @@ async def create_connector(
         name=req.name,
         base_url=req.base_url,
         api_token=req.api_token,
+        environment=req.environment,
+        priority=req.priority,
+        is_default=req.is_default,
+        timeout_seconds=req.timeout_seconds,
         actor_id=ctx.user.id,
         actor_email=ctx.user.email,
     )
@@ -257,6 +271,25 @@ async def update_connector(
         )
     if req.job_name is not None:
         row.config_json = {**(row.config_json or {}), "job_name": req.job_name.strip()}
+    if req.environment is not None:
+        row.environment = req.environment
+    if req.priority is not None:
+        row.priority = req.priority
+    if req.timeout_seconds is not None:
+        row.timeout_seconds = req.timeout_seconds
+    if req.is_default is True:
+        await db.execute(
+            update(CIConnection)
+            .where(
+                CIConnection.workspace_id == ctx.workspace_id,
+                CIConnection.id != row.id,
+                CIConnection.is_default.is_(True),
+            )
+            .values(is_default=False)
+        )
+        row.is_default = True
+    elif req.is_default is False:
+        row.is_default = False
     row.updated_at = utcnow()
     append_audit_log(
         db,

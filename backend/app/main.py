@@ -21,6 +21,7 @@ from app.core.rbac import Permission, require_permission
 from app.core.webhook_auth import DeliveryDeduplicator, WebhookAuthError, verify_ci_webhook
 from app.routes.attestations import router as attestations_router
 from app.routes.auth import router as auth_router
+from app.routes.ci import router as ci_router
 from app.routes.evidence import router as evidence_router
 from app.routes.findings import router as findings_router
 from app.routes.governance import router as governance_router
@@ -56,6 +57,7 @@ app = FastAPI(title=settings.app_name, version="0.2.0", lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(settings_connectors_router)
+app.include_router(ci_router)
 app.include_router(findings_router)
 app.include_router(metrics_router)
 app.include_router(governance_router)

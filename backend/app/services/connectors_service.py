@@ -1,8 +1,9 @@
 import base64
 import re
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 from uuid import uuid4
 
 import httpx
@@ -51,6 +52,10 @@ def serialize_connector(row: CIConnection) -> dict[str, Any]:
         "last_webhook_at": row.last_webhook_at.isoformat() if row.last_webhook_at else None,
         "last_error_sanitized": row.last_error_sanitized,
         "job_name": (row.config_json or {}).get("job_name"),
+        "environment": row.environment,
+        "priority": row.priority,
+        "is_default": row.is_default,
+        "timeout_seconds": row.timeout_seconds,
     }
 
 
@@ -127,6 +132,10 @@ async def create_connector(
     api_token: str,
     actor_id: str | None,
     actor_email: str | None,
+    environment: str = "cloud",
+    priority: int = 100,
+    is_default: bool = False,
+    timeout_seconds: int = 10,
 ) -> dict[str, Any]:
     connector_id = str(uuid4())
     ciphertext = get_credential_cipher().encrypt(
@@ -135,6 +144,15 @@ async def create_connector(
         connector_id=connector_id,
     )
     now = utcnow()
+    if is_default:
+        await db.execute(
+            update(CIConnection)
+            .where(
+                CIConnection.workspace_id == workspace_id,
+                CIConnection.is_default.is_(True),
+            )
+            .values(is_default=False)
+        )
     row = CIConnection(
         id=connector_id,
         workspace_id=workspace_id,
@@ -142,6 +160,10 @@ async def create_connector(
         display_name=name.strip(),
         base_url=base_url.strip(),
         credentials_ciphertext=ciphertext,
+        environment=environment,
+        priority=priority,
+        is_default=is_default,
+        timeout_seconds=timeout_seconds,
         last_health_status="unknown",
         created_at=now,
         updated_at=now,
@@ -309,6 +331,16 @@ _JENKINS_JOB_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._ -]{0,119}$")
 _MAX_JOB_SEGMENTS = 3
 
 
+@dataclass(frozen=True)
+class AttemptResult:
+    """Outcome of one Jenkins target attempt. `unknown` means the request may have landed."""
+
+    status: str
+    http_status: int | None = None
+    queue_url: str | None = None
+    error: str | None = None
+
+
 def _decrypt_connector_secret(row: CIConnection) -> str:
     """Plaintext credentials for outbound calls. Never log or return this value."""
     if not row.credentials_ciphertext:
@@ -402,14 +434,19 @@ async def _post_jenkins_build(
     allow_http: bool,
     headers: dict[str, str],
     timeout_seconds: float,
+    parameters: dict[str, str] | None = None,
 ) -> httpx.Response:
     """POST a build to Jenkins with the CSRF crumb of the same session.
 
     Jenkins binds a crumb to the session that requested it, so the crumb GET and the build POST must
     share one client. Parameterized jobs reject `/build` with "Nothing is submitted", so that gets one
-    retry against `/buildWithParameters` (which applies the job's default parameters).
+    retry against `/buildWithParameters` (which applies the job's default parameters). When explicit
+    parameters are supplied, only `buildWithParameters` is used.
     """
-    build_url = f"{base_url}{job_path}/build"
+    if parameters:
+        build_url = f"{base_url}{job_path}/buildWithParameters?{urlencode(parameters)}"
+    else:
+        build_url = f"{base_url}{job_path}/build"
 
     async def once(auth_headers: dict[str, str]) -> httpx.Response:
         resp = await safe_request(
@@ -421,7 +458,7 @@ async def _post_jenkins_build(
             headers=auth_headers,
             client=client,
         )
-        if resp.status_code == 400 and "nothing is submitted" in resp.text.lower():
+        if not parameters and resp.status_code == 400 and "nothing is submitted" in resp.text.lower():
             resp = await safe_request(
                 "POST",
                 f"{base_url}{job_path}/buildWithParameters",
@@ -448,47 +485,33 @@ async def _post_jenkins_build(
     return resp
 
 
-async def trigger_connector_build(
-    db: AsyncSession,
+async def attempt_jenkins_trigger(
+    row: CIConnection,
+    job_name: str,
     *,
-    workspace_id: str,
-    connector_id: str,
-    job_name: str | None,
-    actor_id: str | None,
-    actor_email: str | None,
-    timeout_seconds: float = TRIGGER_TIMEOUT_SECONDS,
-) -> dict[str, Any]:
-    """Queue a Jenkins job. The build itself runs asynchronously and reports back via SARIF ingest."""
-    row = await get_connector_or_404(db, workspace_id, connector_id)
-    if row.provider != "jenkins":
-        raise HTTPException(
-            status_code=400,
-            detail=f"Triggering builds is only supported for Jenkins connectors (provider={row.provider})",
-        )
+    allowlist: list[str],
+    timeout_seconds: float,
+    parameters: dict[str, str] | None = None,
+) -> AttemptResult:
+    """Try exactly one Jenkins target. Never retry here: the caller decides whether failover is safe."""
+    requested = (job_name or "").strip()
+    try:
+        job_path = jenkins_job_path(requested)
+    except HTTPException as exc:
+        return AttemptResult(status="failed", error=str(exc.detail))
 
-    config = dict(row.config_json or {})
-    requested = (job_name or config.get("job_name") or row.display_name or "").strip()
-    if not requested:
-        raise HTTPException(status_code=400, detail="A Jenkins job name is required")
-    job_path = jenkins_job_path(requested)
+    try:
+        user, token = parse_jenkins_credentials(_decrypt_connector_secret(row))
+    except HTTPException as exc:
+        return AttemptResult(status="failed", error=str(exc.detail))
 
-    user, token = parse_jenkins_credentials(_decrypt_connector_secret(row))
     basic = base64.b64encode(f"{user}:{token}".encode("utf-8")).decode("ascii")
-
-    ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
-    allowlist = list(ws_settings.allow_private_connector_hosts or [])
     base_url = row.base_url.rstrip("/")
     allow_http = _private_http_allowed(f"{base_url}{job_path}/build", allowlist)
     auth_headers = {"Authorization": f"Basic {basic}"}
 
-    status_code = 0
-    queue_url: str | None = None
-    failure: HTTPException | None = None
-
     try:
-        async with httpx.AsyncClient(
-            timeout=timeout_seconds, follow_redirects=False
-        ) as client:
+        async with httpx.AsyncClient(timeout=timeout_seconds, follow_redirects=False) as client:
             crumb = await _fetch_jenkins_crumb(
                 base_url,
                 allowlist=allowlist,
@@ -506,38 +529,87 @@ async def trigger_connector_build(
                 allow_http=allow_http,
                 headers=request_headers,
                 timeout_seconds=timeout_seconds,
-            )
-        status_code = resp.status_code
-        if 200 <= status_code < 300:
-            queue_url = resp.headers.get("Location") or resp.headers.get("location")
-        elif status_code in {401, 403}:
-            failure = HTTPException(
-                status_code=502,
-                detail=f"Jenkins rejected the stored credentials (HTTP {status_code})",
-            )
-        elif status_code == 404:
-            failure = HTTPException(
-                status_code=404, detail=f"Jenkins job not found: {requested}"
-            )
-        else:
-            failure = HTTPException(
-                status_code=502, detail=f"Jenkins returned HTTP {status_code}"
+                parameters=parameters,
             )
     except SSRFBlockedError:
-        failure = HTTPException(
-            status_code=400,
-            detail="Jenkins URL is blocked by the SSRF policy (add its host to the private allowlist)",
+        return AttemptResult(
+            status="blocked",
+            error="Jenkins URL is blocked by the SSRF policy (add its host to the private allowlist)",
         )
+    except httpx.ConnectTimeout:
+        return AttemptResult(status="failed", error="Connection to Jenkins timed out")
+    except (httpx.ReadTimeout, httpx.WriteTimeout, httpx.PoolTimeout):
+        return AttemptResult(
+            status="unknown",
+            error="Timeout after the request was sent; the build state is unknown",
+        )
+    except httpx.ConnectError:
+        return AttemptResult(status="failed", error="Could not connect to Jenkins")
     except Exception as exc:  # noqa: BLE001 - sanitized below
-        status_code = 0
-        failure = HTTPException(status_code=502, detail=sanitize_connector_error(exc)[1])
+        return AttemptResult(status="failed", error=sanitize_connector_error(exc)[1])
+
+    status_code = resp.status_code
+    if 200 <= status_code < 300:
+        queue_url = resp.headers.get("Location") or resp.headers.get("location")
+        return AttemptResult(status="queued", http_status=status_code, queue_url=queue_url)
+    if status_code in {401, 403}:
+        return AttemptResult(
+            status="failed",
+            http_status=status_code,
+            error=f"Jenkins rejected the stored credentials (HTTP {status_code})",
+        )
+    if status_code == 404:
+        return AttemptResult(
+            status="failed",
+            http_status=status_code,
+            error=f"Jenkins job not found: {requested}",
+        )
+    return AttemptResult(
+        status="failed",
+        http_status=status_code,
+        error=f"Jenkins returned HTTP {status_code}",
+    )
+
+
+async def trigger_connector_build(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    connector_id: str,
+    job_name: str | None,
+    actor_id: str | None,
+    actor_email: str | None,
+    timeout_seconds: float = TRIGGER_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """Queue a Jenkins job on one explicit connector. Kept for API compatibility."""
+    row = await get_connector_or_404(db, workspace_id, connector_id)
+    if row.provider != "jenkins":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Triggering builds is only supported for Jenkins connectors (provider={row.provider})",
+        )
+
+    config = dict(row.config_json or {})
+    requested = (job_name or config.get("job_name") or row.display_name or "").strip()
+    if not requested:
+        raise HTTPException(status_code=400, detail="A Jenkins job name is required")
+
+    ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
+    allowlist = list(ws_settings.allow_private_connector_hosts or [])
+    result = await attempt_jenkins_trigger(
+        row,
+        requested,
+        allowlist=allowlist,
+        timeout_seconds=timeout_seconds,
+        parameters=None,
+    )
 
     now = utcnow()
-    row.last_health_status = "healthy" if failure is None else "degraded"
+    row.last_health_status = "healthy" if result.status == "queued" else "degraded"
     row.last_health_checked_at = now
-    row.last_error_sanitized = failure.detail if failure is not None and isinstance(failure.detail, str) else None
+    row.last_error_sanitized = result.error
     row.updated_at = now
-    if config.get("job_name") != requested:
+    if config.get("job_name") != requested and result.http_status != 404:
         config["job_name"] = requested
         row.config_json = config
 
@@ -549,19 +621,32 @@ async def trigger_connector_build(
         resource_id=connector_id,
         actor_id=actor_id,
         actor_email=actor_email,
-        metadata={"job_name": requested, "http_status": status_code, "queued": failure is None},
+        metadata={
+            "job_name": requested,
+            "http_status": result.http_status,
+            "queued": result.status == "queued",
+            "status": result.status,
+        },
     )
     await db.commit()
 
-    if failure is not None:
-        raise failure
+    if result.status != "queued":
+        detail = result.error or "Jenkins trigger failed"
+        if result.status == "blocked":
+            raise HTTPException(status_code=400, detail=detail)
+        if result.http_status == 404:
+            raise HTTPException(status_code=404, detail=detail)
+        if result.http_status is None and result.status == "failed":
+            # Local validation failures (job path, credential format) keep their 400 contract.
+            raise HTTPException(status_code=400, detail=detail)
+        raise HTTPException(status_code=502, detail=detail)
 
     return {
         "connector_id": row.id,
         "status": "queued",
         "job_name": requested,
-        "queue_url": queue_url,
-        "http_status": status_code,
+        "queue_url": result.queue_url,
+        "http_status": result.http_status,
     }
 
 
