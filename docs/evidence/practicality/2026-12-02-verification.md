@@ -71,4 +71,4 @@ Build URL: `http://127.0.0.1:8080/job/devsecops-hub-ci/69/`.
 
 - Notification channel secrets are not imported; created channels need a webhook configured again.
 - P3 automation: auto-triage, auto-archive, auto-retest, notification digest, approval workflow.
-- Scheduled reports need an external caller for `/evidence/schedules/run-due`.
+- Scheduled reports run from `/api/v1/cron/evidence` (X-Cron-Secret), not an internal loop.

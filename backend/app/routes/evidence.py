@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import AuthContext
 from app.core.database import get_db
 from app.core.rbac import Permission, require_permission
+from app.core.config import settings
 from app.models.domain import EvidenceSchedule
 from app.services.evidence_service import export_evidence_report
 from app.services.in_app_notification_service import emit_workspace_notification
@@ -226,6 +227,31 @@ async def run_evidence_schedule(
     await _run_schedule(db, schedule=row, actor_id=ctx.user.id, actor_email=ctx.user.email)
     await db.commit()
     return _schedule_json(row)
+
+
+@router.get("/cron/evidence")
+async def cron_evidence_schedules(
+    x_cron_secret: str = Header(default="", alias="X-Cron-Secret"),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    expected = settings.cron_secret.strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="Cron secret is not configured")
+    if x_cron_secret != expected:
+        raise HTTPException(status_code=401, detail="Unauthorized cron request")
+    now = datetime.now(timezone.utc)
+    rows = (
+        await db.execute(
+            select(EvidenceSchedule).where(
+                EvidenceSchedule.enabled.is_(True),
+                EvidenceSchedule.next_run_at <= now,
+            )
+        )
+    ).scalars().all()
+    for row in rows:
+        await _run_schedule(db, schedule=row, actor_id=None, actor_email="cron@system.local")
+    await db.commit()
+    return {"run": len(rows)}
 
 
 @router.get("/evidence/schedules/{schedule_id}/download")
