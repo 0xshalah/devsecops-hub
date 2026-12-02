@@ -268,6 +268,10 @@ async def seed_connector(
     name: str = "Jenkins A",
     base_url: str = "https://ci-a.local",
     api_token: str = "connector-token-value",
+    environment: str = "cloud",
+    priority: int = 100,
+    is_default: bool = False,
+    timeout_seconds: int = 10,
 ) -> CIConnection:
     ciphertext = get_credential_cipher().encrypt(
         api_token, workspace_id=workspace_id, connector_id=connector_id
@@ -280,9 +284,40 @@ async def seed_connector(
         display_name=name,
         base_url=base_url,
         credentials_ciphertext=ciphertext,
+        environment=environment,
+        priority=priority,
+        is_default=is_default,
+        timeout_seconds=timeout_seconds,
         last_health_status="unknown",
         created_at=now,
         updated_at=now,
+    )
+    session.add(row)
+    await session.flush()
+    return row
+
+
+async def seed_service(
+    session: AsyncSession,
+    workspace_id: str,
+    *,
+    service_id: str,
+    name: str = "payments-api",
+    exposure: str = "internal_prod",
+) -> Service:
+    existing = (
+        await session.execute(
+            select(Service).where(Service.workspace_id == workspace_id, Service.name == name)
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return existing
+    row = Service(
+        id=service_id,
+        workspace_id=workspace_id,
+        name=name,
+        exposure=exposure,
+        default_branch="main",
     )
     session.add(row)
     await session.flush()

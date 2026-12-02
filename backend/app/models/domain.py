@@ -133,6 +133,10 @@ class CIConnection(Base):
     webhook_secret_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
     config_json: Mapped[dict] = mapped_column(JSONBType, default=dict, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    environment: Mapped[str] = mapped_column(Text, default="cloud", nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     last_health_status: Mapped[str] = mapped_column(Text, default="unknown", nullable=False)
     last_health_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -141,6 +145,61 @@ class CIConnection(Base):
     last_sync_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class ServiceCITarget(Base):
+    """Which Jenkins target and job a service should use, before workspace defaults."""
+
+    __tablename__ = "service_ci_targets"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "service_id", "connector_id", name="uq_service_ci_target"),
+        Index("idx_service_ci_targets_lookup", "workspace_id", "service_id", "priority"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    service_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=False
+    )
+    connector_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("ci_connections.id", ondelete="CASCADE"), nullable=False
+    )
+    job_name: Mapped[str] = mapped_column(Text, nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+
+class CIBuildTrigger(Base):
+    """One resolved trigger request and every target it tried, newest first in the UI."""
+
+    __tablename__ = "ci_build_triggers"
+    __table_args__ = (
+        Index("idx_ci_build_triggers_ws_created", "workspace_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    service_id: Mapped[str | None] = mapped_column(
+        UUIDType, ForeignKey("services.id", ondelete="SET NULL"), nullable=True
+    )
+    connector_id: Mapped[str | None] = mapped_column(
+        UUIDType, ForeignKey("ci_connections.id", ondelete="SET NULL"), nullable=True
+    )
+    job_name: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    queue_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempts_json: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    error_sanitized: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    actor_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
 class Service(Base):
