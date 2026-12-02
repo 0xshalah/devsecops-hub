@@ -260,6 +260,11 @@ async def test_developer_can_trigger_a_service_scan_but_not_an_arbitrary_job(mon
             json={"service_id": service_id, "connector_id": "anything", "strategy": "explicit"},
         )
         assert denied_explicit.status_code == 403
+        denied_param = await client.post(
+            "/api/v1/ci/trigger",
+            json={"service_id": service_id, "parameters": {"SERVICE_NAME": "another-service"}},
+        )
+        assert denied_param.status_code == 403
 
 
 @pytest.mark.asyncio

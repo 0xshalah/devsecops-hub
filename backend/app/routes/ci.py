@@ -114,10 +114,17 @@ async def trigger_ci_build(
     ),
 ) -> Any:
     _require_operator_or_service_scan(ctx, req)
+    service = None
     if req.service_id:
-        await _get_service_or_404(db, ctx.workspace_id, req.service_id)
+        service = await _get_service_or_404(db, ctx.workspace_id, req.service_id)
     if req.connector_id:
         await _get_jenkins_or_404(db, ctx.workspace_id, req.connector_id)
+
+    if Permission.CONNECTORS_OPERATE not in get_context_permissions(ctx) and req.parameters:
+        if set(req.parameters) - {"SERVICE_NAME", "BRANCH"}:
+            raise HTTPException(status_code=403, detail="A developer may only send scan metadata")
+        if req.parameters.get("SERVICE_NAME") not in (None, service.name if service else None):
+            raise HTTPException(status_code=403, detail="SERVICE_NAME must match the requested service")
 
     result = await trigger_jenkins(
         db,
