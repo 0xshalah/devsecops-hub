@@ -57,6 +57,12 @@ version header, and returns the job list.
 - `test_owner_can_invite_member_by_email`
 - `test_saved_views_support_services_and_policies`
 
+## Jenkins
+
+Job `devsecops-hub-ci` build **#69 SUCCESS** on code commit
+`dbb810b12c7559fa6e95f5dcc6b708daff860286`, duration 139 s.
+Build URL: `http://127.0.0.1:8080/job/devsecops-hub-ci/69/`.
+
 ## Still open
 
 - Config export/import.
