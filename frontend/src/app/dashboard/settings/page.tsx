@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { IconTrash, IconUserPlus } from '@tabler/icons-react';
+import { IconDownload, IconTrash, IconUpload, IconUserPlus } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
 import { useI18n } from '@/components/i18n/locale-provider';
@@ -85,6 +85,7 @@ export default function SettingsPage() {
   const [inviteRole, setInviteRole] = useState<WorkspaceRole>('developer');
   const [inviting, setInviting] = useState(false);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [configBusy, setConfigBusy] = useState(false);
 
   const ownerCount = useMemo(
     () => members.filter((m) => m.role === 'owner').length,
@@ -308,6 +309,55 @@ export default function SettingsPage() {
     void loadMembers();
   }
 
+  async function handleExportConfig() {
+    setConfigBusy(true);
+    const res = await apiFetch('/api/v1/config/export').catch(() => null);
+    setConfigBusy(false);
+    if (!res?.ok) {
+      toast.error(t('flex.config.exportFailed'));
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `devsecops-hub-config-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleImportConfig(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch {
+      toast.error(t('flex.config.invalidJson'));
+      return;
+    }
+    setConfigBusy(true);
+    const res = await apiFetch('/api/v1/config/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(parsed)
+    }).catch(() => null);
+    setConfigBusy(false);
+    if (!res?.ok) {
+      toast.error(t('flex.config.importFailed'));
+      return;
+    }
+    const body = await res.json();
+    toast.success(
+      t('flex.config.imported', {
+        policies: body.imported?.policies ?? 0,
+        connectors: body.imported?.connectors ?? 0
+      })
+    );
+    window.location.reload();
+  }
+
   async function handleRoleChange(member: MemberItem, nextRole: WorkspaceRole) {
     if (!canWriteMembers) return;
     const res = await apiFetch(`/api/v1/members/${member.id}`, {
@@ -422,6 +472,35 @@ export default function SettingsPage() {
                       onChange={(e) => setRetentionDays(Number(e.target.value))}
                     />
                   </div>
+                </CardContent>
+              </Card>
+              <Card className='mt-4'>
+                <CardHeader>
+                  <CardTitle className='text-base'>{t('flex.config.title')}</CardTitle>
+                  <CardDescription>{t('flex.config.description')}</CardDescription>
+                </CardHeader>
+                <CardContent className='flex flex-wrap items-center gap-2'>
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    disabled={configBusy}
+                    onClick={() => void handleExportConfig()}
+                  >
+                    <IconDownload className='mr-1.5 h-4 w-4' />
+                    {t('flex.config.export')}
+                  </Button>
+                  <label className='inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm'>
+                    <IconUpload className='h-4 w-4' />
+                    <span>{t('flex.config.import')}</span>
+                    <input
+                      type='file'
+                      accept='application/json,.json'
+                      className='sr-only'
+                      disabled={configBusy || !canWriteSecurity}
+                      onChange={(e) => void handleImportConfig(e)}
+                    />
+                  </label>
+                  <p className='text-muted-foreground text-xs'>{t('flex.config.hint')}</p>
                 </CardContent>
               </Card>
             </TabsContent>

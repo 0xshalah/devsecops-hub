@@ -237,7 +237,7 @@ function FindingsContent() {
 
   async function handleTriageSubmit(
     findingId: string,
-    payload: { status: FindingStatus; triage_reason: string; risk_accepted_until?: string }
+    payload: { status: FindingStatus; triage_reason: string; risk_accepted_until?: string; assigned_to?: string }
   ) {
     const res = await apiFetch(`/api/v1/findings/${findingId}/triage`, {
       method: 'PATCH',

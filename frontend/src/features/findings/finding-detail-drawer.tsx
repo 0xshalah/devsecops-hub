@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n/locale-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { Progress } from '@/components/ui/progress';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import type { DictKey } from '@/lib/i18n/config';
+import { apiFetch } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
 export type FindingStatus = 'open' | 'in_progress' | 'resolved' | 'false_positive' | 'risk_accepted';
@@ -51,6 +52,7 @@ export interface FindingItem {
   sla_overdue: boolean;
   risk_accepted_until?: string | null;
   triage_reason?: string | null;
+  assigned_to?: string | null;
   rbvm_breakdown?: {
     cvss_component: number;
     epss_component: number;
@@ -64,7 +66,7 @@ interface Props {
   finding: FindingItem | null;
   maxAcceptanceDays?: number;
   onClose: () => void;
-  onSubmitTriage: (findingId: string, payload: { status: FindingStatus; triage_reason: string; risk_accepted_until?: string }) => Promise<void>;
+  onSubmitTriage: (findingId: string, payload: { status: FindingStatus; triage_reason: string; risk_accepted_until?: string; assigned_to?: string }) => Promise<void>;
 }
 
 const STATUS_OPTIONS: { value: FindingStatus; labelKey: DictKey }[] = [
@@ -89,8 +91,31 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
   const [expiresAt, setExpiresAt] = useState(() =>
     finding?.risk_accepted_until ? finding.risk_accepted_until.slice(0, 10) : ''
   );
+  const [assignedTo, setAssignedTo] = useState(() => finding?.assigned_to ?? '');
+  const [members, setMembers] = useState<Array<{ user_id: string; email: string | null }>>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void apiFetch('/api/v1/members')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json();
+        if (active) {
+          setMembers(
+            (Array.isArray(body.items) ? body.items : []).map((item: { user_id: string; email?: string | null }) => ({
+              user_id: item.user_id,
+              email: item.email ?? null
+            }))
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (!finding) return null;
 
@@ -121,7 +146,8 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
       await onSubmitTriage(finding.id, {
         status,
         triage_reason: reason.trim(),
-        risk_accepted_until: status === 'risk_accepted' ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : undefined
+        risk_accepted_until: status === 'risk_accepted' ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : undefined,
+        assigned_to: assignedTo || undefined
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : t('pagesA.drawer.error.updateFailed'));
@@ -188,6 +214,22 @@ export function FindingDetailDrawer({ finding, maxAcceptanceDays = 90, onClose, 
                   {t(opt.labelKey)}
                 </Button>
               ))}
+            </div>
+            <div className='space-y-1.5'>
+              <Label htmlFor='triage-assignee'>{t('flex.findings.assignee')}</Label>
+              <select
+                id='triage-assignee'
+                value={assignedTo}
+                onChange={(e) => setAssignedTo(e.target.value)}
+                className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+              >
+                <option value=''>{t('flex.findings.unassigned')}</option>
+                {members.map((member) => (
+                  <option key={member.user_id} value={member.user_id}>
+                    {member.email ?? member.user_id.slice(0, 8)}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className='space-y-1.5'>
               <Label htmlFor='triage-reason'>{t('pagesA.drawer.triage.reasonLabel')} {(status === 'false_positive' || status === 'risk_accepted') ? t('pagesA.drawer.triage.required') : t('pagesA.drawer.triage.optional')}</Label>

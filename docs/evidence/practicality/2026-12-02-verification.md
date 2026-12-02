@@ -18,13 +18,15 @@ It does not claim 10/10 yet; the remaining items are listed at the bottom.
 - Services and Policy Gates have saved views.
 - Command palette has Create service, Connect Jenkins, and Create policy gate actions.
 - Onboarding checklist now sends the integration step to Connectors rather than MCP tokens.
+- Findings triage drawer lets an operator assign a workspace member; `assigned_to` is filterable.
+- Settings can export and import policies, safe settings, and connector metadata.
 
 ## Commands
 
 ```bash
 cd backend
 C:/Users/Administrator/Projects/devsecops-hub-dev/venv/Scripts/python.exe -m pytest -q
-# 221 passed, 317 warnings in 93.79s
+# 223 passed, 322 warnings
 
 cd frontend
 bunx tsc --noEmit              # exit 0
@@ -65,8 +67,7 @@ Build URL: `http://127.0.0.1:8080/job/devsecops-hub-ci/69/`.
 
 ## Still open
 
-- Config export/import.
+- Notification channel secrets are not imported; created channels need a webhook configured again.
 - Scheduled evidence reports.
 - P3 automation: auto-triage, auto-archive, auto-retest, notification digest, approval workflow.
 - Supply Chain and Trash still lack saved views.
-- Findings still have no assignee UI.

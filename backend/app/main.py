@@ -24,6 +24,7 @@ from app.routes.attestations import router as attestations_router
 from app.routes.account import router as account_router
 from app.routes.auth import router as auth_router
 from app.routes.ci import router as ci_router
+from app.routes.config_portability import router as config_router
 from app.routes.evidence import router as evidence_router
 from app.routes.findings import router as findings_router
 from app.routes.governance import router as governance_router
@@ -86,6 +87,7 @@ app.include_router(records_router)
 app.include_router(webhooks_router)
 app.include_router(workspaces_router)
 app.include_router(account_router)
+app.include_router(config_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

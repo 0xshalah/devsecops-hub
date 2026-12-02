@@ -171,3 +171,26 @@ async def test_triage_lifecycle_resolved_at_policy_limits_and_audit_log(owner_co
         assert detail.status_code == 200
         assert "rbvm_breakdown" in detail.json()
         assert len(detail.json()["audit_trail"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_finding_assignee_is_saved_filtered_and_audited(owner_cookies):
+    await _seed_findings()
+    assignee = "22222222-2222-4222-8222-222222222222"
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=owner_cookies) as client:
+        res = await client.patch(
+            f"/api/v1/findings/{FND_002}/triage",
+            json={
+                "status": "in_progress",
+                "triage_reason": "Assigned to platform",
+                "assigned_to": assignee,
+            },
+        )
+        assert res.status_code == 200, res.text
+        assert res.json()["assigned_to"] == assignee
+        assert res.json()["audit_trail"][0]["new_status"] == "in_progress"
+
+        filtered = await client.get("/api/v1/findings", params={"assigned_to": assignee})
+        assert filtered.status_code == 200
+        assert [item["id"] for item in filtered.json()["items"]] == [FND_002]

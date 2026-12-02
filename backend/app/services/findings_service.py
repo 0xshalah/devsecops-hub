@@ -56,6 +56,7 @@ def serialize_finding_summary(rec: Finding, service: Service, now: datetime | No
         "sla_overdue": _is_sla_overdue(rec, current),
         "resolved_at": rec.resolved_at.isoformat() if rec.resolved_at else None,
         "risk_accepted_until": rec.risk_accepted_until.isoformat() if rec.risk_accepted_until else None,
+        "assigned_to": rec.assigned_to,
     }
 
 
@@ -139,6 +140,7 @@ def _finding_conditions(
     scanner_name: str | None,
     min_epss: float | None,
     age_bucket: str | None,
+    assigned_to: str | None,
     now: Any,
 ) -> list[Any]:
     """Every filter used by both the list endpoint and the CSV export lives here."""
@@ -148,6 +150,8 @@ def _finding_conditions(
         Service.deleted_at.is_(None),
     ]
 
+    if assigned_to:
+        conditions.append(Finding.assigned_to == assigned_to)
     if q and q.strip():
         pattern = f"%{q.strip()}%"
         conditions.append(
@@ -198,6 +202,7 @@ async def list_findings_db(
     scanner_name: str | None = None,
     min_epss: float | None = None,
     age_bucket: str | None = None,
+    assigned_to: str | None = None,
     page: int = 1,
     page_size: int = 20,
     sort: str = "risk",
@@ -214,6 +219,7 @@ async def list_findings_db(
         scanner_name=scanner_name,
         min_epss=min_epss,
         age_bucket=age_bucket,
+        assigned_to=assigned_to,
         now=now,
     )
 
@@ -243,6 +249,7 @@ async def list_findings_db(
                 Finding.sla_due_at,
                 Finding.resolved_at,
                 Finding.risk_accepted_until,
+                Finding.assigned_to,
             )
         )
         .join(Service, Service.id == Finding.service_id)
@@ -300,6 +307,7 @@ async def triage_finding_db(
     actor_id: str | None,
     actor_email: str | None,
     actor_type: str = "human",
+    assigned_to: str | None = None,
 ) -> dict[str, Any]:
     if new_status not in VALID_STATUSES:
         raise HTTPException(status_code=422, detail=f"Unsupported triage status: {new_status}")
@@ -349,6 +357,7 @@ async def triage_finding_db(
     old_status = rec.triage_status
     rec.triage_status = new_status
     rec.triage_reason = clean_reason or rec.triage_reason
+    rec.assigned_to = (assigned_to or "").strip() or None
     if new_status == "resolved":
         rec.resolved_at = now
     elif new_status in {"open", "in_progress"}:
@@ -369,6 +378,7 @@ async def triage_finding_db(
             "old_status": old_status,
             "new_status": new_status,
             "expires_at": rec.risk_accepted_until.isoformat() if rec.risk_accepted_until else None,
+            "assigned_to": rec.assigned_to,
         },
     )
     await db.commit()
@@ -392,6 +402,7 @@ async def export_findings_rows(
     scanner_name: str | None = None,
     min_epss: float | None = None,
     age_bucket: str | None = None,
+    assigned_to: str | None = None,
     sort: str = "risk",
     limit: int = 5000,
 ) -> list[dict[str, Any]]:
@@ -409,6 +420,7 @@ async def export_findings_rows(
         scanner_name=scanner_name,
         min_epss=min_epss,
         age_bucket=age_bucket,
+        assigned_to=assigned_to,
         now=now,
     )
     stmt = (

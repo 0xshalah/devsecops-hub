@@ -161,6 +161,54 @@ async def test_profile_update_change_password_and_session_management():
 
 
 @pytest.mark.asyncio
+async def test_workspace_config_export_and_import_round_trip(owner_cookies):
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=owner_cookies) as client:
+        created_policy = await client.post(
+            "/api/v1/policies", json={"name": "Exportable gate", "fail_closed": True}
+        )
+        assert created_policy.status_code == 201
+
+        exported = await client.get("/api/v1/config/export")
+        assert exported.status_code == 200
+        body = exported.json()
+        assert body["version"] == 1
+        assert any(item["name"] == "Exportable gate" for item in body["policies"])
+        assert "webhook_signing_secret_encrypted" not in body["settings"]
+
+        imported = await client.post(
+            "/api/v1/config/import",
+            json={
+                "version": 1,
+                "settings": {"default_sla_high_days": 21},
+                "policies": [
+                    {"name": "Imported gate", "fail_closed": False, "rules_json": {}, "enabled": True}
+                ],
+                "connectors": [
+                    {
+                        "provider": "jenkins",
+                        "name": "Imported Jenkins",
+                        "base_url": "https://jenkins.example.com",
+                        "environment": "vps",
+                        "priority": 200,
+                        "timeout_seconds": 15,
+                        "job_name": "devsecops-hub-ci",
+                    }
+                ],
+            },
+        )
+        assert imported.status_code == 200, imported.text
+        result = imported.json()
+        assert result["imported"]["policies"] == 1
+        assert result["imported"]["connectors"] == 1
+
+        policies = (await client.get("/api/v1/policies")).json()["items"]
+        assert any(item["name"] == "Imported gate" for item in policies)
+        connectors = (await client.get("/api/v1/connectors")).json()["items"]
+        assert any(item["name"] == "Imported Jenkins" for item in connectors)
+
+
+@pytest.mark.asyncio
 async def test_saved_views_support_services_and_policies(owner_cookies):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=owner_cookies) as client:

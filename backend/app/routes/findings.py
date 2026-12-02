@@ -27,6 +27,7 @@ class BulkTriageRequest(BaseModel):
     status: Literal["open", "in_progress", "resolved", "false_positive", "risk_accepted"]
     triage_reason: str | None = Field(default=None, max_length=1000)
     risk_accepted_until: datetime | None = None
+    assigned_to: str | None = Field(default=None, max_length=64)
 
 
 class TriagePatchRequest(BaseModel):
@@ -34,6 +35,7 @@ class TriagePatchRequest(BaseModel):
     status: Literal["open", "in_progress", "resolved", "false_positive", "risk_accepted"]
     triage_reason: str | None = Field(default=None, max_length=1000)
     risk_accepted_until: datetime | None = None
+    assigned_to: str | None = Field(default=None, max_length=64)
 
 
 @router.get("/findings")
@@ -47,6 +49,7 @@ async def list_findings(
     scanner_name: str | None = Query(default=None),
     min_epss: float | None = Query(default=None, ge=0.0, le=1.0),
     age_bucket: Literal["0_7d", "8_30d", "31_90d", "90_plus_d"] | None = Query(default=None),
+    assigned_to: str | None = Query(default=None, max_length=64),
     sort: Literal["risk", "epss", "cvss", "newest", "oldest", "sla", "severity"] = Query(default="risk"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
@@ -65,6 +68,7 @@ async def list_findings(
         scanner_name=scanner_name,
         min_epss=min_epss,
         age_bucket=age_bucket,
+        assigned_to=assigned_to,
         page=page,
         page_size=page_size,
         sort=sort,
@@ -96,6 +100,7 @@ async def bulk_triage_findings(
                 new_status=req.status,
                 reason=req.triage_reason,
                 risk_accepted_until=req.risk_accepted_until,
+                assigned_to=req.assigned_to,
                 actor_id=str(ctx.user.id),
                 actor_email=ctx.user.email,
             )
@@ -118,6 +123,7 @@ async def export_findings(
     scanner_name: str | None = Query(default=None),
     min_epss: float | None = Query(default=None, ge=0.0, le=1.0),
     age_bucket: Literal["0_7d", "8_30d", "31_90d", "90_plus_d"] | None = Query(default=None),
+    assigned_to: str | None = Query(default=None, max_length=64),
     sort: Literal["risk", "epss", "cvss", "newest", "oldest", "sla", "severity"] = Query(default="risk"),
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.FINDINGS_READ)),
@@ -135,6 +141,7 @@ async def export_findings(
         scanner_name=scanner_name,
         min_epss=min_epss,
         age_bucket=age_bucket,
+        assigned_to=assigned_to,
         sort=sort,
     )
     columns = [
@@ -218,6 +225,7 @@ async def triage_finding(
         new_status=req.status,
         reason=req.triage_reason,
         risk_accepted_until=req.risk_accepted_until,
+        assigned_to=req.assigned_to,
         actor_id=ctx.user.id,
         actor_email=ctx.user.email,
     )

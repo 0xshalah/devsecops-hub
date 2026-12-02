@@ -81,6 +81,11 @@ async def list_members(
             {
                 "id": m.id,
                 "user_id": m.user_id,
+                "email": (
+                    auth_store.users[str(m.user_id)].email
+                    if str(m.user_id) in auth_store.users
+                    else None
+                ),
                 "workspace_id": m.workspace_id,
                 "role": m.role,
                 "created_at": m.created_at.isoformat() if m.created_at else None,
