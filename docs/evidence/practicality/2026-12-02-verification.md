@@ -22,6 +22,8 @@ It does not claim 10/10 yet; the remaining items are listed at the bottom.
 - Settings can export and import policies, safe settings, and connector metadata.
 - Supply Chain and Trash have saved views.
 - Evidence has scheduled reports with run-now and download.
+- Settings has automation rules for triage, archive, retest, digest, and approvals.
+- Bulk archive requires an approved second-owner request when an approval rule covers it.
 
 ## Commands
 
@@ -70,5 +72,5 @@ Build URL: `http://127.0.0.1:8080/job/devsecops-hub-ci/69/`.
 ## Still open
 
 - Notification channel secrets are not imported; created channels need a webhook configured again.
-- P3 automation: auto-triage, auto-archive, auto-retest, notification digest, approval workflow.
 - Scheduled reports run from `/api/v1/cron/evidence` (X-Cron-Secret), not an internal loop.
+- Automation rules run from `/api/v1/cron/automation` (X-Cron-Secret); auto-triage runs during ingest.

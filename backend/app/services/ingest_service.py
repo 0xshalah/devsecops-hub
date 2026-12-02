@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.domain import Finding, PolicyGate, RiskScoreSnapshot, ScanRun, Service
 from app.parsers.sarif import parse_sarif
 from app.services.audit_service import append_audit_log
+from app.services.automation_service import apply_auto_triage
 from app.services.in_app_notification_service import emit_workspace_notification
 from app.services.policy_gate import evaluate_policy_gate
 from app.services.rbvm import compute_risk_score
@@ -303,7 +304,7 @@ async def ingest_sarif_run(
         # Read back persisted status so PolicyGate respects active false_positive / risk_accepted
         persisted = (
             await db.execute(
-                select(Finding.triage_status, Finding.risk_accepted_until).where(
+                select(Finding.triage_status, Finding.risk_accepted_until, Finding.first_seen_at).where(
                     Finding.workspace_id == workspace_id,
                     Finding.service_id == service.id,
                     Finding.fingerprint == item.fingerprint,
@@ -311,6 +312,9 @@ async def ingest_sarif_run(
             )
         ).one()
 
+        first_seen = persisted.first_seen_at
+        if first_seen.tzinfo is None:
+            first_seen = first_seen.replace(tzinfo=timezone.utc)
         enriched_for_gate.append(
             {
                 "fingerprint": item.fingerprint,
@@ -330,6 +334,7 @@ async def ingest_sarif_run(
                 "priority_band": risk.priority_band,
                 "status": persisted.triage_status,
                 "triage_expires_at": persisted.risk_accepted_until,
+                "is_new": first_seen >= now - timedelta(seconds=30),
             }
         )
 
@@ -391,6 +396,15 @@ async def ingest_sarif_run(
             fail_closed=fail_closed,
             evaluated_at=now,
         )
+    )
+
+    # 7b. Apply auto-triage rules after the policy gate verdict has been computed.
+    await apply_auto_triage(
+        db,
+        workspace_id=workspace_id,
+        service_id=service.id,
+        findings=[item for item in enriched_for_gate if item.get("is_new")],
+        actor_email=actor_email or "automation@system.local",
     )
 
     # 8. Archive raw SARIF (.sarif.gz) to private InsForge Storage (resilient: never fails gate verdict)

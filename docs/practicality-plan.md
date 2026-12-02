@@ -54,17 +54,16 @@ applies to policy gates and notification channels.
 
 ### P3: automation, 2-3 weeks
 
-- [ ] Auto-triage by rule, severity, and KEV.
-- [ ] Auto-archive resolved findings after a retention window.
-- [ ] Auto-retest after a fix.
-- [ ] Daily and weekly notification digest.
-- [ ] Approval workflow for destructive actions.
+- [x] Auto-triage by rule, severity, and KEV.
+- [x] Auto-archive resolved findings after a retention window.
+- [x] Auto-retest after a fix.
+- [x] Daily and weekly notification digest.
+- [x] Approval workflow for destructive actions.
 
 ## Status (2026-12-02)
 
-P0 and P1 are implemented and verified. P2 is partially implemented: member invitations by email,
-saved views for services and policies, and command-palette create actions are done. Config
-import/export, scheduled evidence, and P3 automation remain open.
+P0, P1, P2, and P3 are implemented and verified. The only intentionally open item is importing
+notification channel secrets, which config export never contains.
 
 - [x] Jenkins URL prefill and local/VPS/cloud presets.
 - [x] Credentials split into username and API token.
@@ -83,7 +82,7 @@ import/export, scheduled evidence, and P3 automation remain open.
 - [x] Saved views for Supply Chain.
 - [ ] Config import for notification channel secrets.
 - [x] Scheduled evidence.
-- [ ] P3 automation rules.
+- [x] P3 automation rules.
 
 ## Acceptance
 

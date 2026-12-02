@@ -24,6 +24,9 @@ VALID_EVENT_TYPES = frozenset(
         "member_invited",
         "role_changed",
         "evidence_exported",
+        "automation_digest",
+        "approval_requested",
+        "approval_decided",
         "workspace_created",
     }
 )

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import AuthContext
 from app.core.database import get_db
 from app.core.rbac import Permission, require_any_permission, require_permission
+from app.services.automation_service import approval_required, consume_approval
 from app.services.records_service import (
     GRACE_DAYS,
     archive_records,
@@ -73,10 +74,19 @@ async def archive_record(
 @router.post("/records/bulk-archive")
 async def bulk_archive(
     req: BulkArchiveRequest,
+    approval_id: str | None = Query(default=None, max_length=64),
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.RECORDS_DELETE)),
 ) -> dict[str, Any]:
     _validate_type(req.type)
+    action = "records.bulk_archive"
+    if await approval_required(db, workspace_id=ctx.workspace_id, action=action):
+        if not approval_id:
+            raise HTTPException(status_code=409, detail="Approval is required for this action")
+        if not await consume_approval(
+            db, workspace_id=ctx.workspace_id, approval_id=approval_id, action=action
+        ):
+            raise HTTPException(status_code=409, detail="Approval is not valid or already used")
     return await archive_records(
         db,
         workspace_id=ctx.workspace_id,

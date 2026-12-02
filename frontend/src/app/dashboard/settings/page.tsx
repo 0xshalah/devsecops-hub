@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AutomationSettings } from '@/features/settings/automation-settings';
 import { apiFetch, type WorkspaceRole } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
@@ -425,6 +426,7 @@ export default function SettingsPage() {
             <TabsTrigger value='security' className='justify-start'>{t('pagesD.settings.tab.security')}</TabsTrigger>
             <TabsTrigger value='notifications' className='justify-start'>{t('pagesD.settings.tab.notifications')}</TabsTrigger>
             <TabsTrigger value='members' className='justify-start'>{t('pagesD.settings.tab.members')}</TabsTrigger>
+            <TabsTrigger value='automation' className='justify-start'>{t('flex.automation.tab')}</TabsTrigger>
           </TabsList>
 
           <div className='flex-1'>
@@ -761,6 +763,10 @@ export default function SettingsPage() {
                   )}
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value='automation' className='mt-0'>
+              <AutomationSettings />
             </TabsContent>
           </div>
         </Tabs>
