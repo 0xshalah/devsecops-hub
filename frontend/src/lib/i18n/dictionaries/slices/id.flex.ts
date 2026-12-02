@@ -156,6 +156,7 @@ export const flexId = {
   'flex.connectors.trigger.auto': 'Otomatis (failover)',
   'flex.connectors.trigger.explicit': 'Connector ini',
   'flex.connectors.trigger.attempts': 'Percobaan',
+  'flex.connectors.trigger.recent': 'Trigger terakhir',
   'flex.connectors.trigger.attemptFailed': 'gagal',
   'flex.connectors.trigger.attemptQueued': 'masuk antrean',
   'flex.connectors.trigger.unknown': 'Status build tidak diketahui',

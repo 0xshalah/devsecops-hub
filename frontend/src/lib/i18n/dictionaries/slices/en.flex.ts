@@ -156,6 +156,7 @@ export const flexEn = {
   'flex.connectors.trigger.auto': 'Auto (failover)',
   'flex.connectors.trigger.explicit': 'This connector',
   'flex.connectors.trigger.attempts': 'Attempts',
+  'flex.connectors.trigger.recent': 'Recent triggers',
   'flex.connectors.trigger.attemptFailed': 'failed',
   'flex.connectors.trigger.attemptQueued': 'queued',
   'flex.connectors.trigger.unknown': 'Build state unknown',

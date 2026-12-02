@@ -91,6 +91,9 @@ export default function ConnectorsPage() {
   const [triggerAttempts, setTriggerAttempts] = useState<
     Array<{ name: string; status: string; error?: string | null; queue_url?: string | null }>
   >([]);
+  const [recentTriggers, setRecentTriggers] = useState<
+    Array<{ id: string; status: string; job_name: string; created_at: string }>
+  >([]);
   const [triggering, setTriggering] = useState(false);
 
   // Create / Edit Connector modal state
@@ -356,6 +359,13 @@ export default function ConnectorsPage() {
     setTriggerJob(item.jobName ?? 'devsecops-hub-ci');
     setTriggerStrategy('explicit');
     setTriggerAttempts([]);
+    void apiFetch('/api/v1/ci/triggers?limit=5')
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = await res.json().catch(() => null);
+        setRecentTriggers(Array.isArray(body?.items) ? body.items : []);
+      })
+      .catch(() => undefined);
   }
 
   async function handleTriggerBuild() {
@@ -382,7 +392,7 @@ export default function ConnectorsPage() {
     if (res?.ok) {
       const name = String(data?.connector_name ?? triggerTarget.name);
       toast.success(t('pagesD.connectors.trigger.queued', { job: String(data?.job_name ?? triggerJob) }), {
-        description: name
+        description: [name, data?.queue_url].filter(Boolean).join(' · ')
       });
     } else if (data?.status === 'unknown') {
       toast.error(t('flex.connectors.trigger.unknown'), {
@@ -832,6 +842,27 @@ export default function ConnectorsPage() {
                 {triggerAttempts.some((attempt) => attempt.status === 'unknown') && (
                   <p className='text-amber-600'>{t('flex.connectors.trigger.retryHint')}</p>
                 )}
+              </div>
+            )}
+            {recentTriggers.length > 0 && (
+              <div className='space-y-1 rounded-md border p-2 text-xs'>
+                <div className='text-muted-foreground'>{t('flex.connectors.trigger.recent')}</div>
+                {recentTriggers.map((row) => (
+                  <div key={row.id} className='flex items-start justify-between gap-2'>
+                    <span className='truncate font-mono'>{row.job_name}</span>
+                    <span
+                      className={
+                        row.status === 'queued'
+                          ? 'text-emerald-600'
+                          : row.status === 'unknown'
+                            ? 'text-amber-600'
+                            : 'text-destructive'
+                      }
+                    >
+                      {row.status}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
           </div>
