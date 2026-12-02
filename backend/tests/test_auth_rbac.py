@@ -209,10 +209,10 @@ async def test_workspace_config_export_and_import_round_trip(owner_cookies):
 
 
 @pytest.mark.asyncio
-async def test_saved_views_support_services_and_policies(owner_cookies):
+async def test_saved_views_support_services_policies_and_supply_chain(owner_cookies):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test", cookies=owner_cookies) as client:
-        for scope in ("services", "policies"):
+        for scope in ("services", "policies", "supply_chain"):
             created = await client.post(
                 "/api/v1/views",
                 json={"name": f"My {scope}", "scope": scope, "query": {"q": "prod"}},

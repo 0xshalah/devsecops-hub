@@ -20,6 +20,8 @@ It does not claim 10/10 yet; the remaining items are listed at the bottom.
 - Onboarding checklist now sends the integration step to Connectors rather than MCP tokens.
 - Findings triage drawer lets an operator assign a workspace member; `assigned_to` is filterable.
 - Settings can export and import policies, safe settings, and connector metadata.
+- Supply Chain and Trash have saved views.
+- Evidence has scheduled reports with run-now and download.
 
 ## Commands
 
@@ -68,6 +70,5 @@ Build URL: `http://127.0.0.1:8080/job/devsecops-hub-ci/69/`.
 ## Still open
 
 - Notification channel secrets are not imported; created channels need a webhook configured again.
-- Scheduled evidence reports.
 - P3 automation: auto-triage, auto-archive, auto-retest, notification digest, approval workflow.
-- Supply Chain and Trash still lack saved views.
+- Scheduled reports need an external caller for `/evidence/schedules/run-due`.

@@ -34,6 +34,19 @@ interface ExportAuditRow {
   created_at: string;
 }
 
+interface EvidenceScheduleItem {
+  id: string;
+  name: string;
+  format: 'markdown' | 'pdf';
+  window: string;
+  cadence: 'daily' | 'weekly' | 'monthly';
+  enabled: boolean;
+  next_run_at: string;
+  last_run_at?: string | null;
+  last_filename?: string | null;
+  has_report: boolean;
+}
+
 const EXPORT_PAGE_SIZE = 20;
 
 export default function EvidenceReportsPage() {
@@ -52,6 +65,10 @@ export default function EvidenceReportsPage() {
   const [exportOffset, setExportOffset] = useState(0);
   const [exportTotal, setExportTotal] = useState(0);
   const [exportLoading, setExportLoading] = useState(false);
+  const [schedules, setSchedules] = useState<EvidenceScheduleItem[]>([]);
+  const [scheduleName, setScheduleName] = useState('');
+  const [scheduleCadence, setScheduleCadence] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
+  const [scheduleBusy, setScheduleBusy] = useState(false);
 
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +132,66 @@ export default function EvidenceReportsPage() {
       active = false;
     };
   }, [permLoading, canExport, canReadAudit]);
+
+  useEffect(() => {
+    if (permLoading || !canExport) return;
+    let active = true;
+    void apiFetch('/api/v1/evidence/schedules')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json();
+        if (active) setSchedules(Array.isArray(body.items) ? body.items : []);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canExport]);
+
+  async function createSchedule() {
+    if (!scheduleName.trim()) return;
+    setScheduleBusy(true);
+    const res = await apiFetch('/api/v1/evidence/schedules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: scheduleName.trim(),
+        format,
+        window: windowRange,
+        service_id: serviceId || null,
+        cadence: scheduleCadence
+      })
+    }).catch(() => null);
+    setScheduleBusy(false);
+    if (!res?.ok) {
+      setError(t('flex.evidence.schedule.createFailed'));
+      return;
+    }
+    const created = await res.json();
+    setSchedules((prev) => [created, ...prev]);
+    setScheduleName('');
+  }
+
+  async function runSchedule(id: string) {
+    setScheduleBusy(true);
+    const res = await apiFetch(`/api/v1/evidence/schedules/${id}/run`, { method: 'POST' }).catch(() => null);
+    setScheduleBusy(false);
+    if (!res?.ok) {
+      setError(t('flex.evidence.schedule.runFailed'));
+      return;
+    }
+    const updated = await res.json();
+    setSchedules((prev) => prev.map((item) => (item.id === id ? updated : item)));
+  }
+
+  async function deleteSchedule(id: string) {
+    const res = await apiFetch(`/api/v1/evidence/schedules/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      setError(t('flex.evidence.schedule.deleteFailed'));
+      return;
+    }
+    setSchedules((prev) => prev.filter((item) => item.id !== id));
+  }
 
   function applyExportFilters() {
     setExportOffset(0);
@@ -328,6 +405,70 @@ export default function EvidenceReportsPage() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className='mt-4'>
+          <CardHeader>
+            <CardTitle className='text-base'>{t('flex.evidence.schedule.title')}</CardTitle>
+            <CardDescription>{t('flex.evidence.schedule.description')}</CardDescription>
+          </CardHeader>
+          <CardContent className='space-y-3'>
+            <div className='flex flex-wrap items-end gap-2'>
+              <Input
+                value={scheduleName}
+                onChange={(e) => setScheduleName(e.target.value)}
+                placeholder={t('flex.evidence.schedule.namePlaceholder')}
+                className='h-9 w-64'
+              />
+              <select
+                aria-label={t('flex.evidence.schedule.cadence')}
+                value={scheduleCadence}
+                onChange={(e) => setScheduleCadence(e.target.value as typeof scheduleCadence)}
+                className='h-9 rounded-md border border-input bg-background px-3 text-sm'
+              >
+                <option value='daily'>{t('flex.evidence.schedule.daily')}</option>
+                <option value='weekly'>{t('flex.evidence.schedule.weekly')}</option>
+                <option value='monthly'>{t('flex.evidence.schedule.monthly')}</option>
+              </select>
+              <Button size='sm' disabled={scheduleBusy || !scheduleName.trim()} onClick={() => void createSchedule()}>
+                {t('flex.evidence.schedule.create')}
+              </Button>
+              <span className='text-xs text-muted-foreground'>{t('flex.evidence.schedule.usesForm')}</span>
+            </div>
+            {schedules.length === 0 ? (
+              <p className='py-3 text-xs text-muted-foreground'>{t('flex.evidence.schedule.empty')}</p>
+            ) : (
+              <div className='divide-y text-xs'>
+                {schedules.map((item) => (
+                  <div key={item.id} className='flex flex-wrap items-center justify-between gap-2 py-2'>
+                    <div>
+                      <div className='font-medium'>{item.name}</div>
+                      <div className='text-muted-foreground'>
+                        {item.cadence} · {item.format} · {item.window}
+                        {item.next_run_at ? ` · next ${new Date(item.next_run_at).toLocaleString()}` : ''}
+                      </div>
+                    </div>
+                    <div className='flex items-center gap-1.5'>
+                      {item.has_report && (
+                        <a
+                          className='rounded-md border px-2 py-1 hover:bg-muted'
+                          href={`/api/backend/api/v1/evidence/schedules/${item.id}/download`}
+                        >
+                          {t('flex.evidence.schedule.download')}
+                        </a>
+                      )}
+                      <Button size='sm' variant='outline' disabled={scheduleBusy} onClick={() => void runSchedule(item.id)}>
+                        {t('flex.evidence.schedule.run')}
+                      </Button>
+                      <Button size='sm' variant='ghost' disabled={scheduleBusy} onClick={() => void deleteSchedule(item.id)}>
+                        {t('flex.evidence.schedule.delete')}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>

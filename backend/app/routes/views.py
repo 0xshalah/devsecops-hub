@@ -35,6 +35,7 @@ VIEW_READ_PERMISSIONS = (
     Permission.METRICS_READ,
     Permission.POLICIES_READ,
     Permission.RECORDS_DELETE,
+    Permission.SBOM_READ,
 )
 VIEW_WRITE_PERMISSIONS: dict[str, Permission] = {
     "findings": Permission.FINDINGS_TRIAGE_FIX,
@@ -43,6 +44,7 @@ VIEW_WRITE_PERMISSIONS: dict[str, Permission] = {
     "services": Permission.POLICIES_WRITE,
     "policies": Permission.POLICIES_WRITE,
     "trash": Permission.RECORDS_DELETE,
+    "supply_chain": Permission.SBOM_WRITE,
 }
 
 
@@ -56,7 +58,7 @@ def _ensure_scope_writable(ctx: AuthContext, scope: str) -> None:
 class ViewCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=80)
-    scope: Literal["findings", "scan_runs", "audit_logs", "services", "policies", "trash"] = "findings"
+    scope: Literal["findings", "scan_runs", "audit_logs", "services", "policies", "trash", "supply_chain"] = "findings"
     query: dict[str, Any] = Field(default_factory=dict)
     is_shared: bool = False
 
@@ -75,7 +77,7 @@ def _serialize(row: SavedView, viewer_id: str | None) -> dict[str, Any]:
 
 @router.get("/views")
 async def list_views(
-    scope: Literal["findings", "scan_runs", "audit_logs", "services", "policies", "trash"] = Query(default="findings"),
+    scope: Literal["findings", "scan_runs", "audit_logs", "services", "policies", "trash", "supply_chain"] = Query(default="findings"),
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_any_permission(*VIEW_READ_PERMISSIONS)),
 ) -> dict[str, Any]:

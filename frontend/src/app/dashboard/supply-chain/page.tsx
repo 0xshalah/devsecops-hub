@@ -138,6 +138,9 @@ export default function SupplyChainPage() {
 
   const initialTab = searchParams.get('tab') || 'search';
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [supplyViews, setSupplyViews] = useState<Array<{ id: string; name: string; query: Record<string, string> }>>([]);
+  const [supplyViewName, setSupplyViewName] = useState('');
+  const [selectedSupplyView, setSelectedSupplyView] = useState('');
   const [services, setServices] = useState<ServiceChoice[]>([]);
 
   // Search tab state
@@ -275,11 +278,96 @@ export default function SupplyChainPage() {
     };
   }, [permLoading, canRead]);
 
+  useEffect(() => {
+    if (permLoading || !canRead) return;
+    let active = true;
+    void apiFetch('/api/v1/views?scope=supply_chain')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json();
+        if (active) setSupplyViews(Array.isArray(body.items) ? body.items : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead]);
+
   if (permLoading) {
     return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesC.common.loadingPermissions')}</div></PageContainer>;
   }
   if (!canRead) {
     return <AccessRestricted requiredPermission='sbom:read' />;
+  }
+
+  async function saveSupplyView() {
+    if (!supplyViewName.trim()) return;
+    const res = await apiFetch('/api/v1/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: supplyViewName.trim(),
+        scope: 'supply_chain',
+        query: {
+          tab: activeTab,
+          q: query,
+          ecosystem,
+          kev_only: kevOnly ? 'true' : '',
+          license: licenseFilter,
+          service_id: serviceFilter,
+          att_service: attServiceFilter,
+          att_status: attStatusFilter,
+          att_digest: attDigestFilter
+        }
+      })
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.supply.views.saveFailed'));
+      return;
+    }
+    const created = await res.json();
+    setSupplyViews((prev) => [...prev, created]);
+    setSupplyViewName('');
+    toast.success(t('flex.supply.views.saved'));
+  }
+
+  async function applySupplyView(id: string) {
+    setSelectedSupplyView(id);
+    const view = supplyViews.find((item) => item.id === id);
+    if (!view) return;
+    const q = view.query;
+    const tab = q.tab || 'search';
+    setActiveTab(tab);
+    setQuery(q.q ?? '');
+    setEcosystem(q.ecosystem ?? '');
+    setKevOnly(q.kev_only === 'true');
+    setLicenseFilter(q.license ?? '');
+    setServiceFilter(q.service_id ?? '');
+    setAttServiceFilter(q.att_service ?? '');
+    setAttStatusFilter(q.att_status ?? '');
+    setAttDigestFilter(q.att_digest ?? '');
+    const params = new URLSearchParams();
+    for (const key of ['q', 'ecosystem', 'license', 'service_id']) {
+      if (q[key]) params.set(key, q[key]);
+    }
+    if (q.kev_only === 'true') params.set('kev_only', 'true');
+    const res = await apiFetch(`/api/v1/sbom/search?${params.toString()}`).catch(() => null);
+    if (res?.ok) setSearchItems((await res.json()).items ?? []);
+    void loadAttestations({
+      service: q.att_service ?? '',
+      status: q.att_status ?? '',
+      digest: q.att_digest ?? ''
+    });
+  }
+
+  async function deleteSupplyView(id: string) {
+    const res = await apiFetch(`/api/v1/views/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.supply.views.deleteFailed'));
+      return;
+    }
+    setSupplyViews((prev) => prev.filter((item) => item.id !== id));
+    if (selectedSupplyView === id) setSelectedSupplyView('');
   }
 
   async function openDocDrawer(docId: string) {
@@ -412,6 +500,45 @@ export default function SupplyChainPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className='space-y-4'>
+          <div className='flex flex-wrap items-center gap-2'>
+            {supplyViews.length > 0 && (
+              <select
+                aria-label={t('flex.supply.views.label')}
+                value={selectedSupplyView}
+                onChange={(e) => e.target.value && void applySupplyView(e.target.value)}
+                className='border-input bg-background h-8 rounded-md border px-2 text-sm'
+              >
+                <option value=''>{t('flex.supply.views.label')}</option>
+                {supplyViews.map((view) => (
+                  <option key={view.id} value={view.id}>{view.name}</option>
+                ))}
+              </select>
+            )}
+            {canWrite && (
+              <>
+                <Input
+                  value={supplyViewName}
+                  onChange={(e) => setSupplyViewName(e.target.value)}
+                  placeholder={t('flex.supply.views.namePlaceholder')}
+                  className='h-8 w-40 text-xs'
+                />
+                <Button size='sm' variant='outline' disabled={!supplyViewName.trim()} onClick={() => void saveSupplyView()}>
+                  {t('flex.supply.views.save')}
+                </Button>
+                {supplyViews.length > 0 && (
+                  <Button
+                    size='sm'
+                    variant='ghost'
+                    aria-label={t('flex.supply.views.delete')}
+                    disabled={!selectedSupplyView}
+                    onClick={() => void deleteSupplyView(selectedSupplyView)}
+                  >
+                    <Trash2 className='h-3.5 w-3.5' />
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
           <TabsList>
             <TabsTrigger value='search'>{t('pagesC.supplyChain.tabs.search')}</TabsTrigger>
             <TabsTrigger value='inventory'>

@@ -246,3 +246,32 @@ def test_evidence_export_markdown_and_pdf_headers_and_audit(owner_cookies: dict[
             return len(rows)
 
     assert asyncio.run(_count_evidence_audits()) == 2
+
+
+def test_evidence_schedule_creates_runs_and_downloads_report(owner_cookies: dict[str, str]) -> None:
+    client = TestClient(app)
+
+    created = client.post(
+        "/api/v1/evidence/schedules",
+        json={"name": "Weekly audit pack", "format": "markdown", "window": "30d", "cadence": "weekly"},
+        cookies=owner_cookies,
+    )
+    assert created.status_code == 201, created.text
+    schedule_id = created.json()["id"]
+    assert created.json()["has_report"] is False
+
+    listed = client.get("/api/v1/evidence/schedules", cookies=owner_cookies)
+    assert any(item["id"] == schedule_id for item in listed.json()["items"])
+
+    ran = client.post(f"/api/v1/evidence/schedules/{schedule_id}/run", cookies=owner_cookies)
+    assert ran.status_code == 200, ran.text
+    assert ran.json()["has_report"] is True
+    assert ran.json()["last_sha256"]
+
+    download = client.get(f"/api/v1/evidence/schedules/{schedule_id}/download", cookies=owner_cookies)
+    assert download.status_code == 200
+    assert download.content.startswith(b"# DevSecOps Hub")
+    assert download.headers["x-evidence-sha256"] == ran.json()["last_sha256"]
+
+    deleted = client.delete(f"/api/v1/evidence/schedules/{schedule_id}", cookies=owner_cookies)
+    assert deleted.status_code == 204

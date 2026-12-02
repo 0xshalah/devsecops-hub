@@ -80,9 +80,9 @@ import/export, scheduled evidence, and P3 automation remain open.
 - [x] Finding assignee in the triage drawer and `assigned_to` filter.
 - [x] Config export/import for policies, safe settings, and connector metadata.
 - [x] Saved views for Trash.
-- [ ] Saved views for Supply Chain.
+- [x] Saved views for Supply Chain.
 - [ ] Config import for notification channel secrets.
-- [ ] Scheduled evidence.
+- [x] Scheduled evidence.
 - [ ] P3 automation rules.
 
 ## Acceptance
