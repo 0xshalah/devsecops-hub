@@ -358,7 +358,13 @@ async def test_binding_to_deleted_connector_falls_back(owner_cookies):
 
 @pytest.mark.asyncio
 async def test_parameters_reach_build_with_parameters(owner_cookies, monkeypatch):
-    calls = fake_safe_request_recording()
+    calls: list[dict] = []
+
+    async def fake_safe_request(method, url, **kwargs):
+        calls.append({"method": method, "url": url})
+        return _fake_response(201, location="http://127.0.0.1:8080/queue/item/7/")
+
+    monkeypatch.setattr(connectors_service, "safe_request", fake_safe_request)
     res = await client.post(
         "/api/v1/ci/trigger",
         json={"service_id": SVC, "parameters": {"SERVICE_NAME": "payments-api"}},
@@ -367,11 +373,15 @@ async def test_parameters_reach_build_with_parameters(owner_cookies, monkeypatch
     assert any("buildWithParameters?SERVICE_NAME=payments-api" in c["url"] for c in calls)
 
 @pytest.mark.asyncio
-async def test_developer_can_trigger_a_service_scan_but_not_an_arbitrary_job(developer_cookies):
-    allowed = await client.post("/api/v1/ci/trigger", json={"service_id": SVC})
-    assert allowed.status_code == 202
-    denied = await client.post("/api/v1/ci/trigger", json={"job_name": "devsecops-hub-ci"})
-    assert denied.status_code == 403
+async def test_developer_can_trigger_a_service_scan_but_not_an_arbitrary_job():
+    from app.core.auth import auth_store
+
+    developer = seed_owner_session(auth_store, email="hybrid-dev@a.local", role="developer")
+    async with _client(developer) as client:
+        allowed = await client.post("/api/v1/ci/trigger", json={"service_id": SVC})
+        assert allowed.status_code == 202
+        denied = await client.post("/api/v1/ci/trigger", json={"job_name": "devsecops-hub-ci"})
+        assert denied.status_code == 403
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
