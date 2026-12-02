@@ -171,7 +171,7 @@ async def create_evidence_schedule(
         service_id=req.service_id,
         cadence=req.cadence,
         enabled=True,
-        next_run_at=datetime.now(timezone.utc),
+        next_run_at=_next_run(req.cadence, datetime.now(timezone.utc)),
         created_by=ctx.user.id,
     )
     db.add(row)

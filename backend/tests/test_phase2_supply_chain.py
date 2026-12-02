@@ -263,6 +263,10 @@ def test_evidence_schedule_creates_runs_and_downloads_report(owner_cookies: dict
     listed = client.get("/api/v1/evidence/schedules", cookies=owner_cookies)
     assert any(item["id"] == schedule_id for item in listed.json()["items"])
 
+    due = client.post("/api/v1/evidence/schedules/run-due", cookies=owner_cookies)
+    assert due.status_code == 200, due.text
+    assert due.json()["run"] == 0
+
     ran = client.post(f"/api/v1/evidence/schedules/{schedule_id}/run", cookies=owner_cookies)
     assert ran.status_code == 200, ran.text
     assert ran.json()["has_report"] is True
