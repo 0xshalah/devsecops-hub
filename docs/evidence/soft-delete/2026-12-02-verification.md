@@ -48,6 +48,12 @@ DELETE /api/v1/account/deletion-> 200 {"status":"cancelled"}
 - workspace archive requires the name, hides it, restores, last owner cannot leave
 - account deletion request has seven day grace and can be cancelled
 
+## Jenkins
+
+Job `devsecops-hub-ci` build **#67 SUCCESS** on code commit
+`2d17afc56219b8a63400d6e1129907e1bffed920`, duration 201 s.
+Build URL: `http://127.0.0.1:8080/job/devsecops-hub-ci/67/`.
+
 ## Known limits
 
 - Purge-expired has no scheduler in this repo; call `POST /api/v1/trash/purge-expired`
