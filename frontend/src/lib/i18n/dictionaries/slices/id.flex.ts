@@ -334,4 +334,11 @@ export const flexId = {
   'flex.config.importFailed': 'Gagal mengimpor konfigurasi',
   'flex.config.invalidJson': 'File yang dipilih bukan JSON valid',
   'flex.config.imported': 'Berhasil impor {policies} policy dan {connectors} connector',
+  'flex.trash.views.label': 'View tersimpan',
+  'flex.trash.views.namePlaceholder': 'Nama view',
+  'flex.trash.views.save': 'Simpan view',
+  'flex.trash.views.saved': 'View disimpan',
+  'flex.trash.views.saveFailed': 'Gagal menyimpan view',
+  'flex.trash.views.delete': 'Hapus view',
+  'flex.trash.views.deleteFailed': 'Gagal menghapus view',
 } as const;

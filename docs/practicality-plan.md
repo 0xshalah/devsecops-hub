@@ -79,6 +79,8 @@ import/export, scheduled evidence, and P3 automation remain open.
 - [x] Command palette create actions for service, Jenkins, and policy.
 - [x] Finding assignee in the triage drawer and `assigned_to` filter.
 - [x] Config export/import for policies, safe settings, and connector metadata.
+- [x] Saved views for Trash.
+- [ ] Saved views for Supply Chain.
 - [ ] Config import for notification channel secrets.
 - [ ] Scheduled evidence.
 - [ ] P3 automation rules.

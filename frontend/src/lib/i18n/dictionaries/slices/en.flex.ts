@@ -334,4 +334,11 @@ export const flexEn = {
   'flex.config.importFailed': 'Could not import the configuration',
   'flex.config.invalidJson': 'The selected file is not valid JSON',
   'flex.config.imported': 'Imported {policies} policies and {connectors} connectors',
+  'flex.trash.views.label': 'Saved views',
+  'flex.trash.views.namePlaceholder': 'View name',
+  'flex.trash.views.save': 'Save view',
+  'flex.trash.views.saved': 'View saved',
+  'flex.trash.views.saveFailed': 'Could not save the view',
+  'flex.trash.views.delete': 'Delete view',
+  'flex.trash.views.deleteFailed': 'Could not delete the view',
 } as const;

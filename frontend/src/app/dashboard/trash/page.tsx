@@ -8,6 +8,7 @@ import { useI18n } from '@/components/i18n/locale-provider';
 import PageContainer from '@/components/layout/page-container';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
@@ -61,6 +62,9 @@ export default function TrashPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [purgeTarget, setPurgeTarget] = useState<TrashItem | null>(null);
   const [purging, setPurging] = useState(false);
+  const [views, setViews] = useState<Array<{ id: string; name: string; query: Record<string, string> }>>([]);
+  const [viewName, setViewName] = useState('');
+  const [selectedViewId, setSelectedViewId] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,6 +101,56 @@ export default function TrashPage() {
     () => (filter ? items.filter((item) => item.type === filter) : items),
     [filter, items]
   );
+
+  useEffect(() => {
+    if (permLoading || !canRead) return;
+    let active = true;
+    void apiFetch('/api/v1/views?scope=trash')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json();
+        if (active) setViews(Array.isArray(body.items) ? body.items : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead]);
+
+  async function saveTrashView() {
+    if (!viewName.trim()) return;
+    const res = await apiFetch('/api/v1/views', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: viewName.trim(), scope: 'trash', query: { type: filter } })
+    }).catch(() => null);
+    if (!res?.ok) {
+      const body = res ? await res.json().catch(() => ({})) : {};
+      toast.error(String(body.detail ?? t('flex.trash.views.saveFailed')));
+      return;
+    }
+    const created = await res.json();
+    setViews((prev) => [...prev, created]);
+    setViewName('');
+    toast.success(t('flex.trash.views.saved'));
+  }
+
+  function applyTrashView(id: string) {
+    setSelectedViewId(id);
+    const view = views.find((item) => item.id === id);
+    if (!view) return;
+    setFilter(String(view.query.type ?? ''));
+  }
+
+  async function deleteTrashView(id: string) {
+    const res = await apiFetch(`/api/v1/views/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('flex.trash.views.deleteFailed'));
+      return;
+    }
+    setViews((prev) => prev.filter((item) => item.id !== id));
+    if (selectedViewId === id) setSelectedViewId('');
+  }
 
   async function restore(item: TrashItem) {
     setBusyId(item.id);
@@ -184,19 +238,58 @@ export default function TrashPage() {
               <CardTitle className='text-base'>{t('flex.trash.listTitle')}</CardTitle>
               <CardDescription>{t('flex.trash.listDescription')}</CardDescription>
             </div>
-            <select
-              aria-label={t('flex.trash.type')}
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              className='border-input bg-background h-8 rounded-md border px-2 text-sm'
-            >
-              <option value=''>{t('flex.trash.allTypes')}</option>
-              {Object.keys(TYPE_KEYS).map((key) => (
-                <option key={key} value={key}>
-                  {t(typeKey(key))}
-                </option>
-              ))}
-            </select>
+            <div className='flex flex-wrap items-center gap-2'>
+              <select
+                aria-label={t('flex.trash.type')}
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                className='border-input bg-background h-8 rounded-md border px-2 text-sm'
+              >
+                <option value=''>{t('flex.trash.allTypes')}</option>
+                {Object.keys(TYPE_KEYS).map((key) => (
+                  <option key={key} value={key}>
+                    {t(typeKey(key))}
+                  </option>
+                ))}
+              </select>
+              {views.length > 0 && (
+                <select
+                  aria-label={t('flex.trash.views.label')}
+                  value={selectedViewId}
+                  onChange={(event) => event.target.value && applyTrashView(event.target.value)}
+                  className='border-input bg-background h-8 rounded-md border px-2 text-sm'
+                >
+                  <option value=''>{t('flex.trash.views.label')}</option>
+                  {views.map((view) => (
+                    <option key={view.id} value={view.id}>{view.name}</option>
+                  ))}
+                </select>
+              )}
+              {canDelete && (
+                <div className='flex items-center gap-1'>
+                  <Input
+                    value={viewName}
+                    onChange={(event) => setViewName(event.target.value)}
+                    placeholder={t('flex.trash.views.namePlaceholder')}
+                    className='h-8 w-36 text-xs'
+                  />
+                  <Button size='sm' variant='outline' disabled={!viewName.trim()} onClick={() => void saveTrashView()}>
+                    {t('flex.trash.views.save')}
+                  </Button>
+                  {views.length > 0 && (
+                    <Button
+                      size='sm'
+                      variant='ghost'
+                      aria-label={t('flex.trash.views.delete')}
+                      disabled={!selectedViewId}
+                      onClick={() => void deleteTrashView(selectedViewId)}
+                    >
+                      <IconTrash className='h-3.5 w-3.5' />
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
             {loading ? (
