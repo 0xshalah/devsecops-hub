@@ -1,0 +1,26 @@
+{
+  "captured_at": "2026-12-02T15:40:00+07:00",
+  "commit": "01a92f1",
+  "request": {
+    "path": "POST /api/v1/ci/trigger",
+    "body": {"job_name": "devsecops-hub-ci", "strategy": "auto", "parameters": {"SERVICE_NAME": "payments-api"}}
+  },
+  "response": {
+    "status": "queued",
+    "connector_id": "56c15566-a729-48e1-ac1d-73393e8992ce",
+    "connector_name": "Jenkins Laptop",
+    "environment": "local",
+    "job_name": "devsecops-hub-ci",
+    "queue_url": "http://127.0.0.1:8080/queue/item/3/",
+    "attempts": [
+      {
+        "name": "Jenkins Laptop",
+        "environment": "local",
+        "source": "default",
+        "status": "queued",
+        "http_status": 201
+      }
+    ]
+  },
+  "jenkins": {"build": 62, "result": "SUCCESS", "sha": "01a92f1"}
+}

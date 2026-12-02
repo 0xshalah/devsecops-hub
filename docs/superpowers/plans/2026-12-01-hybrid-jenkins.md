@@ -1,6 +1,6 @@
 # Hybrid Jenkins Routing Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Make the hub drive any Jenkins it can reach, local, VPS, or cloud, with one target registry, automatic selection, failover, and per-service binding.
 
@@ -9,6 +9,17 @@
 **Tech Stack:** FastAPI, SQLAlchemy async, Postgres, Next.js 16 App Router, TypeScript, pytest.
 
 **Spec:** `docs/plan-trigger-build.md` (existing trigger contract) and this document.
+
+## Status (2026-12-02)
+
+Implemented on `main` through `447dbd4`, `d3d9598`, `01a92f1`. Evidence lives in
+`docs/evidence/hybrid-jenkins/`; the operator runbook is `docs/hybrid-jenkins.md`.
+
+- Backend: 204 passed.
+- Frontend: `tsc` 0, lint 0 errors (pre-existing warnings only), i18n 1490 keys / 0 blocking, build success.
+- Jenkins build #62 SUCCESS on `01a92f1`.
+- Real trigger queued on the laptop controller; failover proof records a failed default followed by a queued backup.
+- Migration `20261201090000_hybrid-jenkins-targets.sql` applied to the local `devsecops` database.
 
 ## Global Constraints
 
@@ -195,7 +206,7 @@ Permission `connectors:write`. Body `{"connector_id":"...","job_name":"devsecops
 - Produces: `CIBuildTrigger(workspace_id, service_id, connector_id, job_name, status, queue_url, attempts_json, error_sanitized, actor_id, actor_email)`
 - Produces: `async def seed_service(session, workspace_id, *, service_id, name) -> Service`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 @pytest.mark.asyncio
@@ -222,21 +233,21 @@ async def test_hybrid_schema_round_trip():
         assert loaded.timeout_seconds == 7
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py::test_hybrid_schema_round_trip -v`
 Expected: FAIL with `TypeError: seed_connector() got an unexpected keyword argument 'environment'`.
 
-- [ ] **Step 3: Implement the models, migration, and seed parameters**
+- [x] **Step 3: Implement the models, migration, and seed parameters**
 
 Add the columns and two models to `domain.py`; write the migration with `IF NOT EXISTS`, the partial unique default index, both tables, and the local-host backfill. Extend `seed_connector` with the four keyword arguments and defaults.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py::test_hybrid_schema_round_trip -v`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/app/models/domain.py backend/tests/db_seed.py backend/tests/test_jenkins_hybrid.py migrations/20261201090000_hybrid-jenkins-targets.sql
@@ -253,7 +264,7 @@ git commit -m "feat(ci): add hybrid jenkins target schema"
 - Produces: `JenkinsTarget(connector_id, name, base_url, environment, job_name, priority, health_status, is_default)`
 - Produces: `async def resolve_jenkins_targets(db, *, workspace_id, service_id=None, connector_id=None, job_name=None, force=False, now=None) -> list[JenkinsTarget]`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 @pytest.mark.asyncio
@@ -274,21 +285,21 @@ async def test_resolver_skips_recent_auth_error_unless_forced():
     assert "Cloud" in [t.name for t in await resolve_jenkins_targets(..., force=True)]
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py -k resolver -v`
 Expected: FAIL with `ImportError: cannot import name 'resolve_jenkins_targets'`.
 
-- [ ] **Step 3: Implement the resolver**
+- [x] **Step 3: Implement the resolver**
 
 Query active Jenkins connectors in the workspace, apply the ordering and circuit-breaker rules from "Routing algorithm", resolve the job name with the documented precedence, and validate it with `jenkins_job_path`. Explicit `connector_id` returns one candidate and ignores health.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py -k resolver -v`
 Expected: PASS (3 tests).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/app/services/jenkins_router.py backend/tests/test_jenkins_hybrid.py
@@ -309,7 +320,7 @@ git commit -m "feat(ci): resolve jenkins targets by binding, default, and health
 - Produces: `async def trigger_jenkins(db, *, workspace_id, service_id, connector_id, job_name, strategy, force, parameters, actor_id, actor_email) -> dict`
 - Consumes: `resolve_jenkins_targets()` from Task 2.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```python
 @pytest.mark.asyncio
@@ -384,21 +395,21 @@ async def test_developer_can_trigger_a_service_scan_but_not_an_arbitrary_job():
         assert denied.status_code == 403
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py -k trigger -v`
 Expected: FAIL with 404 for `/api/v1/ci/trigger`.
 
-- [ ] **Step 3: Implement the failover path and routes**
+- [x] **Step 3: Implement the failover path and routes**
 
 Extract the HTTP attempt from `trigger_connector_build` without changing its behavior. When `parameters` is non-empty, POST to `buildWithParameters` with URL-encoded values; otherwise keep `/build`. Implement the timeout-as-unknown rule, write one `CIBuildTrigger` row per request, and audit `ci.build_triggered` with `{connector_id, job_name, attempts, status}`. Add the four routes and RBAC from the contracts. Enforce service and connector workspace membership on binding. A request with both `service_id` and `job_name` is allowed for operators; a developer request must carry `service_id` and is rejected with 403 without it.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py -v`
 Expected: PASS (schema, resolver, trigger, binding, tenant isolation).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/app/services/connectors_service.py backend/app/services/jenkins_router.py backend/app/routes/settings_connectors.py backend/tests/test_jenkins_hybrid.py
@@ -416,7 +427,7 @@ git commit -m "feat(ci): trigger jenkins with ordered failover and history"
 - Produces: `serialize_connector()` includes `environment`, `priority`, `is_default`, `timeout_seconds`.
 - Produces: `_clear_other_defaults(db, workspace_id, connector_id)`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 @pytest.mark.asyncio
@@ -426,21 +437,21 @@ async def test_setting_default_clears_the_previous_one(owner_cookies):
     assert second["is_default"] is True
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py::test_setting_default_clears_the_previous_one -v`
 Expected: FAIL because both rows stay default or the field is rejected.
 
-- [ ] **Step 3: Implement validation and single-default behavior**
+- [x] **Step 3: Implement validation and single-default behavior**
 
 Extend create/patch models, validate ranges, clear the previous default in the same transaction, and serialize the new fields.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py -k default -v`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/app/services/connectors_service.py backend/app/routes/settings_connectors.py backend/tests/test_jenkins_hybrid.py
@@ -456,16 +467,16 @@ git commit -m "feat(ci): tag jenkins connectors with environment and priority"
 **Interfaces:**
 - Consumes: serialized fields from Task 4; PATCH `/connectors/{id}` with `is_default` and metadata.
 
-- [ ] **Step 1: Add the fields and badge copy**
+- [x] **Step 1: Add the fields and badge copy**
 
-Add environment select (`local`, `vps`, `cloud`), priority and timeout inputs, default checkbox. Show badges `LOCAL/VPS/CLOUD`, `Default`, and `priority N` on each card. Add a "Jadikan default" action. Add keys `pagesD.connectors.dialog.environment`, `priority`, `timeout`, `setDefault`, `default`, `environmentLocal`, `environmentVps`, `environmentCloud`.
+Add environment select (`local`, `vps`, `cloud`), priority and timeout inputs, default checkbox. Show badges `LOCAL/VPS/CLOUD`, `Default`, and `priority N` on each card. Add a "Jadikan default" action. Add keys `flex.connectors.environment`, `flex.connectors.environment.local|vps|cloud`, `flex.connectors.priority`, `flex.connectors.timeout`, `flex.connectors.default`, `flex.connectors.makeDefault`.
 
-- [ ] **Step 2: Run checks**
+- [x] **Step 2: Run checks**
 
 Run: `bunx tsc --noEmit && bun run lint && node scripts/i18n-audit.mjs && bun run build`
 Expected: 0 errors, 0 blocking issues, build success.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add frontend/src/app/dashboard/connectors/page.tsx frontend/src/lib/i18n/dictionaries/slices/en.pagesD.ts frontend/src/lib/i18n/dictionaries/slices/id.pagesD.ts
@@ -482,24 +493,24 @@ git commit -m "feat(ui): tag jenkins connectors with environment and priority"
 **Interfaces:**
 - Consumes: `GET /ci/targets`, `POST /ci/trigger`, `PUT/DELETE /services/{id}/ci-target`.
 
-- [ ] **Step 1: Add the service CI target dialog**
+- [x] **Step 1: Add the service CI target dialog**
 
 In each service card, add "CI target" showing the bound connector and job, opening a dialog with connector select, job name input, priority, Save, and Clear. Save calls PUT; Clear calls DELETE; both refresh the card.
 
-- [ ] **Step 1b: Rewire "Run scan" to the router**
+- [x] **Step 1b: Rewire "Run scan" to the router**
 
 Replace the `POST /scan-runs/trigger` call behind the service card's "Run scan" button with `POST /ci/trigger` body `{service_id, parameters: {SERVICE_NAME: svc.name}}`. Show the winning connector, environment, and queue URL in the toast; on failure, render the attempt list instead of a generic error. Do not create the placeholder `ScanRun` row anymore; the real run arrives through SARIF ingest. Keep `POST /scan-runs/trigger` documented as the manual/API queue for clients without Jenkins.
 
-- [ ] **Step 2: Upgrade the trigger dialog**
+- [x] **Step 2: Upgrade the trigger dialog**
 
-Replace the single job-name field with: resolved target list from `/ci/targets`, a strategy toggle `Auto (failover)` vs `Connector ini`, optional job override, and a result panel listing each attempt (`name`, `status`, `http_status`). Call `/ci/trigger` for auto and the existing `/connectors/{id}/trigger` for explicit. Show the last five rows from `/ci/triggers` under the dialog so an operator can see whether an earlier "unknown" actually queued.
+Replace the single job-name field with: a strategy toggle `Auto (failover)` vs `Connector ini`, optional job override, and a result panel listing each attempt (`name`, `status`, `http_status`). Both strategies call `/ci/trigger`; explicit sends `connector_id`. Show the last five rows from `/ci/triggers` under the dialog so an operator can see whether an earlier "unknown" actually queued.
 
-- [ ] **Step 3: Run checks**
+- [x] **Step 3: Run checks**
 
 Run: `bunx tsc --noEmit && bun run lint && node scripts/i18n-audit.mjs && bun run build`
 Expected: 0 errors, 0 blocking issues, build success.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add frontend/src/app/dashboard/services/page.tsx frontend/src/app/dashboard/connectors/page.tsx frontend/src/lib/i18n/dictionaries/slices/en.flex.ts frontend/src/lib/i18n/dictionaries/slices/id.flex.ts
@@ -519,7 +530,7 @@ git commit -m "feat(ui): bind services to jenkins targets and show failover atte
 - Produces: `async def probe_workspace_jenkins(db, workspace_id) -> int`
 - Config: `jenkins_health_probe_seconds: int = 0` (disabled), `jenkins_health_stale_seconds: int = 300`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```python
 @pytest.mark.asyncio
@@ -531,21 +542,21 @@ async def test_probe_marks_auth_error_and_latency(monkeypatch):
     assert "403" in err
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `pytest backend/tests/test_jenkins_hybrid.py::test_probe_marks_auth_error_and_latency -v`
 Expected: FAIL with `ImportError`.
 
-- [ ] **Step 3: Implement probe, loop, and config**
+- [x] **Step 3: Implement probe, loop, and config**
 
 Probe with Basic auth, 3-second timeout, `safe_request` allowlist, and latency measurement. Start the loop in `lifespan` only when the interval is greater than 0; `compose.prod.yml` sets `JENKINS_HEALTH_PROBE_SECONDS=120`. Document the three reachability recipes and the timeout/no-retry rule.
 
-- [ ] **Step 4: Run the full verification**
+- [x] **Step 4: Run the full verification**
 
 Run: `pytest -q && bunx tsc --noEmit && bun run lint && node scripts/i18n-audit.mjs && bun run build`
 Expected: all green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/app/services/jenkins_health.py backend/app/core/config.py backend/app/main.py compose.prod.yml backend/tests/test_jenkins_hybrid.py DEPLOYMENT.md docs/plan-trigger-build.md

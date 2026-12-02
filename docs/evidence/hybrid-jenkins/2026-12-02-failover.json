@@ -1,0 +1,33 @@
+{
+  "captured_at": "2026-12-02T15:42:00+07:00",
+  "commit": "01a92f1",
+  "setup": "A temporary Jenkins connector with base_url http://127.0.0.1:9 was made default; the real laptop controller was the fallback.",
+  "request": {
+    "path": "POST /api/v1/ci/trigger",
+    "body": {"job_name": "devsecops-hub-ci", "strategy": "auto"}
+  },
+  "response": {
+    "status": "queued",
+    "connector_name": "Jenkins Laptop",
+    "environment": "local",
+    "job_name": "devsecops-hub-ci",
+    "queue_url": "http://127.0.0.1:8080/queue/item/5/",
+    "attempts": [
+      {
+        "name": "Jenkins Dead Proof",
+        "environment": "local",
+        "source": "default",
+        "status": "failed",
+        "error": "Connection to Jenkins timed out"
+      },
+      {
+        "name": "Jenkins Laptop",
+        "environment": "local",
+        "source": "priority",
+        "status": "queued",
+        "http_status": 201
+      }
+    ]
+  },
+  "cleanup": "The temporary connector was deleted and Jenkins Laptop was restored as default."
+}
