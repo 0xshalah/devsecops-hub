@@ -47,11 +47,36 @@ interface ServiceItem {
   last_scan_at?: string | null;
 }
 
+interface CITargetOption {
+  connector_id: string;
+  name: string;
+  environment: 'local' | 'vps' | 'cloud';
+  job_name: string;
+  eligible: boolean;
+  reason: string | null;
+  is_default: boolean;
+}
+
+interface CIBinding {
+  service_id: string;
+  connector_id: string;
+  job_name: string;
+  priority: number;
+}
+
+interface ScanAttempt {
+  name: string;
+  status: string;
+  error?: string | null;
+  queue_url?: string | null;
+}
+
 export default function ServicesPage() {
   const { t } = useI18n();
   const { me, can, loading: permLoading } = usePermissions();
   const canRead = can('metrics:read');
   const canWrite = can('policies:write');
+  const canBindCi = can('connectors:write');
   const canTrigger = can('scans:trigger');
   const workspaceId = me?.active_workspace?.id ?? null;
   const inFlightRef = useRef(false);
@@ -77,7 +102,17 @@ export default function ServicesPage() {
   // Quick Run Scan modal
   const [scanTarget, setScanTarget] = useState<ServiceItem | null>(null);
   const [scanBranch, setScanBranch] = useState('main');
+  const [scanAttempts, setScanAttempts] = useState<ScanAttempt[]>([]);
   const [triggering, setTriggering] = useState(false);
+
+  // CI target binding
+  const [ciTargets, setCiTargets] = useState<CITargetOption[]>([]);
+  const [ciBindings, setCiBindings] = useState<CIBinding[]>([]);
+  const [ciDialogService, setCiDialogService] = useState<ServiceItem | null>(null);
+  const [ciConnectorId, setCiConnectorId] = useState('');
+  const [ciJobName, setCiJobName] = useState('devsecops-hub-ci');
+  const [ciPriority, setCiPriority] = useState(100);
+  const [ciSaving, setCiSaving] = useState(false);
 
   const exposureLabels: Record<ExposureTier, string> = {
     internet_facing_prod: t('pagesB.services.exposure.internetFacingProd'),
@@ -113,6 +148,31 @@ export default function ServicesPage() {
     setItems(Array.isArray(d.items) ? d.items : []);
     setLoading(false);
   }, []);
+
+  const loadCiTargets = useCallback(async () => {
+    const res = await apiFetch('/api/v1/ci/targets').catch(() => null);
+    if (!res?.ok) return;
+    const body = await res.json().catch(() => null);
+    setCiTargets(Array.isArray(body?.items) ? body.items : []);
+    setCiBindings(Array.isArray(body?.bindings) ? body.bindings : []);
+  }, []);
+
+  useEffect(() => {
+    if (permLoading || !canRead) return;
+    let active = true;
+    void apiFetch('/api/v1/ci/targets')
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = await res.json().catch(() => null);
+        if (!active) return;
+        setCiTargets(Array.isArray(body?.items) ? body.items : []);
+        setCiBindings(Array.isArray(body?.bindings) ? body.bindings : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [permLoading, canRead]);
 
   useEffect(() => {
     if (permLoading || !canRead) return;
@@ -218,23 +278,97 @@ export default function ServicesPage() {
     e.preventDefault();
     if (!scanTarget || !canTrigger) return;
     setTriggering(true);
-    const res = await apiFetch('/api/v1/scan-runs/trigger', {
+    setScanAttempts([]);
+    const res = await apiFetch('/api/v1/ci/trigger', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         service_id: scanTarget.id,
-        branch: scanBranch.trim() || scanTarget.default_branch || 'main'
+        parameters: {
+          SERVICE_NAME: scanTarget.name,
+          BRANCH: scanBranch.trim() || scanTarget.default_branch || 'main'
+        }
       })
     }).catch(() => null);
     setTriggering(false);
-    if (!res?.ok) {
-      const body = res ? await res.json().catch(() => ({})) : {};
-      toast.error(body.detail || t('pagesB.services.toast.queueFailed'));
+    const body = res ? await res.json().catch(() => null) : null;
+    const attempts: ScanAttempt[] = Array.isArray(body?.attempts) ? body.attempts : [];
+    setScanAttempts(attempts);
+    if (res?.ok) {
+      toast.success(
+        t('flex.services.scan.queuedOn', {
+          name: String(body?.connector_name ?? 'Jenkins')
+        }),
+        { description: String(body?.job_name ?? '') }
+      );
+      setScanTarget(null);
+      void loadServices();
       return;
     }
-    toast.success(t('pagesB.services.toast.queued', { name: scanTarget.name, branch: scanBranch }));
-    setScanTarget(null);
-    void loadServices();
+    if (body?.status === 'unknown') {
+      toast.error(t('flex.services.scan.unknown'));
+      return;
+    }
+    const firstError = attempts.find((attempt) => attempt.error)?.error;
+    toast.error(String(firstError ?? body?.error ?? t('pagesB.services.toast.queueFailed')));
+  }
+
+  function bindingFor(serviceId: string): CIBinding | undefined {
+    return ciBindings.find((binding) => binding.service_id === serviceId);
+  }
+
+  function openCiDialog(service: ServiceItem) {
+    const binding = bindingFor(service.id);
+    const fallback = ciTargets.find((target) => target.is_default) ?? ciTargets[0];
+    setCiDialogService(service);
+    setCiConnectorId(binding?.connector_id ?? fallback?.connector_id ?? '');
+    setCiJobName(binding?.job_name ?? fallback?.job_name ?? 'devsecops-hub-ci');
+    setCiPriority(binding?.priority ?? 100);
+  }
+
+  async function saveCiTarget() {
+    if (!ciDialogService || !ciConnectorId || !ciJobName.trim()) return;
+    setCiSaving(true);
+    const res = await apiFetch(`/api/v1/services/${ciDialogService.id}/ci-target`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        connector_id: ciConnectorId,
+        job_name: ciJobName.trim(),
+        priority: ciPriority
+      })
+    }).catch(() => null);
+    setCiSaving(false);
+    if (!res?.ok) {
+      const body = res ? await res.json().catch(() => null) : null;
+      toast.error(String(body?.detail ?? t('pagesB.services.toast.saveFailed')));
+      return;
+    }
+    toast.success(t('flex.services.ciTarget.saved'));
+    setCiDialogService(null);
+    void loadCiTargets();
+  }
+
+  async function clearCiTarget() {
+    if (!ciDialogService) return;
+    const binding = bindingFor(ciDialogService.id);
+    if (!binding) {
+      setCiDialogService(null);
+      return;
+    }
+    setCiSaving(true);
+    const res = await apiFetch(
+      `/api/v1/services/${ciDialogService.id}/ci-target?connector_id=${encodeURIComponent(binding.connector_id)}`,
+      { method: 'DELETE' }
+    ).catch(() => null);
+    setCiSaving(false);
+    if (!res?.ok) {
+      toast.error(t('pagesB.services.toast.saveFailed'));
+      return;
+    }
+    toast.success(t('flex.services.ciTarget.cleared'));
+    setCiDialogService(null);
+    void loadCiTargets();
   }
 
   const searchTerm = search.trim().toLowerCase();
@@ -406,6 +540,16 @@ export default function ServicesPage() {
                         verdict: svc.last_scan_verdict ?? t('pagesB.services.card.noRuns')
                       })}
                     </Badge>
+                    {bindingFor(svc.id) && (
+                      <Badge variant='secondary'>
+                        {t('flex.services.ciTarget.bound', {
+                          name:
+                            ciTargets.find(
+                              (target) => target.connector_id === bindingFor(svc.id)?.connector_id
+                            )?.name ?? 'Jenkins'
+                        })}
+                      </Badge>
+                    )}
                   </div>
                 </CardHeader>
                 <CardContent className='space-y-4'>
@@ -436,6 +580,11 @@ export default function ServicesPage() {
                       {t('pagesB.services.card.findings')}
                       <IconArrowUpRight className='ml-1 h-3.5 w-3.5' />
                     </Button>
+                    {canBindCi && (
+                      <Button size='sm' variant='outline' onClick={() => openCiDialog(svc)}>
+                        {t('flex.services.ciTarget')}
+                      </Button>
+                    )}
                     {canTrigger && (
                       <Button
                         size='sm'
@@ -540,6 +689,30 @@ export default function ServicesPage() {
                 <Label htmlFor='quick-branch'>{t('pagesB.services.scan.branch')}</Label>
                 <Input id='quick-branch' required value={scanBranch} onChange={(e) => setScanBranch(e.target.value)} />
               </div>
+              {scanAttempts.length > 0 && (
+                <div className='space-y-1 rounded-md border p-2 text-xs'>
+                  <div className='text-muted-foreground'>{t('flex.services.scan.attempts')}</div>
+                  {scanAttempts.map((attempt, index) => (
+                    <div key={`${attempt.name}-${index}`} className='flex items-start justify-between gap-2'>
+                      <span className='font-mono'>{attempt.name}</span>
+                      <span
+                        className={
+                          attempt.status === 'queued'
+                            ? 'text-emerald-600'
+                            : attempt.status === 'unknown'
+                              ? 'text-amber-600'
+                              : 'text-destructive'
+                        }
+                      >
+                        {attempt.status}
+                      </span>
+                    </div>
+                  ))}
+                  {scanAttempts.some((attempt) => attempt.status === 'unknown') && (
+                    <p className='text-amber-600'>{t('flex.services.scan.unknown')}</p>
+                  )}
+                </div>
+              )}
               <DialogFooter>
                 <Button type='button' variant='outline' onClick={() => setScanTarget(null)}>
                   {t('pagesB.services.scan.cancel')}
@@ -549,6 +722,86 @@ export default function ServicesPage() {
                 </Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={Boolean(ciDialogService)} onOpenChange={(o) => !o && setCiDialogService(null)}>
+          <DialogContent className='sm:max-w-md'>
+            <DialogHeader>
+              <DialogTitle>{t('flex.services.ciTarget.title')}</DialogTitle>
+              <DialogDescription>{t('flex.services.ciTarget.description')}</DialogDescription>
+            </DialogHeader>
+            <div className='space-y-4'>
+              {ciTargets.length === 0 ? (
+                <p className='text-muted-foreground text-sm'>{t('flex.services.ciTarget.none')}</p>
+              ) : (
+                <>
+                  <div className='space-y-1.5'>
+                    <Label htmlFor='ci-connector'>{t('flex.services.ciTarget.connector')}</Label>
+                    <select
+                      id='ci-connector'
+                      value={ciConnectorId}
+                      onChange={(e) => {
+                        setCiConnectorId(e.target.value);
+                        const target = ciTargets.find((item) => item.connector_id === e.target.value);
+                        if (target?.job_name) setCiJobName(target.job_name);
+                      }}
+                      className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                    >
+                      {ciTargets.map((target) => (
+                        <option
+                          key={target.connector_id}
+                          value={target.connector_id}
+                          disabled={!target.eligible}
+                        >
+                          {target.name} · {target.environment}
+                          {target.eligible ? '' : ` (${target.reason ?? 'unavailable'})`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className='grid gap-3 sm:grid-cols-2'>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='ci-job'>{t('flex.services.ciTarget.job')}</Label>
+                      <Input
+                        id='ci-job'
+                        value={ciJobName}
+                        onChange={(e) => setCiJobName(e.target.value)}
+                        placeholder='devsecops-hub-ci'
+                      />
+                    </div>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='ci-priority'>{t('flex.services.ciTarget.priority')}</Label>
+                      <Input
+                        id='ci-priority'
+                        type='number'
+                        min={0}
+                        max={10000}
+                        value={ciPriority}
+                        onChange={(e) => setCiPriority(Number(e.target.value) || 0)}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+            <DialogFooter>
+              {ciDialogService && bindingFor(ciDialogService.id) && (
+                <Button type='button' variant='ghost' disabled={ciSaving} onClick={() => void clearCiTarget()}>
+                  {t('flex.services.ciTarget.clear')}
+                </Button>
+              )}
+              <Button type='button' variant='outline' onClick={() => setCiDialogService(null)}>
+                {t('pagesB.services.form.cancel')}
+              </Button>
+              <Button
+                type='button'
+                disabled={ciSaving || !ciConnectorId || !ciJobName.trim()}
+                onClick={() => void saveCiTarget()}
+              >
+                {ciSaving ? t('pagesB.services.form.saving') : t('flex.services.ciTarget.save')}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>

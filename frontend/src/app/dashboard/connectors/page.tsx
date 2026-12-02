@@ -29,6 +29,10 @@ interface ConnectorCardItem {
   lastErrorSanitized: string | null;
   cooldownRemaining: number;
   jobName: string | null;
+  environment: 'local' | 'vps' | 'cloud';
+  priority: number;
+  isDefault: boolean;
+  timeoutSeconds: number;
 }
 
 function statusVariant(status: HealthStatus): 'default' | 'secondary' | 'destructive' | 'outline' {
@@ -38,6 +42,12 @@ function statusVariant(status: HealthStatus): 'default' | 'secondary' | 'destruc
 }
 
 const CONNECTOR_PAGE_SIZE = 9;
+
+const ENV_LABEL = {
+  local: 'flex.connectors.environment.local',
+  vps: 'flex.connectors.environment.vps',
+  cloud: 'flex.connectors.environment.cloud'
+} as const;
 
 function mapConnector(c: Record<string, unknown>): ConnectorCardItem {
   return {
@@ -50,7 +60,13 @@ function mapConnector(c: Record<string, unknown>): ConnectorCardItem {
     lastWebhookAt: c.last_webhook_at ? String(c.last_webhook_at).slice(0, 16).replace('T', ' ') : null,
     lastErrorSanitized: c.last_error_sanitized ? String(c.last_error_sanitized) : null,
     cooldownRemaining: 0,
-    jobName: c.job_name ? String(c.job_name) : null
+    jobName: c.job_name ? String(c.job_name) : null,
+    environment: (['local', 'vps', 'cloud'].includes(String(c.environment))
+      ? String(c.environment)
+      : 'cloud') as 'local' | 'vps' | 'cloud',
+    priority: Number(c.priority ?? 100),
+    isDefault: Boolean(c.is_default),
+    timeoutSeconds: Number(c.timeout_seconds ?? 10)
   };
 }
 
@@ -71,6 +87,10 @@ export default function ConnectorsPage() {
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [triggerTarget, setTriggerTarget] = useState<ConnectorCardItem | null>(null);
   const [triggerJob, setTriggerJob] = useState('');
+  const [triggerStrategy, setTriggerStrategy] = useState<'explicit' | 'auto'>('explicit');
+  const [triggerAttempts, setTriggerAttempts] = useState<
+    Array<{ name: string; status: string; error?: string | null; queue_url?: string | null }>
+  >([]);
   const [triggering, setTriggering] = useState(false);
 
   // Create / Edit Connector modal state
@@ -86,6 +106,11 @@ export default function ConnectorsPage() {
   const [installationId, setInstallationId] = useState('');
   const [privateKeyPem, setPrivateKeyPem] = useState('');
   const [token, setToken] = useState('');
+  const [jobName, setJobName] = useState('devsecops-hub-ci');
+  const [environment, setEnvironment] = useState<'local' | 'vps' | 'cloud'>('cloud');
+  const [priority, setPriority] = useState(100);
+  const [isDefault, setIsDefault] = useState(false);
+  const [timeoutSeconds, setTimeoutSeconds] = useState(10);
   const [saving, setSaving] = useState(false);
 
   // Delete confirmation
@@ -192,6 +217,11 @@ export default function ConnectorsPage() {
     setInstallationId('');
     setPrivateKeyPem('');
     setToken('');
+    setJobName('devsecops-hub-ci');
+    setEnvironment('cloud');
+    setPriority(100);
+    setIsDefault(false);
+    setTimeoutSeconds(10);
     setOpenAdd(true);
   }
 
@@ -205,11 +235,15 @@ export default function ConnectorsPage() {
     setPrivateKeyPem('');
     setAppId('');
     setInstallationId('');
+    setJobName(item.jobName ?? 'devsecops-hub-ci');
+    setEnvironment(item.environment);
+    setPriority(item.priority);
+    setIsDefault(item.isDefault);
+    setTimeoutSeconds(item.timeoutSeconds);
     setOpenAdd(true);
   }
 
   async function handleSaveConnector() {
-    const [owner = '', repo = ''] = ownerRepo.split('/').map((s) => s.trim());
     const secretToken =
       provider === 'github_actions' && ghAuthMode === 'github_app'
         ? appId.trim() || installationId.trim() || privateKeyPem.trim()
@@ -228,19 +262,22 @@ export default function ConnectorsPage() {
 
     setSaving(true);
     const payload: Record<string, unknown> = {
-      display_name: displayName.trim(),
-      base_url: baseUrl.trim()
+      name: displayName.trim(),
+      base_url: baseUrl.trim(),
+      environment,
+      priority,
+      is_default: isDefault,
+      timeout_seconds: timeoutSeconds
     };
+    if (provider === 'jenkins') {
+      payload.job_name = jobName.trim() || undefined;
+    }
     if (!editingId) {
       payload.provider = provider;
-      payload.token = secretToken;
-      payload.config =
-        provider === 'github_actions'
-          ? { owner, repo, workflow_id: workflowId.trim(), auth_mode: ghAuthMode }
-          : {};
+      payload.api_token = secretToken;
     } else if (secretToken) {
-      // Only overwrite stored encrypted credential if user provided a replacement
-      payload.token = secretToken;
+      // Only overwrite the stored encrypted credential if the user provided a replacement.
+      payload.api_token = secretToken;
     }
 
     const url = editingId ? `/api/v1/connectors/${editingId}` : '/api/v1/connectors';
@@ -317,27 +354,59 @@ export default function ConnectorsPage() {
   function openTriggerDialog(item: ConnectorCardItem) {
     setTriggerTarget(item);
     setTriggerJob(item.jobName ?? 'devsecops-hub-ci');
+    setTriggerStrategy('explicit');
+    setTriggerAttempts([]);
   }
 
   async function handleTriggerBuild() {
     if (!triggerTarget) return;
     setTriggering(true);
-    const res = await apiFetch(`/api/v1/connectors/${triggerTarget.id}/trigger`, {
+    setTriggerAttempts([]);
+    const res = await apiFetch('/api/v1/ci/trigger', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ job_name: triggerJob.trim() || undefined })
+      body: JSON.stringify(
+        triggerStrategy === 'auto'
+          ? { job_name: triggerJob.trim() || undefined, strategy: 'auto' }
+          : {
+              connector_id: triggerTarget.id,
+              job_name: triggerJob.trim() || undefined,
+              strategy: 'explicit'
+            }
+      )
     }).catch(() => null);
 
+    const data = res ? await res.json().catch(() => null) : null;
+    const attempts = Array.isArray(data?.attempts) ? data.attempts : [];
+    setTriggerAttempts(attempts);
     if (res?.ok) {
-      const data = await res.json().catch(() => null);
-      const job = String(data?.job_name ?? triggerJob);
-      toast.success(t('pagesD.connectors.trigger.queued', { job }));
-      setTriggerTarget(null);
+      const name = String(data?.connector_name ?? triggerTarget.name);
+      toast.success(t('pagesD.connectors.trigger.queued', { job: String(data?.job_name ?? triggerJob) }), {
+        description: name
+      });
+    } else if (data?.status === 'unknown') {
+      toast.error(t('flex.connectors.trigger.unknown'), {
+        description: t('flex.connectors.trigger.retryHint')
+      });
     } else {
-      const detail = await res?.json().catch(() => null);
-      toast.error(String(detail?.detail ?? t('pagesD.connectors.trigger.failed')));
+      const firstError = attempts.find((a: { error?: string }) => a.error)?.error;
+      toast.error(String(firstError ?? data?.error ?? t('pagesD.connectors.trigger.failed')));
     }
     setTriggering(false);
+  }
+
+  async function handleMakeDefault(id: string) {
+    const res = await apiFetch(`/api/v1/connectors/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_default: true })
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(t('pagesD.connectors.error.save'));
+      return;
+    }
+    toast.success(t('flex.connectors.makeDefault'));
+    void loadConnectors();
   }
 
   const shown = items;
@@ -423,8 +492,12 @@ export default function ConnectorsPage() {
                     <CardTitle className='flex items-center gap-2 text-base'>
                       {item.name}
                       <Badge variant='outline' className='font-mono text-[11px]'>{item.provider}</Badge>
+                      <Badge variant='secondary'>{t(ENV_LABEL[item.environment])}</Badge>
+                      {item.isDefault && <Badge>{t('flex.connectors.default')}</Badge>}
                     </CardTitle>
-                    <CardDescription className='font-mono text-xs'>{item.baseUrl}</CardDescription>
+                    <CardDescription className='font-mono text-xs'>
+                      {item.baseUrl} · P{item.priority} · {item.timeoutSeconds}s
+                    </CardDescription>
                   </div>
                   <Badge variant={statusVariant(item.healthStatus)}>{item.healthStatus}</Badge>
                 </CardHeader>
@@ -477,6 +550,11 @@ export default function ConnectorsPage() {
                   </div>
                   {canWrite && (
                     <div className='flex items-center gap-1'>
+                      {item.provider === 'jenkins' && !item.isDefault && (
+                        <Button size='sm' variant='outline' onClick={() => void handleMakeDefault(item.id)}>
+                          {t('flex.connectors.makeDefault')}
+                        </Button>
+                      )}
                       <Button size='icon' variant='ghost' aria-label={t('pagesD.connectors.editAria')} onClick={() => openEditModal(item)}>
                         <IconEdit className='h-4 w-4' />
                       </Button>
@@ -554,6 +632,65 @@ export default function ConnectorsPage() {
                 <Label>{t('pagesD.connectors.dialog.baseUrl')}</Label>
                 <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder='https://api.github.com' />
               </div>
+
+              {provider === 'jenkins' && (
+                <div className='space-y-3 rounded-md border p-3'>
+                  <div className='space-y-1.5'>
+                    <Label htmlFor='connector-job'>{t('pagesD.connectors.trigger.jobLabel')}</Label>
+                    <Input
+                      id='connector-job'
+                      value={jobName}
+                      onChange={(e) => setJobName(e.target.value)}
+                      placeholder='devsecops-hub-ci'
+                    />
+                  </div>
+                  <div className='grid gap-3 sm:grid-cols-3'>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='connector-env'>{t('flex.connectors.environment')}</Label>
+                      <select
+                        id='connector-env'
+                        value={environment}
+                        onChange={(e) => setEnvironment(e.target.value as 'local' | 'vps' | 'cloud')}
+                        className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+                      >
+                        <option value='local'>{t('flex.connectors.environment.local')}</option>
+                        <option value='vps'>{t('flex.connectors.environment.vps')}</option>
+                        <option value='cloud'>{t('flex.connectors.environment.cloud')}</option>
+                      </select>
+                    </div>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='connector-priority'>{t('flex.connectors.priority')}</Label>
+                      <Input
+                        id='connector-priority'
+                        type='number'
+                        min={0}
+                        max={10000}
+                        value={priority}
+                        onChange={(e) => setPriority(Number(e.target.value) || 0)}
+                      />
+                    </div>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='connector-timeout'>{t('flex.connectors.timeout')}</Label>
+                      <Input
+                        id='connector-timeout'
+                        type='number'
+                        min={1}
+                        max={120}
+                        value={timeoutSeconds}
+                        onChange={(e) => setTimeoutSeconds(Number(e.target.value) || 10)}
+                      />
+                    </div>
+                  </div>
+                  <label className='flex items-center gap-2 text-sm'>
+                    <input
+                      type='checkbox'
+                      checked={isDefault}
+                      onChange={(e) => setIsDefault(e.target.checked)}
+                    />
+                    {t('flex.connectors.default')}
+                  </label>
+                </div>
+              )}
 
               {!editingId && provider === 'github_actions' && (
                 <>
@@ -645,6 +782,18 @@ export default function ConnectorsPage() {
             <DialogDescription>{t('pagesD.connectors.trigger.description')}</DialogDescription>
           </DialogHeader>
           <div className='space-y-2'>
+            <div className='space-y-1.5'>
+              <Label htmlFor='trigger-strategy'>{t('flex.connectors.trigger.strategy')}</Label>
+              <select
+                id='trigger-strategy'
+                value={triggerStrategy}
+                onChange={(e) => setTriggerStrategy(e.target.value as 'explicit' | 'auto')}
+                className='bg-background h-9 w-full rounded-md border px-3 text-sm'
+              >
+                <option value='explicit'>{t('flex.connectors.trigger.explicit')}</option>
+                <option value='auto'>{t('flex.connectors.trigger.auto')}</option>
+              </select>
+            </div>
             <Label htmlFor='trigger-job'>{t('pagesD.connectors.trigger.jobLabel')}</Label>
             <Input
               id='trigger-job'
@@ -656,6 +805,34 @@ export default function ConnectorsPage() {
             <p className='text-muted-foreground text-xs'>{t('pagesD.connectors.trigger.jobHint')}</p>
             {triggerTarget && (
               <p className='text-muted-foreground font-mono text-xs break-all'>{triggerTarget.baseUrl}</p>
+            )}
+            {triggerAttempts.length > 0 && (
+              <div className='space-y-1 rounded-md border p-2 text-xs'>
+                <div className='text-muted-foreground'>{t('flex.connectors.trigger.attempts')}</div>
+                {triggerAttempts.map((attempt, index) => (
+                  <div key={`${attempt.name}-${index}`} className='flex items-start justify-between gap-2'>
+                    <span className='font-mono'>{attempt.name}</span>
+                    <span
+                      className={
+                        attempt.status === 'queued'
+                          ? 'text-emerald-600'
+                          : attempt.status === 'unknown'
+                            ? 'text-amber-600'
+                            : 'text-destructive'
+                      }
+                    >
+                      {attempt.status === 'queued'
+                        ? t('flex.connectors.trigger.attemptQueued')
+                        : attempt.status === 'unknown'
+                          ? t('flex.connectors.trigger.unknown')
+                          : t('flex.connectors.trigger.attemptFailed')}
+                    </span>
+                  </div>
+                ))}
+                {triggerAttempts.some((attempt) => attempt.status === 'unknown') && (
+                  <p className='text-amber-600'>{t('flex.connectors.trigger.retryHint')}</p>
+                )}
+              </div>
             )}
           </div>
           <DialogFooter>
