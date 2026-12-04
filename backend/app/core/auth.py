@@ -567,6 +567,8 @@ async def get_active_workspace(request: Request) -> AuthContext:
     bearer = _extract_bearer_token(request)
     if bearer is not None:
         if bearer.startswith("dsh_mcp_"):
+            if not settings.mcp_enabled:
+                raise HTTPException(status_code=403, detail="MCP access is disabled by the operator")
             return await _resolve_mcp_token_context(request, bearer)
         return await _resolve_insforge_context(request, bearer)
 

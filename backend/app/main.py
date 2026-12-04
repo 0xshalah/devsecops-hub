@@ -35,6 +35,7 @@ from app.routes.metrics import router as metrics_router
 from app.routes.notifications import router as notifications_router
 from app.routes.views import router as views_router
 from app.routes.notifiers import router as notifiers_router
+from app.routes.platform import router as platform_router
 from app.routes.profile import router as profile_router
 from app.routes.records import router as records_router
 from app.routes.sbom import router as sbom_router
@@ -43,6 +44,7 @@ from app.routes.settings_connectors import router as settings_connectors_router
 from app.routes.webhooks import claim_webhook_delivery_db, router as webhooks_router
 from app.routes.workspaces import router as workspaces_router
 from app.models.domain import Workspace
+from app.services.entitlement_service import enforce_finding_quota
 from app.services.ingest_service import ingest_sarif_run
 from app.services.jenkins_health import jenkins_health_loop, probe_interval
 from app.services.retention_service import run_sarif_retention_cleanup
@@ -96,6 +98,7 @@ app.include_router(mcp_tokens_router)
 app.include_router(notifications_router)
 app.include_router(views_router)
 app.include_router(notifiers_router)
+app.include_router(platform_router)
 app.include_router(records_router)
 app.include_router(webhooks_router)
 app.include_router(workspaces_router)
@@ -318,6 +321,7 @@ async def ingest_sarif(
             status_code=413,
             detail=f"SARIF payload exceeds maximum allowed size ({settings.max_sarif_upload_bytes} bytes)",
         )
+    await enforce_finding_quota(db, ctx.workspace_id)
 
     sig_header = request.headers.get("x-dsh-signature")
     ts_header = request.headers.get("x-dsh-timestamp")

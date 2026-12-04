@@ -144,6 +144,7 @@ export const coreId: Record<keyof typeof coreEn, string> = {
   'nav.trash': 'Sampah',
   'nav.workspaces': 'Workspace',
   'nav.profile': 'Profil',
+  'nav.platform': 'Kontrol Platform',
   'nav.settings': 'Pengaturan',
   'nav.documentation': 'Dokumentasi',
   'header.help': 'Bantuan dan tur terpandu',

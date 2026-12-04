@@ -188,6 +188,16 @@ export const navGroups: NavGroup[] = [
         items: []
       },
       {
+        title: 'Platform Controls',
+        titleKey: 'nav.platform',
+        requiredPermission: 'settings:read',
+        url: '/dashboard/platform',
+        icon: 'settings',
+        isActive: false,
+        shortcut: ['g', 'p'],
+        items: []
+      },
+      {
         title: 'Settings',
         titleKey: 'nav.settings',
         requiredPermission: 'settings:read',

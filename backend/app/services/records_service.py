@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,7 @@ from app.models.domain import (
     ArtifactAttestation,
     CIConnection,
     Finding,
+    LegalHold,
     NotificationChannel,
     PolicyGate,
     SavedView,
@@ -187,6 +189,21 @@ async def purge_records(
     force: bool,
 ) -> dict[str, Any]:
     spec = resolve_type(record_type)
+    hold_rows = (
+        await db.execute(
+            select(LegalHold).where(
+                LegalHold.workspace_id == workspace_id,
+                LegalHold.released_at.is_(None),
+                LegalHold.resource_type.in_(["workspace", record_type]),
+                (LegalHold.resource_id.is_(None)) | (LegalHold.resource_id.in_(ids)),
+            )
+        )
+    ).scalars().all()
+    if hold_rows:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Legal hold blocks purge for {record_type}; release the hold first",
+        )
     rows = (
         await db.execute(
             select(spec.model).where(
@@ -278,7 +295,30 @@ async def trash_snapshot(db: AsyncSession, *, workspace_id: str) -> dict[str, An
 async def purge_expired(db: AsyncSession, *, workspace_id: str) -> dict[str, int]:
     cutoff = utcnow() - timedelta(days=GRACE_DAYS)
     purged: dict[str, int] = {}
+    workspace_hold = (
+        await db.execute(
+            select(LegalHold.id).where(
+                LegalHold.workspace_id == workspace_id,
+                LegalHold.released_at.is_(None),
+                LegalHold.resource_type == "workspace",
+            )
+        )
+    ).scalars().first()
+    if workspace_hold is not None:
+        return {key: 0 for key in RECORD_TYPES}
     for key, spec in RECORD_TYPES.items():
+        held_ids = set(
+            (
+                await db.execute(
+                    select(LegalHold.resource_id).where(
+                        LegalHold.workspace_id == workspace_id,
+                        LegalHold.released_at.is_(None),
+                        LegalHold.resource_type == key,
+                        LegalHold.resource_id.is_not(None),
+                    )
+                )
+            ).scalars().all()
+        )
         rows = (
             await db.execute(
                 select(spec.model).where(
@@ -289,7 +329,9 @@ async def purge_expired(db: AsyncSession, *, workspace_id: str) -> dict[str, int
             )
         ).scalars().all()
         for row in rows:
+            if row.id in held_ids:
+                continue
             await db.delete(row)
-        purged[key] = len(rows)
+        purged[key] = len([row for row in rows if row.id not in held_ids])
     await db.commit()
     return purged

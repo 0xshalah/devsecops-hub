@@ -142,6 +142,7 @@ export const coreEn = {
   'nav.trash': 'Trash',
   'nav.workspaces': 'Workspaces',
   'nav.profile': 'Profile',
+  'nav.platform': 'Platform Controls',
   'nav.settings': 'Settings',
   'nav.documentation': 'Documentation',
   'header.help': 'Help and guided tour',

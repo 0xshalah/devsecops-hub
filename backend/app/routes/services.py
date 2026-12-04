@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.rbac import Permission, require_permission
 from app.models.domain import Finding, ScanRun, Service
 from app.services.audit_service import append_audit_log
+from app.services.entitlement_service import enforce_service_quota
 from app.services.records_service import archive_records, deletion_impact
 from app.services.settings_service import utcnow
 
@@ -162,6 +163,7 @@ async def create_service(
 ) -> dict[str, Any]:
     clean_name = req.name.strip()
     target_slug = _slugify(clean_name)
+    await enforce_service_quota(db, ctx.workspace_id)
     existing_services = (
         await db.execute(
             select(Service).where(

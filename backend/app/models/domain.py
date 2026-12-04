@@ -581,3 +581,43 @@ class WebhookDelivery(Base):
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class LegalHold(Base):
+    __tablename__ = "legal_holds"
+    __table_args__ = (
+        Index("idx_legal_holds_ws_active", "workspace_id", "released_at"),
+        Index("idx_legal_holds_target", "workspace_id", "resource_type", "resource_id"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    resource_type: Mapped[str] = mapped_column(Text, nullable=False)
+    resource_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    created_by_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    released_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    released_by_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    release_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class WorkspaceEntitlement(Base):
+    __tablename__ = "workspace_entitlements"
+
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    plan: Mapped[str] = mapped_column(Text, default="team", nullable=False)
+    max_services: Mapped[int] = mapped_column(Integer, default=25, nullable=False)
+    max_findings: Mapped[int] = mapped_column(Integer, default=100000, nullable=False)
+    max_storage_bytes: Mapped[int] = mapped_column(BigInteger, default=5 * 1024**3, nullable=False)
+    retention_days: Mapped[int] = mapped_column(Integer, default=90, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )

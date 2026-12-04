@@ -115,6 +115,12 @@ pipeline {
       }
     }
 
+    stage('Secret scan') {
+      steps {
+        script { runCmd('bash scripts/secret_scan.sh') }
+      }
+    }
+
     stage('SCA → SARIF') {
       steps {
         dir('backend') {

@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     cron_secret: str = ""
     metrics_token: str = ""
     maintenance_mode: bool = False
+    mcp_enabled: bool = True
 
     # InsForge Hybrid Auth, Managed Postgres & Private Storage
     insforge_url: str = ""

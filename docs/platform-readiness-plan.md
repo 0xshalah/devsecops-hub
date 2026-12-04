@@ -590,3 +590,54 @@ Wave 1 already has a verified core:
   the drill database. A full DR game day with a network/primary failover is still open.
 
 Evidence: `docs/evidence/observability/2026-12-04-verification.md`.
+
+## 21. Wave 2-4 execution status (2026-12-05)
+
+The remaining waves are not honestly "done" in one session. This is what is now implemented and
+verified, with the open items named.
+
+### Wave 2: performance, identity, data governance
+
+- P1 partial: `scripts/load_test.py` exists and produced `p50 13.77 ms`, `p95 38.82 ms`,
+  `p99 96.44 ms` over 60 health/status/metrics requests with zero 5xx. The 100k-finding seed and
+  findings-page budget are still open.
+- Tenant isolation: `backend/tests/test_tenant_isolation.py` proves cross-tenant service, legal
+  hold, and release lookups return 404 and lists do not leak rows.
+- Legal hold: `legal_holds` table, `/api/v1/platform/legal-holds`, release endpoint, and a purge
+  guard in `records_service.py`; `test_platform_controls.py` proves purge is blocked until release.
+- Entitlements and usage: `workspace_entitlements` table, plan/limits/usage API, service and
+  finding quota guards, and a dashboard at `/dashboard/platform`.
+- Not done: MFA/TOTP, SCIM, custom roles, break-glass, device/session list, 100k seed.
+
+### Wave 3: integration, release, security assurance
+
+- Release runbook: `docs/runbooks/release.md`; smoke script: `scripts/smoke_test.sh`.
+- Secret scan: `scripts/secret_scan.sh`; wired into Jenkins as a stage.
+- Threat model and auditor evidence pack: `docs/security/threat-model.md`,
+  `docs/compliance/evidence-pack.md`.
+- CI already runs pytest, lint, tsc, build, i18n, SCA, and optional SARIF gate.
+- Not done: webhook outbound DLQ/replay, secret rotation with grace, canary/blue-green, immutable
+  image signing/provenance, external pen test, deploy stage with automatic rollback.
+
+### Wave 4: accessibility, API platform, AI governance, commercial
+
+- Public `/status` page (EN/ID) and `/dashboard/platform` for usage and legal holds.
+- MCP kill switch: `MCP_ENABLED=false` rejects every `dsh_mcp_*` bearer before route dispatch;
+  tested in `test_platform_controls.py`.
+- API contract and SDK: `docs/api/versioning.md`, `sdk/python/devsecops_hub.py`,
+  `sdk/typescript/index.ts`.
+- Accessibility checklist: `docs/runbooks/accessibility.md`.
+- Not done: axe CI, keyboard/screen-reader transcript, RTL screenshots, uniform error envelope,
+  idempotency keys, sandbox tokens, agent prompt-injection eval, billing provider/webhooks,
+  proration/dunning.
+
+### Verification for this batch
+
+```text
+pytest: 234 passed
+i18n: 1759 keys, 0 blocking
+tsc: 0 errors
+lint: 0 errors
+build: success
+Jenkins: run after commit (see build log)
+```
