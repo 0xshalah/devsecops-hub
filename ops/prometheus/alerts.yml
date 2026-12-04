@@ -1,0 +1,84 @@
+groups:
+  - name: devsecops-hub-core
+    rules:
+      - alert: DevSecOpsHubDown
+        expr: up{job="devsecops-hub"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "DevSecOps Hub backend is down"
+          runbook: "docs/runbooks/observability.md#backend-down"
+
+      - alert: DevSecOpsHubDatabaseDown
+        expr: db_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database readiness probe is failing"
+          runbook: "docs/runbooks/observability.md#database-down"
+
+      - alert: DevSecOpsHubHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of requests return 5xx"
+          runbook: "docs/runbooks/observability.md#high-error-rate"
+
+      - alert: DevSecOpsHubHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, route)
+          ) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 latency above 2s on {{ $labels.route }}"
+          runbook: "docs/runbooks/observability.md#high-latency"
+
+      - alert: DevSecOpsHubCronStale
+        expr: time() - cron_last_success_timestamp_seconds > 900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Cron job {{ $labels.job }} has not succeeded in 15 minutes"
+          runbook: "docs/runbooks/observability.md#cron-stale"
+
+      - alert: DevSecOpsHubPoolSaturated
+        expr: |
+          db_pool_connections{state="checkedout"}
+          /
+          clamp_min(db_pool_connections{state="size"}, 1) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Database pool is above 90% checked out"
+          runbook: "docs/runbooks/observability.md#pool-saturated"
+
+      - alert: DevSecOpsHubConnectorAuthErrors
+        expr: increase(connector_probe_total{status="auth_error"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A Jenkins connector is failing authentication"
+          runbook: "docs/runbooks/observability.md#connector-auth-error"
+
+      - alert: DevSecOpsHubConnectorDegraded
+        expr: increase(connector_probe_total{status="degraded"}[15m]) > 2
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "A Jenkins connector is repeatedly degraded"
+          runbook: "docs/runbooks/observability.md#connector-degraded"

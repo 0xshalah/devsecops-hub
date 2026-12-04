@@ -1,0 +1,105 @@
+# Runbook: backup, restore, and migration safety
+
+## Scope and targets
+
+- **PostgreSQL**: logical backup with `pg_dump -Fc`.
+- **Object storage**: SARIF/SBOM bucket is **not** covered by the SQL dump. Back up the bucket
+  separately before claiming a complete restore.
+- Target RPO: 24 hours for a daily backup; tighten only after a tested WAL/PITR setup.
+- Target RTO: 4 hours for a single-tenant restore drill; measure it, do not assume it.
+
+## Backup
+
+### Docker Postgres
+
+```bash
+BACKUP_DOCKER_CONTAINER=dsh-pg PGUSER=postgres PGDATABASE=devsecops \
+BACKUP_DIR=backups BACKUP_RETENTION_DAYS=14 \
+bash scripts/backup_postgres.sh
+```
+
+### Hosted Postgres
+
+```bash
+DATABASE_URL='postgresql://user:pass@host:5432/devsecops' \
+BACKUP_DIR=backups BACKUP_ENCRYPTION_PASSPHRASE='...' \
+bash scripts/backup_postgres.sh
+```
+
+The script writes `*.dump`, a `.sha256`, prints size and checksum, and deletes archives older than
+`BACKUP_RETENTION_DAYS`. The passphrase is read from the environment; never put it in the script.
+
+### Backup verification
+
+- [ ] File exists and size is non-zero.
+- [ ] `.sha256` matches.
+- [ ] `pg_restore --list` shows the expected tables.
+- [ ] A restore drill has been run on a disposable database.
+- [ ] Failure of the backup job produces an alert.
+
+## Restore drill
+
+Create a disposable database, restore, compare counts, then drop the database.
+
+```bash
+docker exec dsh-pg psql -U postgres -d postgres -c "CREATE DATABASE devsecops_restore_test;"
+RESTORE_CONFIRM=YES RESTORE_DOCKER_CONTAINER=dsh-pg \
+TARGET_PGDATABASE=devsecops_restore_test PGUSER=postgres \
+bash scripts/restore_postgres.sh backups/devsecops-....dump
+```
+
+Native Postgres:
+
+```bash
+RESTORE_CONFIRM=YES TARGET_DATABASE_URL='postgresql://.../restore_db' \
+bash scripts/restore_postgres.sh backups/devsecops-....dump
+```
+
+Expected output includes counts for `workspaces`, `findings`, and `audit_logs`. Compare them with
+the source database before declaring success:
+
+```sql
+SELECT 'workspaces', count(*) FROM workspaces
+UNION ALL SELECT 'findings', count(*) FROM findings
+UNION ALL SELECT 'audit_logs', count(*) FROM audit_logs;
+```
+
+Dry-run without restoring:
+
+```bash
+RESTORE_DRY_RUN=1 RESTORE_DOCKER_CONTAINER=dsh-pg \
+bash scripts/restore_postgres.sh backups/devsecops-....dump
+```
+
+## Migration safety
+
+Before applying a migration to a real database:
+
+```bash
+MIGRATION_DRY_RUN_DOCKER_CONTAINER=dsh-pg TARGET_PGDATABASE=devsecops_restore_test \
+PGUSER=postgres bash scripts/migration_dry_run.sh migrations/2026....sql
+```
+
+The script runs the file inside `BEGIN`/`ROLLBACK`, so `CREATE TABLE`/`INDEX` are rolled back.
+`CREATE INDEX CONCURRENTLY` cannot run in a transaction and must be handled separately.
+
+Rules:
+
+1. Add columns as nullable or with defaults; do not rewrite a large table in one step.
+2. Add new tables/indexes before the application depends on them.
+3. Keep a forward migration for every change; do not edit an already-applied migration.
+4. Run the migration on a restored copy first.
+5. Record the migration filename, checksum, target, and result.
+
+## Restore evidence log
+
+| Date | Source | Target | Rows checked | Result | Operator |
+|---|---|---|---|---|---|
+| 2026-12-04 | `devsecops` logical dump | `devsecops_restore_test` | workspaces 2, findings 57, audit 89 | PASS | Hermes local drill |
+
+## Known gaps
+
+- No automated WAL/PITR or cross-region backup.
+- No object-storage restore script yet.
+- No scheduled backup job in `compose.prod.yml`; use an external scheduler or add a backup sidecar.
+- The restore script intentionally requires `RESTORE_CONFIRM=YES`; never remove that guard.

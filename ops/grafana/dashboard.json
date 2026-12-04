@@ -1,0 +1,75 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Requests by status",
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total[5m])) by (status)",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 latency by route",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, route))",
+          "legendFormat": "{{route}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }
+    },
+    {
+      "type": "stat",
+      "title": "Database up",
+      "targets": [{ "expr": "db_up" }],
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 8 }
+    },
+    {
+      "type": "timeseries",
+      "title": "DB pool",
+      "targets": [
+        {
+          "expr": "db_pool_connections",
+          "legendFormat": "{{state}}"
+        }
+      ],
+      "gridPos": { "h": 4, "w": 8, "x": 4, "y": 8 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Cron success age (seconds)",
+      "targets": [
+        {
+          "expr": "time() - cron_last_success_timestamp_seconds",
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Connector probe outcomes",
+      "targets": [
+        {
+          "expr": "sum(increase(connector_probe_total[15m])) by (status)",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 }
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["devsecops-hub"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "title": "DevSecOps Hub / Core",
+  "uid": "devsecops-hub-core",
+  "version": 1
+}

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     serverless_mode: bool = False
     use_in_memory_auth: bool = False
     cron_secret: str = ""
+    metrics_token: str = ""
+    maintenance_mode: bool = False
 
     # InsForge Hybrid Auth, Managed Postgres & Private Storage
     insforge_url: str = ""

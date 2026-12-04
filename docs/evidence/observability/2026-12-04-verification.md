@@ -1,0 +1,103 @@
+# Wave 1 verification: observability and backup/restore
+
+Date: 2026-12-04. Baseline before this batch: `a1a56b4`.
+
+## What shipped
+
+### Observability
+
+- `GET /metrics` Prometheus text endpoint with optional `METRICS_TOKEN` Bearer guard.
+- `http_requests_total{method,route,status}` and `http_request_duration_seconds` histogram.
+- `db_up` and `db_pool_connections{state}` gauges.
+- `connector_probe_total{provider,status}` counter from the Jenkins health loop.
+- `cron_runs_total{job,status}`, `cron_duration_seconds`, and
+  `cron_last_success_timestamp_seconds{job}` for retention, evidence, and automation cron.
+- `GET /api/v1/status` with version, uptime, maintenance flag, and DB component.
+- `MAINTENANCE_MODE` blocks mutations except auth, ingest, webhooks, cron, health, metrics, status.
+- `ops/prometheus/alerts.yml` and `ops/grafana/dashboard.json`.
+- Runbooks: `docs/runbooks/observability.md`, `docs/runbooks/backup-restore.md`.
+
+### Backup and restore
+
+- `scripts/backup_postgres.sh`: `pg_dump -Fc`, checksum, optional AES-256-CBC encryption,
+  retention.
+- `scripts/restore_postgres.sh`: checksum verification, `RESTORE_CONFIRM=YES` guard, Docker or
+  native restore, row-count verification.
+- `scripts/migration_dry_run.sh`: applies a migration in `BEGIN`/`ROLLBACK` on a disposable DB.
+
+## Evidence
+
+### Tests
+
+```text
+pytest tests/test_observability.py -q
+3 passed
+
+pytest -q
+230 passed, 355 warnings in 87.78s
+```
+
+The observability tests assert:
+
+- `/metrics` contains `http_requests_total` for `/health`.
+- `db_up 1` is exposed.
+- `/metrics` returns `401` without the Bearer token when `METRICS_TOKEN` is set.
+- `/api/v1/status` reports `ok`, `database=up`, and `maintenance=false`.
+- `MAINTENANCE_MODE` returns `503` with `Retry-After: 60` for a mutation.
+
+### Backup
+
+```text
+backup=scratch/backups/devsecops-20261204T170748Z.dump
+size_bytes=138666
+sha256=f91540247bccb460004c922a1f5b2246bb5800f30e8dab712eb308afe90c3717
+```
+
+### Restore drill
+
+Restored into a disposable `devsecops_restore_test` database:
+
+```text
+restore_complete container=dsh-pg target=devsecops_restore_test
+ workspaces | 2
+ findings   | 57
+ audit_logs | 89
+```
+
+Source database returned the same counts: `2 | 57 | 89`. The test database was dropped after
+verification.
+
+### Migration dry-run
+
+```text
+dry_run file=migrations/20261202150000_automation-and-approvals.sql
+target=devsecops_migration_test
+BEGIN
+CREATE TABLE
+CREATE INDEX
+CREATE TABLE
+CREATE INDEX
+ROLLBACK
+dry_run_ok
+```
+
+`to_regclass('public.automation_rules')` was `NULL` after the rollback, confirming the migration
+did not persist.
+
+## Honest gaps
+
+- No Prometheus server or Alertmanager is running in this environment; the rules and dashboard are
+  files, not a fired alert.
+- Metrics are per process and reset on restart.
+- No distributed tracing yet.
+- The backup covers PostgreSQL only; the SARIF/SBOM object-storage bucket still needs a separate
+  backup/restore procedure.
+- No scheduled backup job in `compose.prod.yml`; use an external scheduler or add a sidecar.
+- No game day or status-page UI yet.
+
+## Next
+
+1. Run Prometheus + Alertmanager locally against `/metrics`, verify two alerts fire.
+2. Add object-storage backup/restore.
+3. Add backup schedule to deployment (sidecar or external cron).
+4. Then start the performance baseline for Wave 2.

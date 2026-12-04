@@ -10,14 +10,15 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthContext
 from app.core.config import settings
-from app.core.database import check_db_health, dispose_engine, get_db
+from app.core.database import check_db_health, dispose_engine, get_db, get_engine
+from app.core.metrics import inc_counter, normalize_route, observe_histogram, record_request, render_metrics, set_gauge
 from app.core.rbac import Permission, require_permission
 from app.core.webhook_auth import DeliveryDeduplicator, WebhookAuthError, verify_ci_webhook
 from app.routes.attestations import router as attestations_router
@@ -51,6 +52,17 @@ from app.services.storage_service import SarifPayloadTooLargeError
 logger = logging.getLogger(__name__)
 _SAFE_SCANNER_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
 _ci_delivery_dedup = DeliveryDeduplicator(ttl_seconds=3600)
+_APP_STARTED_AT = time.time()
+_MAINTENANCE_ALLOWED_PREFIXES = (
+    "/health",
+    "/metrics",
+    "/api/v1/status",
+    "/api/v1/health",
+    "/api/v1/auth",
+    "/api/v1/ingest",
+    "/api/v1/webhooks",
+    "/api/v1/cron",
+)
 
 
 @asynccontextmanager
@@ -101,9 +113,34 @@ app.add_middleware(
 
 @app.middleware("http")
 async def server_timing_middleware(request: Request, call_next):
+    if (
+        settings.maintenance_mode
+        and request.method not in {"GET", "HEAD", "OPTIONS"}
+        and not request.url.path.startswith(_MAINTENANCE_ALLOWED_PREFIXES)
+    ):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Maintenance mode is active", "request_id": uuid4().hex},
+            headers={"Retry-After": "60"},
+        )
     start = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        record_request(
+            method=request.method,
+            route=normalize_route(request),
+            status=500,
+            duration_seconds=time.perf_counter() - start,
+        )
+        raise
     dur_ms = round((time.perf_counter() - start) * 1000.0, 2)
+    record_request(
+        method=request.method,
+        route=normalize_route(request),
+        status=response.status_code,
+        duration_seconds=time.perf_counter() - start,
+    )
     existing_timing = response.headers.get("server-timing")
     metric = f"app;dur={dur_ms}"
     response.headers["Server-Timing"] = f"{existing_timing}, {metric}" if existing_timing else metric
@@ -166,6 +203,27 @@ class SarifIngestRequest(BaseModel):
         return cleaned
 
 
+@app.get("/metrics", include_in_schema=False)
+async def metrics_endpoint(request: Request, db: AsyncSession = Depends(get_db)) -> PlainTextResponse:
+    expected = settings.metrics_token.strip()
+    if expected:
+        provided = request.headers.get("authorization", "").strip()
+        if not provided.lower().startswith("bearer ") or not hmac.compare_digest(
+            provided[7:].strip(), expected
+        ):
+            raise HTTPException(status_code=401, detail="Unauthorized metrics request")
+    db_ok = await check_db_health(db)
+    set_gauge("db_up", 1 if db_ok else 0)
+    try:
+        pool = get_engine().pool
+        set_gauge("db_pool_connections", pool.checkedout(), state="checkedout")
+        set_gauge("db_pool_connections", pool.size(), state="size")
+        set_gauge("db_pool_connections", pool.overflow(), state="overflow")
+    except Exception:
+        pass
+    return PlainTextResponse(render_metrics(), media_type="text/plain; version=0.0.4")
+
+
 @app.get("/health")
 @app.get("/api/v1/health/live")
 async def health_live() -> dict[str, str]:
@@ -184,6 +242,19 @@ async def health_ready(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
     return {"status": "ok", "service": settings.app_name, "database": "connected"}
 
 
+@app.get("/api/v1/status")
+async def status_endpoint(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    db_ok = await check_db_health(db)
+    return {
+        "status": "degraded" if not db_ok else "ok",
+        "service": settings.app_name,
+        "version": app.version,
+        "uptime_seconds": round(time.time() - _APP_STARTED_AT, 2),
+        "maintenance": bool(settings.maintenance_mode),
+        "components": {"database": "up" if db_ok else "down"},
+    }
+
+
 @app.get("/api/v1/cron/retention")
 async def cron_sarif_retention(
     request: Request,
@@ -196,6 +267,7 @@ async def cron_sarif_retention(
         raise HTTPException(status_code=401, detail="Unauthorized cron request")
 
     ws_ids = list((await db.execute(select(Workspace.id))).scalars().all())
+    started = time.perf_counter()
     results: list[dict[str, Any]] = []
     for ws_id in ws_ids:
         summary = await run_sarif_retention_cleanup(
@@ -206,6 +278,14 @@ async def cron_sarif_retention(
             actor_type="system",
         )
         results.append(summary)
+    observe_histogram(
+        "cron_duration_seconds",
+        time.perf_counter() - started,
+        (0.1, 0.5, 1.0, 5.0, 15.0, 60.0),
+        job="retention",
+    )
+    inc_counter("cron_runs_total", job="retention", status="ok")
+    set_gauge("cron_last_success_timestamp_seconds", time.time(), job="retention")
     return {"status": "ok", "workspaces_processed": len(results), "results": results}
 
 

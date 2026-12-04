@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.metrics import inc_counter
 from app.core.ssrf import safe_request
 from app.models.domain import CIConnection
 from app.services.connectors_service import _private_http_allowed
@@ -53,6 +54,7 @@ async def probe_jenkins_connector(
     row.last_health_checked_at = utcnow()
     row.last_error_sanitized = error
     row.updated_at = utcnow()
+    inc_counter("connector_probe_total", status=status, provider="jenkins")
     return status
 
 
