@@ -66,6 +66,10 @@ smoke_ok base=http://127.0.0.1:8000
 `scripts/secret_scan.sh` returned `secret_scan_ok` on tracked files (tests/docs/examples excluded
 from the high-confidence pattern scan).
 
+## Jenkins
+
+Build #85 SUCCESS on `c5de8be6f3ac31f435ed7758d31fd3fcfe39d0dd`, duration 151727 ms.
+
 ## Honest gaps
 
 - The `/dashboard/platform` page was typechecked and built, but not browser-smoked with a real
