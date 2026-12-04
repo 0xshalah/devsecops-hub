@@ -84,16 +84,49 @@ dry_run_ok
 `to_regclass('public.automation_rules')` was `NULL` after the rollback, confirming the migration
 did not persist.
 
+### Prometheus rule tests
+
+```text
+docker run --rm --entrypoint promtool ... prom/prometheus:v2.55.1 test rules alerts.test.yml
+SUCCESS
+```
+
+All five tested alerts matched expected labels and annotations: backend down, DB down, high error
+rate, cron stale, and connector auth errors.
+
+### Live Prometheus / Alertmanager drill
+
+- Prometheus target `devsecops-hub` scraped `/metrics` as `up`.
+- Eight rule groups loaded from `ops/prometheus/alerts.yml`.
+- Backend stopped for >2 minutes: `DevSecOpsHubDown` reached `firing` and appeared in Alertmanager
+  as `active`.
+- Backend restarted with the database stopped: `db_up 0`, `DevSecOpsHubDatabaseDown` reached
+  `firing` and appeared in Alertmanager as `active`.
+- Database restarted: `db_up 1`; both alerts cleared from Prometheus after the configured hold.
+- A temporary Prometheus instance was used for the drill because the local Docker bridge could not
+  reach the host; the committed config keeps `host.docker.internal` for normal Docker Desktop use.
+
+### Object storage script dry-run
+
+A synthetic manifest with one 11-byte object passed checksum and dry-run validation:
+
+```text
+would_restore bucket=bucket key=obj.bin bytes=11
+objects=1 dry_run=True
+```
+
+No live InsForge bucket was available in this environment.
+
 ## Honest gaps
 
-- No Prometheus server or Alertmanager is running in this environment; the rules and dashboard are
-  files, not a fired alert.
+- The Prometheus/Alertmanager stack was run for the drill, but it is not a persistent production
+  deployment here; the rules and dashboard are committed as files.
 - Metrics are per process and reset on restart.
 - No distributed tracing yet.
-- The backup covers PostgreSQL only; the SARIF/SBOM object-storage bucket still needs a separate
-  backup/restore procedure.
+- The backup covers PostgreSQL; the SARIF/SBOM object-storage scripts exist but have not been run
+  against a live InsForge bucket in this environment.
 - No scheduled backup job in `compose.prod.yml`; use an external scheduler or add a sidecar.
-- No game day or status-page UI yet.
+- No status-page UI or game day yet.
 
 ## Jenkins
 

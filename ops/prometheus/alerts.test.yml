@@ -1,0 +1,81 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="devsecops-hub"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DevSecOpsHubDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: devsecops-hub
+            exp_annotations:
+              summary: "DevSecOps Hub backend is down"
+              runbook: "docs/runbooks/observability.md#backend-down"
+
+  - interval: 1m
+    input_series:
+      - series: 'db_up'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DevSecOpsHubDatabaseDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "Database readiness probe is failing"
+              runbook: "docs/runbooks/observability.md#database-down"
+
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{status="500"}'
+        values: '1+1x30'
+      - series: 'http_requests_total{status="200"}'
+        values: '1+1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DevSecOpsHubHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "More than 5% of requests return 5xx"
+              runbook: "docs/runbooks/observability.md#high-error-rate"
+
+  - interval: 1m
+    input_series:
+      - series: 'cron_last_success_timestamp_seconds{job="automation"}'
+        values: '-1000x25'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DevSecOpsHubCronStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: automation
+            exp_annotations:
+              summary: "Cron job automation has not succeeded in 15 minutes"
+              runbook: "docs/runbooks/observability.md#cron-stale"
+
+  - interval: 1m
+    input_series:
+      - series: 'connector_probe_total{status="auth_error",provider="jenkins"}'
+        values: '0+2x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DevSecOpsHubConnectorAuthErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              status: auth_error
+              provider: jenkins
+            exp_annotations:
+              summary: "A Jenkins connector is failing authentication"
+              runbook: "docs/runbooks/observability.md#connector-auth-error"

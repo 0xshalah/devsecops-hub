@@ -37,6 +37,34 @@ The script writes `*.dump`, a `.sha256`, prints size and checksum, and deletes a
 - [ ] A restore drill has been run on a disposable database.
 - [ ] Failure of the backup job produces an alert.
 
+## Object storage backup
+
+The SQL dump does not contain SARIF/SBOM objects. Use the database keys to back up the configured
+InsForge bucket:
+
+```bash
+python scripts/backup_storage.py --out backups/storage
+python scripts/backup_storage.py --out backups/storage --limit 100   # smoke run
+```
+
+The script writes objects plus `manifest.json` with bucket, key, size, and SHA-256. It reads keys
+from `scan_runs.sarif_storage_key` and `sbom_documents.storage_key`.
+
+Restore without writing:
+
+```bash
+python scripts/restore_storage.py --from backups/storage --dry-run
+```
+
+Restore for real:
+
+```bash
+python scripts/restore_storage.py --from backups/storage
+```
+
+The restore verifies each checksum before uploading. It does not delete objects that are missing
+from the backup; do that deliberately, never by default.
+
 ## Restore drill
 
 Create a disposable database, restore, compare counts, then drop the database.
@@ -100,6 +128,7 @@ Rules:
 ## Known gaps
 
 - No automated WAL/PITR or cross-region backup.
-- No object-storage restore script yet.
+- Object-storage backup/restore is scripted but has not been exercised against a live InsForge
+  bucket in this environment.
 - No scheduled backup job in `compose.prod.yml`; use an external scheduler or add a backup sidecar.
 - The restore script intentionally requires `RESTORE_CONFIRM=YES`; never remove that guard.

@@ -1,0 +1,11 @@
+route:
+  receiver: default
+  group_by: ["alertname", "severity"]
+  group_wait: 5s
+  group_interval: 30s
+  repeat_interval: 4h
+
+receivers:
+  - name: default
+    # Local drill receiver: alerts are visible in Alertmanager UI/API but not emailed.
+    webhook_configs: []

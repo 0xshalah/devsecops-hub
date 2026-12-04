@@ -216,9 +216,11 @@ async def metrics_endpoint(request: Request, db: AsyncSession = Depends(get_db))
     set_gauge("db_up", 1 if db_ok else 0)
     try:
         pool = get_engine().pool
-        set_gauge("db_pool_connections", pool.checkedout(), state="checkedout")
-        set_gauge("db_pool_connections", pool.size(), state="size")
-        set_gauge("db_pool_connections", pool.overflow(), state="overflow")
+        checkedout = pool.checkedout()
+        size = pool.size()
+        set_gauge("db_pool_connections", checkedout, state="checkedout")
+        set_gauge("db_pool_connections", size, state="size")
+        set_gauge("db_pool_connections", max(0, size - checkedout), state="available")
     except Exception:
         pass
     return PlainTextResponse(render_metrics(), media_type="text/plain; version=0.0.4")

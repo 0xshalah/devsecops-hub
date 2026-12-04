@@ -572,16 +572,20 @@ Aturan:
 Wave 1 already has a verified core:
 
 - O1: partial. `/metrics`, request/DB/cron/connector series, `/api/v1/status`, maintenance mode,
-  alert rules, dashboard, and runbook are shipped. No Prometheus/Alertmanager running yet.
+  alert rules, dashboard, and runbook are shipped. Prometheus/Alertmanager were run only for a
+  temporary local drill.
 - O2: partial. Request metrics and pool/connector/cron signals exist; distributed tracing and
   real dashboards are not installed.
-- O3: partial. Alert rules are written; no alert has fired in this environment.
+- O3: partial. Alert rules are unit-tested with promtool; `DevSecOpsHubDown` and
+  `DevSecOpsHubDatabaseDown` fired in a live local Prometheus/Alertmanager drill. No persistent
+  production Alertmanager deployment yet.
 - O4: partial. Status endpoint and maintenance mode exist; no status page UI or game day.
 - D1: partial. Backup script, checksum, encryption, retention, and a real local backup pass.
 - D2: partial. Restore drill passed with matching counts; tenant-scoped restore UI/procedure is
   still manual.
 - D3: partial. Migration dry-run script and a rolled-back migration pass; expand/contract policy is
   documented but not enforced in CI.
-- D4: not started. DR game day and object-storage restore are still open.
+- D4: not started. DR game day is still open. Object-storage backup/restore scripts exist but have
+  not run against a live InsForge bucket.
 
 Evidence: `docs/evidence/observability/2026-12-04-verification.md`.
