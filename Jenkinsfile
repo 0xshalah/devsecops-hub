@@ -117,7 +117,7 @@ pipeline {
 
     stage('Secret scan') {
       steps {
-        script { runCmd('bash scripts/secret_scan.sh') }
+        script { runCmd('node scripts/secret_scan.mjs') }
       }
     }
 
