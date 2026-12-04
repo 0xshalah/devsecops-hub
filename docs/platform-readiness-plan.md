@@ -579,13 +579,14 @@ Wave 1 already has a verified core:
 - O3: partial. Alert rules are unit-tested with promtool; `DevSecOpsHubDown` and
   `DevSecOpsHubDatabaseDown` fired in a live local Prometheus/Alertmanager drill. No persistent
   production Alertmanager deployment yet.
-- O4: partial. Status endpoint and maintenance mode exist; no status page UI or game day.
+- O4: partial. A public `/status` page exists and was rendered in EN/ID. A scheduled game day is
+  still open; the local DR drill covers logical restore only.
 - D1: partial. Backup script, checksum, encryption, retention, and a real local backup pass.
 - D2: partial. Restore drill passed with matching counts; tenant-scoped restore UI/procedure is
   still manual.
 - D3: partial. Migration dry-run script and a rolled-back migration pass; expand/contract policy is
   documented but not enforced in CI.
-- D4: not started. DR game day is still open. Object-storage backup/restore scripts exist but have
-  not run against a live InsForge bucket.
+- D4: partial. `scripts/dr_drill.sh` performed a real local backup/restore/count check and dropped
+  the drill database. A full DR game day with a network/primary failover is still open.
 
 Evidence: `docs/evidence/observability/2026-12-04-verification.md`.

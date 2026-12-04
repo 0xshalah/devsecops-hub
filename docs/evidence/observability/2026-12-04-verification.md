@@ -117,6 +117,32 @@ objects=1 dry_run=True
 
 No live InsForge bucket was available in this environment.
 
+### DR drill
+
+`scripts/dr_drill.sh` created a throwaway database, restored the latest dump, compared core row
+counts, and dropped the database:
+
+```text
+source_counts=2,57,89
+drill_counts=2,57,89
+dr_drill_ok
+```
+
+This is a local logical-restore drill, not a network or primary-host failover.
+
+### Status page
+
+`/status` is a public, server-rendered page. It reads `/api/v1/status` with no auth and renders
+`Operational`/`Operasional` plus database, maintenance, uptime, and version. Verified with:
+
+```text
+status_page:200
+Service status
+Operational
+```
+
+With `dsh_locale=id` it rendered `Status layanan` and `Operasional`.
+
 ## Honest gaps
 
 - The Prometheus/Alertmanager stack was run for the drill, but it is not a persistent production
@@ -125,8 +151,9 @@ No live InsForge bucket was available in this environment.
 - No distributed tracing yet.
 - The backup covers PostgreSQL; the SARIF/SBOM object-storage scripts exist but have not been run
   against a live InsForge bucket in this environment.
-- No scheduled backup job in `compose.prod.yml`; use an external scheduler or add a sidecar.
-- No status-page UI or game day yet.
+- The backup sidecar is defined in `compose.prod.yml`, but it was not started here because
+  `.env.prod` is not present in this workspace.
+- No scheduled game day; the local DR drill covers logical restore, not primary/network failover.
 
 ## Jenkins
 

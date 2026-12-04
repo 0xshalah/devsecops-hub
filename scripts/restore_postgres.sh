@@ -49,7 +49,7 @@ if [[ "$ARCHIVE" == *.enc ]]; then
   ARCHIVE="$TMP"
 fi
 
-cleanup() { [[ -n "$TMP" ]] && rm -f "$TMP"; }
+cleanup() { if [[ -n "$TMP" ]]; then rm -f "$TMP"; fi; }
 trap cleanup EXIT
 
 if [[ -n "${RESTORE_DOCKER_CONTAINER:-}" ]]; then
@@ -58,7 +58,11 @@ if [[ -n "${RESTORE_DOCKER_CONTAINER:-}" ]]; then
     echo "TARGET_PGDATABASE is required with RESTORE_DOCKER_CONTAINER" >&2
     exit 2
   fi
-  docker cp "$ARCHIVE" "$RESTORE_DOCKER_CONTAINER:/tmp/dsh_restore.dump"
+  DOCKER_ARCHIVE="$ARCHIVE"
+  if command -v cygpath >/dev/null 2>&1; then
+    DOCKER_ARCHIVE="$(cygpath -w "$ARCHIVE")"
+  fi
+  docker cp "$DOCKER_ARCHIVE" "$RESTORE_DOCKER_CONTAINER:/tmp/dsh_restore.dump"
   docker exec "$RESTORE_DOCKER_CONTAINER" pg_restore -U "${PGUSER:-postgres}" --clean --if-exists --no-owner --no-privileges \
     --dbname "$TARGET_DB" /tmp/dsh_restore.dump
   docker exec "$RESTORE_DOCKER_CONTAINER" rm -f /tmp/dsh_restore.dump

@@ -65,6 +65,21 @@ python scripts/restore_storage.py --from backups/storage
 The restore verifies each checksum before uploading. It does not delete objects that are missing
 from the backup; do that deliberately, never by default.
 
+## Scheduled backup sidecar
+
+`compose.prod.yml` includes a `backup` service based on `postgres:16`. It runs
+`scripts/backup_postgres.sh` every `BACKUP_INTERVAL_SECONDS` (default 86400) and writes to the
+`backup_data` volume. Set `DATABASE_URL` in `.env.prod`; the script also accepts
+`BACKUP_RETENTION_DAYS` and `BACKUP_ENCRYPTION_PASSPHRASE`.
+
+```bash
+docker compose -f compose.prod.yml up -d backup
+docker compose -f compose.prod.yml logs -f backup
+```
+
+A failed run is logged but does not kill the loop; the next interval retries. Alert on the backup
+job's absence separately, because a silent failed backup is worse than a noisy one.
+
 ## Restore drill
 
 Create a disposable database, restore, compare counts, then drop the database.
@@ -130,5 +145,6 @@ Rules:
 - No automated WAL/PITR or cross-region backup.
 - Object-storage backup/restore is scripted but has not been exercised against a live InsForge
   bucket in this environment.
-- No scheduled backup job in `compose.prod.yml`; use an external scheduler or add a backup sidecar.
+- The backup sidecar is defined in `compose.prod.yml`; it still needs a real `.env.prod` and a
+  restore test against the production target.
 - The restore script intentionally requires `RESTORE_CONFIRM=YES`; never remove that guard.
