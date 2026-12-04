@@ -92,3 +92,10 @@ notification channel secrets, which config export never contains.
 - Existing connector edit still works without re-entering the token.
 - Jenkins preset leads to a successful probe against a local Jenkins.
 - No credential is written to logs, audit metadata, or responses.
+
+## Next
+
+Platform-level sectors (observability, backup/DR, performance, enterprise IAM, data governance,
+integration lifecycle, release engineering, security assurance, accessibility, API platform,
+AI/MCP governance, commercial controls) are mapped in
+`docs/platform-readiness-plan.md`.
