@@ -95,6 +95,10 @@ did not persist.
 - No scheduled backup job in `compose.prod.yml`; use an external scheduler or add a sidecar.
 - No game day or status-page UI yet.
 
+## Jenkins
+
+Build #80 SUCCESS on `787bb9fb520617932ca0014f3d1b5c64b33158a0`, duration 152603 ms.
+
 ## Next
 
 1. Run Prometheus + Alertmanager locally against `/metrics`, verify two alerts fire.
