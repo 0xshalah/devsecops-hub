@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.metrics import add_gauge, normalize_route, record_request
+from app.core.tracing import finish_trace, format_traceparent, start_trace
 
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 LOG_CTX_KEY = "dsh.log_ctx"
@@ -86,6 +87,7 @@ def _emit_access_log(
 ) -> None:
     payload = {
         "request_id": log_ctx.get("request_id"),
+        "trace_id": log_ctx.get("trace_id"),
         "method": method,
         "route": route,
         "status": status,
@@ -98,8 +100,15 @@ def _emit_access_log(
 
 async def observe_request(request: Request, call_next: Any) -> Any:
     request_id = resolve_request_id(request)
+    trace, trace_token = start_trace(
+        method=request.method,
+        route=normalize_route(request),
+        traceparent=request.headers.get("traceparent"),
+    )
     log_ctx: dict[str, Any] = {
         "request_id": request_id,
+        "trace_id": trace.trace_id,
+        "traceparent": format_traceparent(trace),
         "workspace_id": None,
         "actor_type": "anonymous",
     }
@@ -121,7 +130,16 @@ async def observe_request(request: Request, call_next: Any) -> Any:
             response = await call_next(request)
     except Exception:
         elapsed = time.perf_counter() - start
+        dur_ms = round(elapsed * 1000.0, 2)
         route = normalize_route(request)
+        finish_trace(
+            trace,
+            trace_token,
+            workspace_id=log_ctx.get("workspace_id"),
+            route=route,
+            status=500,
+            duration_ms=dur_ms,
+        )
         record_request(
             method=request.method,
             route=route,
@@ -133,7 +151,7 @@ async def observe_request(request: Request, call_next: Any) -> Any:
             method=request.method,
             route=route,
             status=500,
-            duration_ms=round(elapsed * 1000.0, 2),
+            duration_ms=dur_ms,
         )
         raise
     finally:
@@ -142,6 +160,14 @@ async def observe_request(request: Request, call_next: Any) -> Any:
     elapsed = time.perf_counter() - start
     dur_ms = round(elapsed * 1000.0, 2)
     route = normalize_route(request)
+    finish_trace(
+        trace,
+        trace_token,
+        workspace_id=log_ctx.get("workspace_id"),
+        route=route,
+        status=response.status_code,
+        duration_ms=dur_ms,
+    )
     record_request(
         method=request.method,
         route=route,
@@ -156,6 +182,7 @@ async def observe_request(request: Request, call_next: Any) -> Any:
         duration_ms=dur_ms,
     )
     response.headers["X-Request-ID"] = request_id
+    response.headers["traceparent"] = format_traceparent(trace)
     existing_timing = response.headers.get("server-timing")
     metric = f"app;dur={dur_ms}"
     response.headers["Server-Timing"] = f"{existing_timing}, {metric}" if existing_timing else metric

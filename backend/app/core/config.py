@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     metrics_token: str = ""
     maintenance_mode: bool = False
     mcp_enabled: bool = True
+    trace_sample_rate: float = 1.0
+    trace_buffer_size: int = 1000
 
     # InsForge Hybrid Auth, Managed Postgres & Private Storage
     insforge_url: str = ""

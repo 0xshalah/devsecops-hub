@@ -160,6 +160,77 @@ def _render_lines() -> list[str]:
     return lines
 
 
+def _histogram_quantile(bucket_counts: list[int], total: int, q: float) -> float:
+    if total <= 0:
+        return 0.0
+    rank = q * total
+    prev_bound = 0.0
+    prev_count = 0
+    for bound, count in zip(HTTP_BUCKETS, bucket_counts):
+        if count >= rank:
+            delta = count - prev_count
+            fraction = (rank - prev_count) / delta if delta > 0 else 0.0
+            return prev_bound + (bound - prev_bound) * fraction
+        prev_bound = bound
+        prev_count = count
+    return HTTP_BUCKETS[-1]
+
+
+def route_latency_summary() -> dict[str, Any]:
+    with _LOCK:
+        counts = dict(_http_counts)
+        buckets = dict(_http_buckets)
+        totals = dict(_http_total)
+
+    per_route_total: dict[str, int] = defaultdict(int)
+    per_route_5xx: dict[str, int] = defaultdict(int)
+    per_route_buckets: dict[str, list[int]] = defaultdict(lambda: [0] * len(HTTP_BUCKETS))
+    all_buckets = [0] * len(HTTP_BUCKETS)
+
+    for (_method, route, status), count in counts.items():
+        if status.startswith("5"):
+            per_route_5xx[route] += count
+
+    for (method, route), total in totals.items():
+        per_route_total[route] += total
+        rb = per_route_buckets[route]
+        for idx, b in enumerate(HTTP_BUCKETS):
+            v = buckets.get((method, route, b), 0)
+            rb[idx] += v
+            all_buckets[idx] += v
+
+    routes_out: list[dict[str, Any]] = []
+    grand_total = 0
+    grand_5xx = 0
+    for route in sorted(per_route_total):
+        total = per_route_total[route]
+        err_5xx = per_route_5xx.get(route, 0)
+        grand_total += total
+        grand_5xx += err_5xx
+        rb = per_route_buckets[route]
+        routes_out.append(
+            {
+                "route": route,
+                "count": total,
+                "p50_ms": round(_histogram_quantile(rb, total, 0.50) * 1000.0, 2),
+                "p95_ms": round(_histogram_quantile(rb, total, 0.95) * 1000.0, 2),
+                "error_rate": round(err_5xx / total, 6) if total > 0 else 0.0,
+            }
+        )
+
+    return {
+        "window": "process_lifetime",
+        "totals": {
+            "total_requests": grand_total,
+            "total_5xx": grand_5xx,
+            "error_rate": round(grand_5xx / grand_total, 6) if grand_total > 0 else 0.0,
+            "p50_ms": round(_histogram_quantile(all_buckets, grand_total, 0.50) * 1000.0, 2),
+            "p95_ms": round(_histogram_quantile(all_buckets, grand_total, 0.95) * 1000.0, 2),
+        },
+        "routes": routes_out,
+    }
+
+
 def render_metrics() -> str:
     return "\n".join(_render_lines()) + "\n"
 

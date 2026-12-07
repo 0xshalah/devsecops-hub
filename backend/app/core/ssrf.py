@@ -8,6 +8,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.core.tracing import http_client_span
+
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 ResolverFn = Callable[[str, int], list[str]]
@@ -206,17 +208,19 @@ async def safe_request(
     extensions = dict(kwargs.pop("extensions", None) or {})
     if target.scheme == "https":
         extensions["sni_hostname"] = target.hostname
-    if client is not None:
-        # Shared client: the caller needs the same cookie jar across calls (e.g. a Jenkins CSRF crumb
-        # is bound to the session that requested it). URL validation still runs on every call.
-        resp = await client.request(
-            method, target.pinned_url, headers=req_headers, extensions=extensions, **kwargs
-        )
-    else:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as own_client:
-            resp = await own_client.request(
+    with http_client_span(method=method, peer_name=target.hostname) as span_attrs:
+        if client is not None:
+            # Shared client: the caller needs the same cookie jar across calls (e.g. a Jenkins CSRF crumb
+            # is bound to the session that requested it). URL validation still runs on every call.
+            resp = await client.request(
                 method, target.pinned_url, headers=req_headers, extensions=extensions, **kwargs
             )
-    if 300 <= resp.status_code < 400:
-        raise SSRFBlockedError(f"Redirect blocked by SSRF policy (HTTP {resp.status_code})")
-    return resp
+        else:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as own_client:
+                resp = await own_client.request(
+                    method, target.pinned_url, headers=req_headers, extensions=extensions, **kwargs
+                )
+        span_attrs["http.status_code"] = resp.status_code
+        if 300 <= resp.status_code < 400:
+            raise SSRFBlockedError(f"Redirect blocked by SSRF policy (HTTP {resp.status_code})")
+        return resp

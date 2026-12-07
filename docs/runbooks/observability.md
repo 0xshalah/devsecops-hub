@@ -10,7 +10,9 @@
 | Metrics | `GET /metrics` | Prometheus text; optional Bearer token via `METRICS_TOKEN` |
 | Request timing | `Server-Timing` response header | Per request, useful for a single trace |
 | Request ID | `X-Request-ID` / logs | Use it to correlate an error response with logs |
-| Access log | `app.access` JSON stdout | Per-request contract with `request_id`, `workspace_id`, `actor_type`, `route`, `status`, `duration_ms` |
+| Correlation trace | `traceparent` + `/api/v1/platform/observability/traces` | W3C traceparent IDs with server, DB, and connector spans |
+| Latency summary | `GET /api/v1/platform/observability/summary` | Process-lifetime p50/p95 and 5xx error rate per route template |
+| Access log | `app.access` JSON stdout | Per-request contract with `request_id`, `trace_id`, `workspace_id`, `actor_type`, `route`, `status`, `duration_ms` |
 | Connector probes | `GET /metrics` series `connector_probe_total` | Jenkins background probes |
 
 Metrics are **per process**. If the backend runs with multiple workers, scrape every worker or put a
@@ -31,6 +33,19 @@ Rules enforced in `backend/app/core/request_context.py`:
 - `actor_type` is `human`, `mcp`, or `anonymous`; `workspace_id` is populated on authenticated workspace context resolution.
 - Request headers, cookies, Authorization bearers, SARIF bodies, and PII are never serialized into access logs.
 - Maintenance mode `503` and unhandled `500` responses pass through the same logging and metrics path.
+
+## Correlation tracing and latency summary
+
+Every request starts an in-process W3C `traceparent`-compatible correlation trace (`backend/app/core/tracing.py`):
+
+- Incoming valid `traceparent` headers preserve `trace_id`; responses echo `traceparent: 00-<trace_id>-<root_span_id>-01`.
+- SQLAlchemy `Engine` hooks record `db` spans with `db.system` and SQL keyword `db.operation` only (never statement SQL or bind parameters).
+- Outbound connector requests via `safe_request` record `http_client` spans with `http.method`, `net.peer.name`, and `http.status_code` only (never URL paths, query strings, or secrets).
+- Sampling is controlled by `TRACE_SAMPLE_RATE` (default `1.0`); `5xx` responses are always retained. Ring buffer capacity is bounded by `TRACE_BUFFER_SIZE` (default `1000`, max `200` spans per trace).
+- `GET /api/v1/platform/observability/traces` and `/traces/{trace_id}` require `audit:read` and enforce workspace isolation (returning `404` for other tenants).
+- `GET /api/v1/platform/observability/summary` requires `audit:read` and exposes process-lifetime route templates and aggregate p50/p95/error_rate only (no tenant-specific rows).
+
+**Limitations**: traces live in per-process memory, are lost on process restart, and are not exported via OTLP across processes. Replace or bridge to an OpenTelemetry collector before multi-node production scale.
 
 ## Prometheus scrape
 
@@ -106,7 +121,6 @@ Turn it off only after the database and migration checks are green.
 
 ## Known gaps
 
-- No distributed tracing yet; `Server-Timing` is per request only.
+- Tracing uses an in-process correlation ring buffer (lost on restart, no cross-service OTLP export).
 - No external alert delivery; Prometheus/Alertmanager must be supplied.
-- No status page UI; `/api/v1/status` is the machine-readable source.
 - Metrics are in-process and reset on restart.

@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.core.database import check_db_health, dispose_engine, get_db, get_engine
 from app.core.metrics import inc_counter, observe_histogram, record_pool_gauges, render_metrics, set_gauge
 from app.core.request_context import LOG_CTX_KEY, configure_access_logging, observe_request, resolve_request_id
+from app.core.tracing import install_db_tracing
 from app.core.rbac import Permission, require_permission
 from app.core.webhook_auth import DeliveryDeduplicator, WebhookAuthError, verify_ci_webhook
 from app.routes.attestations import router as attestations_router
@@ -34,6 +35,7 @@ from app.routes.metrics import router as metrics_router
 from app.routes.notifications import router as notifications_router
 from app.routes.views import router as views_router
 from app.routes.notifiers import router as notifiers_router
+from app.routes.observability import router as observability_router
 from app.routes.platform import router as platform_router
 from app.routes.profile import router as profile_router
 from app.routes.records import router as records_router
@@ -52,6 +54,7 @@ from app.services.storage_service import SarifPayloadTooLargeError
 
 logger = logging.getLogger(__name__)
 configure_access_logging()
+install_db_tracing()
 _SAFE_SCANNER_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
 _ci_delivery_dedup = DeliveryDeduplicator(ttl_seconds=3600)
 _APP_STARTED_AT = time.time()
@@ -88,6 +91,7 @@ app.include_router(mcp_tokens_router)
 app.include_router(notifications_router)
 app.include_router(views_router)
 app.include_router(notifiers_router)
+app.include_router(observability_router)
 app.include_router(platform_router)
 app.include_router(records_router)
 app.include_router(webhooks_router)
@@ -121,10 +125,13 @@ async def global_unhandled_exception_handler(request: Request, exc: Exception) -
         type(exc).__name__,
         exc_info=True,
     )
+    headers = {"X-Request-ID": request_id}
+    if isinstance(log_ctx, dict) and log_ctx.get("traceparent"):
+        headers["traceparent"] = str(log_ctx["traceparent"])
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error", "request_id": request_id},
-        headers={"X-Request-ID": request_id},
+        headers=headers,
     )
 
 
