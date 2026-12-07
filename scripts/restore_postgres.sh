@@ -62,10 +62,10 @@ if [[ -n "${RESTORE_DOCKER_CONTAINER:-}" ]]; then
   if command -v cygpath >/dev/null 2>&1; then
     DOCKER_ARCHIVE="$(cygpath -w "$ARCHIVE")"
   fi
-  docker cp "$DOCKER_ARCHIVE" "$RESTORE_DOCKER_CONTAINER:/tmp/dsh_restore.dump"
-  docker exec "$RESTORE_DOCKER_CONTAINER" pg_restore -U "${PGUSER:-postgres}" --clean --if-exists --no-owner --no-privileges \
+  MSYS_NO_PATHCONV=1 docker cp "$DOCKER_ARCHIVE" "$RESTORE_DOCKER_CONTAINER:/tmp/dsh_restore.dump"
+  MSYS_NO_PATHCONV=1 docker exec "$RESTORE_DOCKER_CONTAINER" pg_restore -U "${PGUSER:-postgres}" --clean --if-exists --no-owner --no-privileges \
     --dbname "$TARGET_DB" /tmp/dsh_restore.dump
-  docker exec "$RESTORE_DOCKER_CONTAINER" rm -f /tmp/dsh_restore.dump
+  MSYS_NO_PATHCONV=1 docker exec "$RESTORE_DOCKER_CONTAINER" rm -f /tmp/dsh_restore.dump
   echo "restore_complete container=$RESTORE_DOCKER_CONTAINER target=$TARGET_DB"
   docker exec "$RESTORE_DOCKER_CONTAINER" psql -U "${PGUSER:-postgres}" -d "$TARGET_DB" -v ON_ERROR_STOP=1 -c \
     "SELECT 'workspaces' AS table, count(*) FROM workspaces UNION ALL SELECT 'findings', count(*) FROM findings UNION ALL SELECT 'audit_logs', count(*) FROM audit_logs;"

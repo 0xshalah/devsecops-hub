@@ -126,6 +126,32 @@ RESTORE_DRY_RUN=1 RESTORE_DOCKER_CONTAINER=dsh-pg \
 bash scripts/restore_postgres.sh backups/devsecops-....dump
 ```
 
+## Tenant-scoped restore
+
+To restore or export a single workspace without exposing any other tenant's rows:
+
+```bash
+# Optional: pass an encrypted archive with BACKUP_ENCRYPTION_PASSPHRASE in env
+bash scripts/tenant_restore.sh <WORKSPACE_UUID> [backups/devsecops-....dump.enc]
+```
+
+What `scripts/tenant_restore.sh` guarantees:
+
+1. Refuses any target database name that does not start with `devsecops_tenant_restore_` (and never touches `devsecops`).
+2. Restores into a disposable database, executes `scripts/sql/tenant_prune.sql` (`session_replication_role = replica` for safe pruning, restored to `origin` before commit), and verifies every workspace-scoped table via `scripts/sql/tenant_verify.sql` (`target == source` and `foreign == 0`).
+3. Exports the pruned database to `backups/tenant-<ws8>-<stamp>.dump` (+ `.sha256`), re-imports that export into a second clean database, re-runs `tenant_verify.sql`, and drops both disposable databases on exit.
+
+### Non-tenant table policy (enforced by `backend/tests/test_tenant_tables.py`)
+
+| Table | Has `workspace_id` | Decision during tenant prune | Rationale |
+|---|---|---|---|
+| `public.workspaces` | No (`id` is workspace ID) | Keep only `id = target_ws` | Workspace root record |
+| `public.account_deletion_requests` | No (`user_id`) | Keep only users with membership in `target_ws` | User PII scoped via `workspace_memberships` |
+| `public.threat_intel_cache` | No | Keep | Public EPSS/CISA KEV cache with no tenant data |
+| `public.webhook_deliveries` | No | Delete all rows | Ephemeral anti-replay delivery hashes across tenants |
+| `auth.users` | No (external schema) | Keep only users with membership in `target_ws` | Prevents leaking other tenants' user accounts/emails |
+| `realtime.messages` | No (external schema) | Delete all rows | Ephemeral realtime broadcast buffer |
+
 ## Migration safety
 
 Before applying a migration to a real database:
