@@ -83,3 +83,13 @@ dr_drill_ok
 
 The script creates a disposable database, restores, compares counts, and drops the database on exit.
 It does not cover a real network failover, a lost primary, or a live InsForge bucket.
+
+## Local DR Game Day result (2026-12-08)
+
+Full DB + object-storage loss rehearsal executed against encrypted D1 backup `devsecops-20261207T182801Z.dump.enc`, secondary backend instance on port `8001`, and local storage stub (`scripts/dev/storage_stub.py`):
+
+- **T0 (disaster declared)**: `2026-12-07T18:51:01Z`
+- **T1 (encrypted DB restored into `devsecops_dr_gameday`)**: `2026-12-07T18:51:04Z` (`source_counts=2,57,89`, `dr_counts=2,57,89`)
+- **T2 (port 8001 backend smoke passed)**: `2026-12-07T18:51:07Z` (`smoke_ok`, **DB RTO = 6 seconds**)
+- **T3–T5 (storage backup -> complete wipe 404 -> dry-run -> restore -> SHA-256 verified)**: `2026-12-07T18:51:11Z` (**Total logical RTO = 10 seconds**)
+- **BLOCKED**: Full network/primary-host failover (single host) and live InsForge storage bucket (no service key in this environment). See `docs/evidence/waves/D4.md`.

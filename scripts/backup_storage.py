@@ -92,7 +92,7 @@ async def backup(out: Path, limit: int | None) -> int:
             {
                 "bucket": bucket,
                 "key": key,
-                "path": str(path.relative_to(out)),
+                "path": path.relative_to(out.resolve()).as_posix(),
                 "size_bytes": len(data),
                 "sha256": hashlib.sha256(data).hexdigest(),
             }
