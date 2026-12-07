@@ -1,0 +1,53 @@
+groups:
+  - name: devsecops-hub-slo-recording
+    rules:
+      - record: slo:api_error_ratio:rate5m
+        expr: |
+          (sum(rate(http_requests_total{status=~"5.."}[5m])) or vector(0))
+          /
+          clamp_min(sum(rate(http_requests_total[5m])), 0.001)
+
+      - record: slo:api_error_ratio:rate30m
+        expr: |
+          (sum(rate(http_requests_total{status=~"5.."}[30m])) or vector(0))
+          /
+          clamp_min(sum(rate(http_requests_total[30m])), 0.001)
+
+      - record: slo:api_error_ratio:rate1h
+        expr: |
+          (sum(rate(http_requests_total{status=~"5.."}[1h])) or vector(0))
+          /
+          clamp_min(sum(rate(http_requests_total[1h])), 0.001)
+
+      - record: slo:api_error_ratio:rate6h
+        expr: |
+          (sum(rate(http_requests_total{status=~"5.."}[6h])) or vector(0))
+          /
+          clamp_min(sum(rate(http_requests_total[6h])), 0.001)
+
+  - name: devsecops-hub-slo-alerts
+    rules:
+      # API availability SLO: 99.5% over 30d -> error budget = 0.005
+      - alert: DevSecOpsHubErrorBudgetFastBurn
+        expr: |
+          slo:api_error_ratio:rate1h > (14.4 * 0.005)
+          and
+          slo:api_error_ratio:rate5m > (14.4 * 0.005)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API 30d error budget burning >14.4x (fast burn)"
+          runbook: "docs/runbooks/observability.md#error-budget-burn"
+
+      - alert: DevSecOpsHubErrorBudgetSlowBurn
+        expr: |
+          slo:api_error_ratio:rate6h > (6 * 0.005)
+          and
+          slo:api_error_ratio:rate30m > (6 * 0.005)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API 30d error budget burning >6x (slow burn)"
+          runbook: "docs/runbooks/observability.md#error-budget-burn"

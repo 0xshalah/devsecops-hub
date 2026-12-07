@@ -104,6 +104,26 @@ Grafana. Both are baseline dashboards, not a replacement for an on-call rotation
 2. Rotate the API token if it expired; do not paste the token into chat or logs.
 3. Confirm the probe counter drops after a successful test.
 
+### Connector degraded
+1. Open Connectors and inspect recent probe errors for latency spikes or timeouts.
+2. Verify upstream CI controller reachability and TLS certificate validity.
+3. Confirm `connector_probe_total{status="degraded"}` stops increasing after recovery.
+
+### Server errors
+1. Query `app.access` JSON logs for `status: 500` and capture `request_id` and `trace_id`.
+2. Fetch `GET /api/v1/platform/observability/traces/{trace_id}` to pinpoint whether failure occurred in API, DB, or connector spans.
+3. Check `db_up` and recent deploys; roll back or enable `MAINTENANCE_MODE=true` if errors persist.
+
+### Cron failed
+1. Check `cron_runs_total{status="error"}` and `cron_last_failure_timestamp_seconds` to identify the failing job (`retention`, `evidence`, or `automation`).
+2. Correlate the failure timestamp with `app.access` and application error logs via `request_id`.
+3. Verify database health, storage connectivity, and secret configuration, then re-run the job manually and confirm `cron_last_success_timestamp_seconds` advances.
+
+### Error budget burn
+1. Refer to `docs/runbooks/slo.md` for current burn rate thresholds (`14.4x` fast burn / `6x` slow burn against the 99.5% 30-day API availability SLO).
+2. Treat `DevSecOpsHubErrorBudgetFastBurn` as a high-priority incident: mitigate active 5xx routes immediately.
+3. If the 30-day error budget is exhausted, trigger a feature freeze and prioritize reliability fixes until burn normalizes.
+
 ## Maintenance mode
 
 Set `MAINTENANCE_MODE=true` and restart the backend. Mutating requests return `503` with

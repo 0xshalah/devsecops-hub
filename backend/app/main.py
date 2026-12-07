@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import AuthContext
 from app.core.config import settings
 from app.core.database import check_db_health, dispose_engine, get_db, get_engine
-from app.core.metrics import inc_counter, observe_histogram, record_pool_gauges, render_metrics, set_gauge
+from app.core.metrics import cron_run, record_pool_gauges, render_metrics, set_gauge
 from app.core.request_context import LOG_CTX_KEY, configure_access_logging, observe_request, resolve_request_id
 from app.core.tracing import install_db_tracing
 from app.core.rbac import Permission, require_permission
@@ -227,26 +227,18 @@ async def cron_sarif_retention(
     if not expected or not provided or not hmac.compare_digest(provided, expected):
         raise HTTPException(status_code=401, detail="Unauthorized cron request")
 
-    ws_ids = list((await db.execute(select(Workspace.id))).scalars().all())
-    started = time.perf_counter()
-    results: list[dict[str, Any]] = []
-    for ws_id in ws_ids:
-        summary = await run_sarif_retention_cleanup(
-            db,
-            workspace_id=str(ws_id),
-            actor_id="vercel-cron",
-            actor_email="cron@system.local",
-            actor_type="system",
-        )
-        results.append(summary)
-    observe_histogram(
-        "cron_duration_seconds",
-        time.perf_counter() - started,
-        (0.1, 0.5, 1.0, 5.0, 15.0, 60.0),
-        job="retention",
-    )
-    inc_counter("cron_runs_total", job="retention", status="ok")
-    set_gauge("cron_last_success_timestamp_seconds", time.time(), job="retention")
+    with cron_run("retention"):
+        ws_ids = list((await db.execute(select(Workspace.id))).scalars().all())
+        results: list[dict[str, Any]] = []
+        for ws_id in ws_ids:
+            summary = await run_sarif_retention_cleanup(
+                db,
+                workspace_id=str(ws_id),
+                actor_id="vercel-cron",
+                actor_email="cron@system.local",
+                actor_type="system",
+            )
+            results.append(summary)
     return {"status": "ok", "workspaces_processed": len(results), "results": results}
 
 

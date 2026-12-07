@@ -82,3 +82,21 @@ groups:
         annotations:
           summary: "A Jenkins connector is repeatedly degraded"
           runbook: "docs/runbooks/observability.md#connector-degraded"
+
+      - alert: DevSecOpsHubServerErrors
+        expr: increase(http_requests_total{status="500"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HTTP 500 responses observed in the last 5 minutes"
+          runbook: "docs/runbooks/observability.md#server-errors"
+
+      - alert: DevSecOpsHubCronFailed
+        expr: increase(cron_runs_total{status="error"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Cron job {{ $labels.job }} failed"
+          runbook: "docs/runbooks/observability.md#cron-failed"

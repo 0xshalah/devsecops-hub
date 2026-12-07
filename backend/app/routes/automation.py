@@ -1,7 +1,6 @@
 """Automation rules and destructive-action approvals."""
 
 from datetime import datetime, timezone
-import time
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
@@ -12,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import AuthContext
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.metrics import inc_counter, observe_histogram, set_gauge
+from app.core.metrics import cron_run
 from app.core.rbac import Permission, require_permission
 from app.models.domain import ApprovalRequest, AutomationRule
 from app.services.audit_service import append_audit_log
@@ -188,16 +187,8 @@ async def cron_automation(
         raise HTTPException(status_code=503, detail="Cron secret is not configured")
     if x_cron_secret != expected:
         raise HTTPException(status_code=401, detail="Unauthorized cron request")
-    started = time.perf_counter()
-    counts = await run_due_automation(db)
-    observe_histogram(
-        "cron_duration_seconds",
-        time.perf_counter() - started,
-        (0.1, 0.5, 1.0, 5.0, 15.0, 60.0),
-        job="automation",
-    )
-    inc_counter("cron_runs_total", job="automation", status="ok")
-    set_gauge("cron_last_success_timestamp_seconds", time.time(), job="automation")
+    with cron_run("automation"):
+        counts = await run_due_automation(db)
     return {"status": "ok", "counts": counts}
 
 

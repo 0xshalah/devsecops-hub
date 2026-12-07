@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
@@ -9,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import AuthContext
 from app.core.database import get_db
-from app.core.metrics import inc_counter, observe_histogram, set_gauge
+from app.core.metrics import cron_run
 from app.core.rbac import Permission, require_permission
 from app.core.config import settings
 from app.models.domain import EvidenceSchedule
@@ -241,27 +240,19 @@ async def cron_evidence_schedules(
         raise HTTPException(status_code=503, detail="Cron secret is not configured")
     if x_cron_secret != expected:
         raise HTTPException(status_code=401, detail="Unauthorized cron request")
-    started = time.perf_counter()
-    now = datetime.now(timezone.utc)
-    rows = (
-        await db.execute(
-            select(EvidenceSchedule).where(
-                EvidenceSchedule.enabled.is_(True),
-                EvidenceSchedule.next_run_at <= now,
+    with cron_run("evidence"):
+        now = datetime.now(timezone.utc)
+        rows = (
+            await db.execute(
+                select(EvidenceSchedule).where(
+                    EvidenceSchedule.enabled.is_(True),
+                    EvidenceSchedule.next_run_at <= now,
+                )
             )
-        )
-    ).scalars().all()
-    for row in rows:
-        await _run_schedule(db, schedule=row, actor_id=None, actor_email="cron@system.local")
-    await db.commit()
-    observe_histogram(
-        "cron_duration_seconds",
-        time.perf_counter() - started,
-        (0.1, 0.5, 1.0, 5.0, 15.0, 60.0),
-        job="evidence",
-    )
-    inc_counter("cron_runs_total", job="evidence", status="ok")
-    set_gauge("cron_last_success_timestamp_seconds", time.time(), job="evidence")
+        ).scalars().all()
+        for row in rows:
+            await _run_schedule(db, schedule=row, actor_id=None, actor_email="cron@system.local")
+        await db.commit()
     return {"run": len(rows)}
 
 

@@ -1,5 +1,6 @@
 rule_files:
   - alerts.yml
+  - slo.rules.yml
 
 evaluation_interval: 1m
 
@@ -79,3 +80,52 @@ tests:
             exp_annotations:
               summary: "A Jenkins connector is failing authentication"
               runbook: "docs/runbooks/observability.md#connector-auth-error"
+
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{method="GET",route="/api/v1/findings",status="500"}'
+        values: '0+2x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DevSecOpsHubServerErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              method: GET
+              route: /api/v1/findings
+              status: "500"
+            exp_annotations:
+              summary: "HTTP 500 responses observed in the last 5 minutes"
+              runbook: "docs/runbooks/observability.md#server-errors"
+
+  - interval: 1m
+    input_series:
+      - series: 'cron_runs_total{job="retention",status="error"}'
+        values: '0+1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DevSecOpsHubCronFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: retention
+              status: error
+            exp_annotations:
+              summary: "Cron job retention failed"
+              runbook: "docs/runbooks/observability.md#cron-failed"
+
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{method="GET",route="/api/v1/findings",status="500"}'
+        values: '0+2x70'
+      - series: 'http_requests_total{method="GET",route="/api/v1/findings",status="200"}'
+        values: '0+10x70'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: DevSecOpsHubErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "API 30d error budget burning >14.4x (fast burn)"
+              runbook: "docs/runbooks/observability.md#error-budget-burn"

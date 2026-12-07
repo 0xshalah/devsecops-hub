@@ -6,9 +6,11 @@ per-process; a multi-worker deployment must scrape every worker or aggregate wit
 
 from __future__ import annotations
 
-import threading
 from collections import defaultdict
-from typing import Any, Iterable
+from contextlib import contextmanager
+import threading
+import time
+from typing import Any, Iterable, Iterator
 
 _LOCK = threading.Lock()
 
@@ -81,6 +83,25 @@ def record_pool_gauges(pool: Any) -> None:
     set_gauge("db_pool_connections", checkedout, state="checkedout")
     set_gauge("db_pool_connections", size, state="size")
     set_gauge("db_pool_connections", max(0, size - checkedout), state="available")
+
+
+_CRON_BUCKETS = (0.1, 0.5, 1.0, 5.0, 15.0, 60.0)
+
+
+@contextmanager
+def cron_run(job: str) -> Iterator[None]:
+    started = time.perf_counter()
+    try:
+        yield
+    except Exception:
+        observe_histogram("cron_duration_seconds", time.perf_counter() - started, _CRON_BUCKETS, job=job)
+        inc_counter("cron_runs_total", job=job, status="error")
+        set_gauge("cron_last_failure_timestamp_seconds", time.time(), job=job)
+        raise
+    else:
+        observe_histogram("cron_duration_seconds", time.perf_counter() - started, _CRON_BUCKETS, job=job)
+        inc_counter("cron_runs_total", job=job, status="ok")
+        set_gauge("cron_last_success_timestamp_seconds", time.time(), job=job)
 
 
 def observe_histogram(name: str, value: float, buckets: Iterable[float], **labels: Any) -> None:

@@ -108,6 +108,7 @@ services:
     volumes:
       - ./ops/prometheus/prometheus.prod.yml:/etc/prometheus/prometheus.yml:ro
       - ./ops/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./ops/prometheus/slo.rules.yml:/etc/prometheus/slo.rules.yml:ro
       - prometheus_data:/prometheus
     depends_on:
       backend:
