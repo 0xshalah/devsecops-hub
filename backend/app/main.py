@@ -2,11 +2,9 @@ from contextlib import asynccontextmanager
 import asyncio
 import hmac
 import logging
-import os
 import re
 import time
 from typing import Any
-from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,7 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import AuthContext
 from app.core.config import settings
 from app.core.database import check_db_health, dispose_engine, get_db, get_engine
-from app.core.metrics import inc_counter, normalize_route, observe_histogram, record_request, render_metrics, set_gauge
+from app.core.metrics import inc_counter, observe_histogram, record_pool_gauges, render_metrics, set_gauge
+from app.core.request_context import LOG_CTX_KEY, configure_access_logging, observe_request, resolve_request_id
 from app.core.rbac import Permission, require_permission
 from app.core.webhook_auth import DeliveryDeduplicator, WebhookAuthError, verify_ci_webhook
 from app.routes.attestations import router as attestations_router
@@ -52,19 +51,10 @@ from app.services.settings_service import get_credential_cipher, get_or_create_w
 from app.services.storage_service import SarifPayloadTooLargeError
 
 logger = logging.getLogger(__name__)
+configure_access_logging()
 _SAFE_SCANNER_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
 _ci_delivery_dedup = DeliveryDeduplicator(ttl_seconds=3600)
 _APP_STARTED_AT = time.time()
-_MAINTENANCE_ALLOWED_PREFIXES = (
-    "/health",
-    "/metrics",
-    "/api/v1/status",
-    "/api/v1/health",
-    "/api/v1/auth",
-    "/api/v1/ingest",
-    "/api/v1/webhooks",
-    "/api/v1/cron",
-)
 
 
 @asynccontextmanager
@@ -116,46 +106,13 @@ app.add_middleware(
 
 @app.middleware("http")
 async def server_timing_middleware(request: Request, call_next):
-    if (
-        settings.maintenance_mode
-        and request.method not in {"GET", "HEAD", "OPTIONS"}
-        and not request.url.path.startswith(_MAINTENANCE_ALLOWED_PREFIXES)
-    ):
-        return JSONResponse(
-            status_code=503,
-            content={"detail": "Maintenance mode is active", "request_id": uuid4().hex},
-            headers={"Retry-After": "60"},
-        )
-    start = time.perf_counter()
-    try:
-        response = await call_next(request)
-    except Exception:
-        record_request(
-            method=request.method,
-            route=normalize_route(request),
-            status=500,
-            duration_seconds=time.perf_counter() - start,
-        )
-        raise
-    dur_ms = round((time.perf_counter() - start) * 1000.0, 2)
-    record_request(
-        method=request.method,
-        route=normalize_route(request),
-        status=response.status_code,
-        duration_seconds=time.perf_counter() - start,
-    )
-    existing_timing = response.headers.get("server-timing")
-    metric = f"app;dur={dur_ms}"
-    response.headers["Server-Timing"] = f"{existing_timing}, {metric}" if existing_timing else metric
-    region = os.getenv("VERCEL_REGION")
-    if region:
-        response.headers["X-Backend-Region"] = region
-    return response
+    return await observe_request(request, call_next)
 
 
 @app.exception_handler(Exception)
 async def global_unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    request_id = (request.headers.get("x-request-id") or uuid4().hex).strip()[:64]
+    log_ctx = request.scope.get(LOG_CTX_KEY)
+    request_id = log_ctx.get("request_id") if isinstance(log_ctx, dict) and log_ctx.get("request_id") else resolve_request_id(request)
     logger.error(
         "Unhandled server exception [request_id=%s method=%s path=%s type=%s]",
         request_id,
@@ -217,15 +174,7 @@ async def metrics_endpoint(request: Request, db: AsyncSession = Depends(get_db))
             raise HTTPException(status_code=401, detail="Unauthorized metrics request")
     db_ok = await check_db_health(db)
     set_gauge("db_up", 1 if db_ok else 0)
-    try:
-        pool = get_engine().pool
-        checkedout = pool.checkedout()
-        size = pool.size()
-        set_gauge("db_pool_connections", checkedout, state="checkedout")
-        set_gauge("db_pool_connections", size, state="size")
-        set_gauge("db_pool_connections", max(0, size - checkedout), state="available")
-    except Exception:
-        pass
+    record_pool_gauges(get_engine().pool)
     return PlainTextResponse(render_metrics(), media_type="text/plain; version=0.0.4")
 
 

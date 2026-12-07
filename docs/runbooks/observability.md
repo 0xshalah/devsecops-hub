@@ -10,10 +10,27 @@
 | Metrics | `GET /metrics` | Prometheus text; optional Bearer token via `METRICS_TOKEN` |
 | Request timing | `Server-Timing` response header | Per request, useful for a single trace |
 | Request ID | `X-Request-ID` / logs | Use it to correlate an error response with logs |
+| Access log | `app.access` JSON stdout | Per-request contract with `request_id`, `workspace_id`, `actor_type`, `route`, `status`, `duration_ms` |
 | Connector probes | `GET /metrics` series `connector_probe_total` | Jenkins background probes |
 
 Metrics are **per process**. If the backend runs with multiple workers, scrape every worker or put a
 real collector in front. Do not treat one worker's counter as the global total.
+
+## Log contract
+
+Every HTTP request emits a single-line JSON record from the `app.access` logger via `JsonLogFormatter`:
+
+```json
+{"ts":"2026-12-07T00:00:00+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"...","method":"GET","route":"/api/v1/services","status":200,"duration_ms":12.4,"workspace_id":"...","actor_type":"human"}
+```
+
+Rules enforced in `backend/app/core/request_context.py`:
+
+- Incoming `X-Request-ID` values are accepted only when matching `^[A-Za-z0-9._-]{1,64}$`; otherwise a 32-hex ID is generated and echoed in `X-Request-ID`.
+- `route` uses the FastAPI route template (`normalize_route`), never raw query strings or tokens.
+- `actor_type` is `human`, `mcp`, or `anonymous`; `workspace_id` is populated on authenticated workspace context resolution.
+- Request headers, cookies, Authorization bearers, SARIF bodies, and PII are never serialized into access logs.
+- Maintenance mode `503` and unhandled `500` responses pass through the same logging and metrics path.
 
 ## Prometheus scrape
 

@@ -11,6 +11,7 @@ from pwdlib import PasswordHash
 
 from app.core.config import settings
 from app.core.database import is_postgres_configured, load_insforge_user_context
+from app.core.request_context import bind_auth
 
 ACCESS_COOKIE = "dsh_access"
 REFRESH_COOKIE = "dsh_refresh"
@@ -563,7 +564,7 @@ async def _resolve_mcp_token_context(request: Request, raw_token: str) -> AuthCo
         )
 
 
-async def get_active_workspace(request: Request) -> AuthContext:
+async def _resolve_active_workspace(request: Request) -> AuthContext:
     bearer = _extract_bearer_token(request)
     if bearer is not None:
         if bearer.startswith("dsh_mcp_"):
@@ -589,6 +590,13 @@ async def get_active_workspace(request: Request) -> AuthContext:
         raise HTTPException(status_code=403, detail="Workspace access revoked")
     ses.last_seen_at = utcnow()
     return AuthContext(user=user, session=ses, workspace=ws, role=mem.role)
+
+
+async def get_active_workspace(request: Request) -> AuthContext:
+    ctx = await _resolve_active_workspace(request)
+    actor_type = "mcp" if ctx.auth_provider == "mcp_token" else "human"
+    bind_auth(request, ctx.workspace_id, actor_type)
+    return ctx
 
 
 async def get_current_user(ctx: AuthContext = Depends(get_active_workspace)) -> UserRecord:

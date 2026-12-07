@@ -1,0 +1,165 @@
+"""Request context, structured access logging, and HTTP observation middleware."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import logging
+import os
+import re
+import time
+from typing import Any
+from uuid import uuid4
+
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+from app.core.config import settings
+from app.core.metrics import add_gauge, normalize_route, record_request
+
+REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+LOG_CTX_KEY = "dsh.log_ctx"
+_MAINTENANCE_ALLOWED_PREFIXES = (
+    "/health",
+    "/metrics",
+    "/api/v1/status",
+    "/api/v1/health",
+    "/api/v1/auth",
+    "/api/v1/ingest",
+    "/api/v1/webhooks",
+    "/api/v1/cron",
+)
+
+access_logger = logging.getLogger("app.access")
+
+
+class JsonLogFormatter(logging.Formatter):
+    """Formats structured access logs as single-line JSON without secrets or PII."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, Any] = {
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "msg": record.getMessage(),
+        }
+        dsh_fields = getattr(record, "dsh", None)
+        if isinstance(dsh_fields, dict):
+            payload.update(dsh_fields)
+        return json.dumps(payload, separators=(",", ":"), default=str)
+
+
+def configure_access_logging() -> None:
+    """Attach a JSON stream handler to app.access once."""
+    access_logger.setLevel(logging.INFO)
+    for existing in access_logger.handlers:
+        if getattr(existing, "_dsh_access_handler", False):
+            return
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonLogFormatter())
+    setattr(handler, "_dsh_access_handler", True)
+    access_logger.addHandler(handler)
+    access_logger.propagate = True
+
+
+def resolve_request_id(request: Request) -> str:
+    raw = (request.headers.get("x-request-id") or "").strip()
+    if raw and REQUEST_ID_RE.fullmatch(raw):
+        return raw
+    return uuid4().hex
+
+
+def bind_auth(request: Request, workspace_id: str | None, actor_type: str) -> None:
+    ctx = request.scope.get(LOG_CTX_KEY)
+    if isinstance(ctx, dict):
+        ctx["workspace_id"] = workspace_id
+        ctx["actor_type"] = actor_type
+
+
+def _emit_access_log(
+    *,
+    log_ctx: dict[str, Any],
+    method: str,
+    route: str,
+    status: int,
+    duration_ms: float,
+) -> None:
+    payload = {
+        "request_id": log_ctx.get("request_id"),
+        "method": method,
+        "route": route,
+        "status": status,
+        "duration_ms": duration_ms,
+        "workspace_id": log_ctx.get("workspace_id"),
+        "actor_type": log_ctx.get("actor_type", "anonymous"),
+    }
+    access_logger.info("http_request", extra={"dsh": payload})
+
+
+async def observe_request(request: Request, call_next: Any) -> Any:
+    request_id = resolve_request_id(request)
+    log_ctx: dict[str, Any] = {
+        "request_id": request_id,
+        "workspace_id": None,
+        "actor_type": "anonymous",
+    }
+    request.scope[LOG_CTX_KEY] = log_ctx
+    start = time.perf_counter()
+    add_gauge("http_requests_in_flight", 1.0)
+    try:
+        if (
+            settings.maintenance_mode
+            and request.method not in {"GET", "HEAD", "OPTIONS"}
+            and not request.url.path.startswith(_MAINTENANCE_ALLOWED_PREFIXES)
+        ):
+            response = JSONResponse(
+                status_code=503,
+                content={"detail": "Maintenance mode is active", "request_id": request_id},
+                headers={"Retry-After": "60"},
+            )
+        else:
+            response = await call_next(request)
+    except Exception:
+        elapsed = time.perf_counter() - start
+        route = normalize_route(request)
+        record_request(
+            method=request.method,
+            route=route,
+            status=500,
+            duration_seconds=elapsed,
+        )
+        _emit_access_log(
+            log_ctx=log_ctx,
+            method=request.method,
+            route=route,
+            status=500,
+            duration_ms=round(elapsed * 1000.0, 2),
+        )
+        raise
+    finally:
+        add_gauge("http_requests_in_flight", -1.0)
+
+    elapsed = time.perf_counter() - start
+    dur_ms = round(elapsed * 1000.0, 2)
+    route = normalize_route(request)
+    record_request(
+        method=request.method,
+        route=route,
+        status=response.status_code,
+        duration_seconds=elapsed,
+    )
+    _emit_access_log(
+        log_ctx=log_ctx,
+        method=request.method,
+        route=route,
+        status=response.status_code,
+        duration_ms=dur_ms,
+    )
+    response.headers["X-Request-ID"] = request_id
+    existing_timing = response.headers.get("server-timing")
+    metric = f"app;dur={dur_ms}"
+    response.headers["Server-Timing"] = f"{existing_timing}, {metric}" if existing_timing else metric
+    region = os.getenv("VERCEL_REGION")
+    if region:
+        response.headers["X-Backend-Region"] = region
+    return response

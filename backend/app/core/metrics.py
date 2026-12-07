@@ -65,6 +65,24 @@ def set_gauge(name: str, value: float, **labels: Any) -> None:
         _gauges[(name, _labels(labels))] = float(value)
 
 
+def add_gauge(name: str, delta: float, **labels: Any) -> None:
+    key = (name, _labels(labels))
+    with _LOCK:
+        _gauges[key] = _gauges.get(key, 0.0) + float(delta)
+
+
+def record_pool_gauges(pool: Any) -> None:
+    size_fn = getattr(pool, "size", None)
+    checkedout_fn = getattr(pool, "checkedout", None)
+    if not callable(size_fn) or not callable(checkedout_fn):
+        return
+    size = int(size_fn())
+    checkedout = int(checkedout_fn())
+    set_gauge("db_pool_connections", checkedout, state="checkedout")
+    set_gauge("db_pool_connections", size, state="size")
+    set_gauge("db_pool_connections", max(0, size - checkedout), state="available")
+
+
 def observe_histogram(name: str, value: float, buckets: Iterable[float], **labels: Any) -> None:
     label_key = _labels(labels)
     with _LOCK:
