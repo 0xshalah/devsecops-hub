@@ -641,3 +641,14 @@ lint: 0 errors
 build: success
 Jenkins: build #85 SUCCESS on `c5de8be6f3ac31f435ed7758d31fd3fcfe39d0dd` (151727 ms).
 ```
+
+## 22. Wave 1 close-out status (2026-12-08)
+
+All eight Wave 1 batches (`O1`–`O4`, `D1`–`D4`) are implemented, live-verified against local `dsh-pg`,
+evidenced under `docs/evidence/waves/`, and green on Jenkins (`#88`–`#95`). Backend suite increased
+from `234` to `261` passing tests with `0` failures.
+
+| # | Sector | Score before | Score after | Evidence | Jenkins CI | Remaining gaps / BLOCKED |
+|---|---|---:|---:|---|---|---|
+| 1 | Observability & incident response | 2/10 | 8/10 | `docs/evidence/waves/O1.md`, `O2.md`, `O3.md`, `O4.md` | `#88`–`#91` SUCCESS | Persistent production Prometheus/Alertmanager & external receiver, Grafana UI screenshot, OTLP cross-process export, second-person runbook walkthrough (BLOCKED: single operator), external synthetic probe |
+| 2 | Backup, DR, migration safety | 2/10 | 8/10 | `docs/evidence/waves/D1.md`, `D2.md`, `D3.md`, `D4.md` | `#92`–`#95` SUCCESS | Continuous WAL/PITR & off-site backup storage, production `.env.prod` sidecar run, full multi-host network failover (BLOCKED: single host), live InsForge bucket (BLOCKED: no `INSFORGE_SERVICE_KEY`), self-service tenant restore UI |
