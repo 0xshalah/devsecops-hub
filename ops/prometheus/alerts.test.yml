@@ -129,3 +129,33 @@ tests:
             exp_annotations:
               summary: "API 30d error budget burning >14.4x (fast burn)"
               runbook: "docs/runbooks/observability.md#error-budget-burn"
+
+  - interval: 1m
+    input_series:
+      - series: 'backup_last_status'
+        values: '0x5'
+      - series: 'backup_status_file_valid'
+        values: '1x5'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DevSecOpsHubBackupFailed
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "Scheduled PostgreSQL backup failed or status file is invalid"
+              runbook: "docs/runbooks/backup-restore.md#backup-failed"
+
+  - interval: 1m
+    input_series:
+      - series: 'backup_last_success_timestamp_seconds'
+        values: '-100000x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: DevSecOpsHubBackupStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "No successful PostgreSQL backup recorded in over 26 hours"
+              runbook: "docs/runbooks/backup-restore.md#backup-stale"

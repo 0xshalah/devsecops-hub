@@ -2,11 +2,14 @@
 
 ## Scope and targets
 
-- **PostgreSQL**: logical backup with `pg_dump -Fc`.
-- **Object storage**: SARIF/SBOM bucket is **not** covered by the SQL dump. Back up the bucket
-  separately before claiming a complete restore.
-- Target RPO: 24 hours for a daily backup; tighten only after a tested WAL/PITR setup.
-- Target RTO: 4 hours for a single-tenant restore drill; measure it, do not assume it.
+| Component | Backup Mechanism | Encryption | Retention | Target RPO | Target RTO |
+|---|---|---|---|---|---|
+| PostgreSQL (`devsecops`) | Scheduled `pg_dump -Fc` (`scripts/backup_postgres.sh`) | AES-256-CBC PBKDF2 (`BACKUP_REQUIRE_ENCRYPTION=1`) + `.sha256` | 14 days default (`BACKUP_RETENTION_DAYS`) | 24 hours (daily; tighten after WAL/PITR) | < 15 min logical restore (measured in D4); 4h ceiling for full DR |
+| Object storage (SARIF/SBOM) | Manifest + SHA-256 dump (`scripts/backup_storage.py`) | Bucket SSE + manifest SHA-256 verification | Aligned with workspace retention policy | 24 hours | < 30 min logical restore |
+| Config & secrets (`.env.prod`, encryption keys) | Never included in DB/storage backups; restored exclusively from secret manager | Managed KMS / secret store | Versioned in secret manager | 0 (declarative) | < 15 min |
+
+- **PostgreSQL**: logical backup with `pg_dump -Fc`, optional TOC verification (`BACKUP_VERIFY=1`), and atomic status reporting (`BACKUP_STATUS_FILE`) exposed via `/metrics`.
+- **Object storage**: SARIF/SBOM bucket is **not** covered by the SQL dump. Back up the bucket separately before claiming a complete restore.
 
 ## Backup
 
@@ -77,8 +80,17 @@ docker compose -f compose.prod.yml up -d backup
 docker compose -f compose.prod.yml logs -f backup
 ```
 
-A failed run is logged but does not kill the loop; the next interval retries. Alert on the backup
-job's absence separately, because a silent failed backup is worse than a noisy one.
+A failed run is logged and atomically writes `status=failed` to `BACKUP_STATUS_FILE` while preserving the previous `last_success_at` timestamp. Backend `/metrics` reads `BACKUP_STATUS_FILE` and exposes `backup_status_file_valid`, `backup_last_status`, `backup_last_success_timestamp_seconds`, and `backup_last_size_bytes`.
+
+### Backup failed
+1. Check `docker compose -f compose.prod.yml logs --tail=100 backup` and inspect `BACKUP_STATUS_FILE` (`status`, `finished_at`, `last_success_at`).
+2. Confirm disk space on `/backups`, database reachability, `openssl` availability, and `BACKUP_ENCRYPTION_PASSPHRASE` presence (never echo the passphrase).
+3. Run a manual encrypted backup with `BACKUP_REQUIRE_ENCRYPTION=1 BACKUP_VERIFY=1` and confirm `backup_last_status 1` and `backup_status_file_valid 1` on `/metrics`.
+
+### Backup stale
+1. Check `backup_last_success_timestamp_seconds` and confirm whether the backup sidecar or host cron stopped running.
+2. Inspect recent container restarts or OOM events on the `backup` service.
+3. Trigger an immediate verified backup and verify `time() - backup_last_success_timestamp_seconds` drops below 26 hours (`93600` seconds).
 
 ## Restore drill
 

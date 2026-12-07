@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from contextlib import contextmanager
+from pathlib import Path
 import threading
 import time
 from typing import Any, Iterable, Iterator
@@ -83,6 +84,46 @@ def record_pool_gauges(pool: Any) -> None:
     set_gauge("db_pool_connections", checkedout, state="checkedout")
     set_gauge("db_pool_connections", size, state="size")
     set_gauge("db_pool_connections", max(0, size - checkedout), state="available")
+
+
+def record_backup_gauges(status_path: str) -> None:
+    path = Path(status_path)
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError:
+        set_gauge("backup_status_file_valid", 0.0)
+        set_gauge("backup_last_status", 0.0)
+        return
+
+    parsed: dict[str, str] = {}
+    for line in raw.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if "=" not in stripped:
+            set_gauge("backup_status_file_valid", 0.0)
+            set_gauge("backup_last_status", 0.0)
+            return
+        k, v = stripped.split("=", 1)
+        parsed[k.strip()] = v.strip()
+
+    status = parsed.get("status", "")
+    if status not in {"ok", "failed"}:
+        set_gauge("backup_status_file_valid", 0.0)
+        set_gauge("backup_last_status", 0.0)
+        return
+    try:
+        last_success = float(parsed["last_success_at"])
+        size_bytes = float(parsed.get("size_bytes", "0") or "0")
+    except (KeyError, ValueError):
+        set_gauge("backup_status_file_valid", 0.0)
+        set_gauge("backup_last_status", 0.0)
+        return
+
+    set_gauge("backup_status_file_valid", 1.0)
+    set_gauge("backup_last_status", 1.0 if status == "ok" else 0.0)
+    set_gauge("backup_last_success_timestamp_seconds", last_success)
+    set_gauge("backup_last_size_bytes", max(0.0, size_bytes))
 
 
 _CRON_BUCKETS = (0.1, 0.5, 1.0, 5.0, 15.0, 60.0)

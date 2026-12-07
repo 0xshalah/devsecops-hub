@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import AuthContext
 from app.core.config import settings
 from app.core.database import check_db_health, dispose_engine, get_db, get_engine
-from app.core.metrics import cron_run, record_pool_gauges, render_metrics, set_gauge
+from app.core.metrics import cron_run, record_backup_gauges, record_pool_gauges, render_metrics, set_gauge
 from app.core.request_context import LOG_CTX_KEY, configure_access_logging, observe_request, resolve_request_id
 from app.core.tracing import install_db_tracing
 from app.core.rbac import Permission, require_permission
@@ -182,6 +182,8 @@ async def metrics_endpoint(request: Request, db: AsyncSession = Depends(get_db))
     db_ok = await check_db_health(db)
     set_gauge("db_up", 1 if db_ok else 0)
     record_pool_gauges(get_engine().pool)
+    if settings.backup_status_file.strip():
+        record_backup_gauges(settings.backup_status_file.strip())
     return PlainTextResponse(render_metrics(), media_type="text/plain; version=0.0.4")
 
 

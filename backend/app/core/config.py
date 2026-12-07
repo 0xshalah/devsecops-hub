@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     mcp_enabled: bool = True
     trace_sample_rate: float = 1.0
     trace_buffer_size: int = 1000
+    backup_status_file: str = ""
 
     # InsForge Hybrid Auth, Managed Postgres & Private Storage
     insforge_url: str = ""

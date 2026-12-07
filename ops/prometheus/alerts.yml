@@ -100,3 +100,21 @@ groups:
         annotations:
           summary: "Cron job {{ $labels.job }} failed"
           runbook: "docs/runbooks/observability.md#cron-failed"
+
+      - alert: DevSecOpsHubBackupFailed
+        expr: backup_last_status == 0 or backup_status_file_valid == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Scheduled PostgreSQL backup failed or status file is invalid"
+          runbook: "docs/runbooks/backup-restore.md#backup-failed"
+
+      - alert: DevSecOpsHubBackupStale
+        expr: time() - backup_last_success_timestamp_seconds > 93600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No successful PostgreSQL backup recorded in over 26 hours"
+          runbook: "docs/runbooks/backup-restore.md#backup-stale"
