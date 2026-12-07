@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
@@ -5,6 +7,7 @@ from app.core.metrics import reset_metrics
 from app.main import app
 
 client = TestClient(app)
+ROOT_DIR = Path(__file__).resolve().parents[2]
 
 
 def test_metrics_endpoint_exposes_request_and_db_series():
@@ -55,3 +58,33 @@ def test_metrics_endpoint_honours_bearer_token():
         assert allowed.status_code == 200
     finally:
         settings.metrics_token = previous
+
+
+def test_maintenance_mode_allows_ingest_and_cron_and_reports_status():
+    previous = settings.maintenance_mode
+    settings.maintenance_mode = True
+    try:
+        status = client.get("/api/v1/status")
+        assert status.status_code == 200
+        assert status.json()["maintenance"] is True
+
+        ingest = client.post("/api/v1/ingest/sarif", json={})
+        assert ingest.status_code != 503
+
+        cron = client.get("/api/v1/cron/retention")
+        assert cron.status_code != 503
+    finally:
+        settings.maintenance_mode = previous
+
+
+def test_game_day_runbook_and_script_safety():
+    script = ROOT_DIR / "scripts" / "game_day.sh"
+    runbook = ROOT_DIR / "docs" / "runbooks" / "game-day.md"
+    template = ROOT_DIR / "docs" / "runbooks" / "postmortem-template.md"
+    assert script.is_file()
+    assert runbook.is_file()
+    assert template.is_file()
+    body = script.read_text(encoding="utf-8")
+    assert "docker rm" not in body
+    assert "down -v" not in body
+    assert "trap " in body and "docker start" in body
