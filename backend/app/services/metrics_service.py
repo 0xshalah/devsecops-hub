@@ -266,59 +266,64 @@ async def _query_burndown(
     if service_id:
         base.append(Finding.service_id == service_id)
 
-    series: list[dict[str, Any]] = []
-    for i in range(weeks - 1, -1, -1):
+    windows: list[tuple[datetime, datetime]] = []
+    cols = []
+    for idx, i in enumerate(range(weeks - 1, -1, -1)):
         w_end = now - timedelta(days=i * 7)
         w_start = w_end - timedelta(days=7)
-        stmt = select(
-            func.coalesce(
-                func.sum(case((and_(Finding.first_seen_at > w_start, Finding.first_seen_at <= w_end), 1), else_=0)),
-                0,
-            ).label("new_findings"),
-            func.coalesce(
-                func.sum(
-                    case(
-                        (
-                            and_(
-                                Finding.triage_status == "resolved",
-                                Finding.resolved_at.is_not(None),
-                                Finding.resolved_at > w_start,
-                                Finding.resolved_at <= w_end,
+        windows.append((w_start, w_end))
+        cols.extend(
+            [
+                func.coalesce(
+                    func.sum(case((and_(Finding.first_seen_at > w_start, Finding.first_seen_at <= w_end), 1), else_=0)),
+                    0,
+                ).label(f"new_{idx}"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                and_(
+                                    Finding.triage_status == "resolved",
+                                    Finding.resolved_at.is_not(None),
+                                    Finding.resolved_at > w_start,
+                                    Finding.resolved_at <= w_end,
+                                ),
+                                1,
                             ),
-                            1,
-                        ),
-                        else_=0,
-                    )
-                ),
-                0,
-            ).label("resolved_findings"),
-            func.coalesce(
-                func.sum(
-                    case(
-                        (
-                            and_(
-                                Finding.first_seen_at <= w_end,
-                                Finding.triage_status.notin_(["false_positive", "risk_accepted"]),
-                                or_(Finding.resolved_at.is_(None), Finding.resolved_at > w_end),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label(f"res_{idx}"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                and_(
+                                    Finding.first_seen_at <= w_end,
+                                    Finding.triage_status.notin_(["false_positive", "risk_accepted"]),
+                                    or_(Finding.resolved_at.is_(None), Finding.resolved_at > w_end),
+                                ),
+                                1,
                             ),
-                            1,
-                        ),
-                        else_=0,
-                    )
-                ),
-                0,
-            ).label("net_open_backlog"),
-        ).where(*base)
-        row = (await db.execute(stmt)).one()
-        series.append(
-            {
-                "week_start": w_start.date().isoformat(),
-                "new_findings": int(row.new_findings or 0),
-                "resolved_findings": int(row.resolved_findings or 0),
-                "net_open_backlog": int(row.net_open_backlog or 0),
-            }
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label(f"open_{idx}"),
+            ]
         )
-    return series
+
+    row = (await db.execute(select(*cols).where(*base))).one()
+    return [
+        {
+            "week_start": w_start.date().isoformat(),
+            "new_findings": int(getattr(row, f"new_{idx}") or 0),
+            "resolved_findings": int(getattr(row, f"res_{idx}") or 0),
+            "net_open_backlog": int(getattr(row, f"open_{idx}") or 0),
+        }
+        for idx, (w_start, _w_end) in enumerate(windows)
+    ]
 
 
 async def _query_age_buckets(
