@@ -25,6 +25,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db, get_session_factory, is_postgres_configured
 from app.core.rbac import Permission, get_context_permissions, require_permission
+from app.models.domain import WorkspaceSettings
+from app.services.audit_service import append_audit_log
 from app.services.mfa_service import get_enabled_mfa_factor, issue_mfa_challenge_token
 
 logger = logging.getLogger(__name__)
@@ -155,6 +157,24 @@ async def login(
         raise HTTPException(status_code=403, detail="No active workspace membership")
     active_ws = auth_store.workspaces[workspaces[0]["id"]]
     role = workspaces[0]["role"]
+
+    ws_settings = await db.get(WorkspaceSettings, active_ws.id)
+    if ws_settings is not None and ws_settings.sso_enforced:
+        append_audit_log(
+            db,
+            workspace_id=active_ws.id,
+            action="auth.password_login_blocked_sso",
+            resource_type="workspace_settings",
+            resource_id=active_ws.id,
+            actor_id=user.id,
+            actor_email=user.email,
+            metadata={"sso_provider": ws_settings.sso_provider, "ip": ip},
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=403,
+            detail="Workspace enforces SSO; local password login is disabled",
+        )
 
     auth_store.clear_login_failures(ip, norm_email)
     mfa_factor = await get_enabled_mfa_factor(db, workspace_id=active_ws.id, user_id=user.id)

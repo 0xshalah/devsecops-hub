@@ -53,6 +53,8 @@ SECURITY_SETTINGS_FIELDS = {
     "raw_sarif_retention_days",
     "allow_private_connector_hosts",
     "webhook_signing_secret",
+    "sso_enforced",
+    "sso_provider",
 }
 
 
@@ -69,6 +71,8 @@ class SettingsPatchRequest(BaseModel):
     allow_private_connector_hosts: list[str] | None = None
     notification_routing: dict[str, bool] | None = None
     webhook_signing_secret: str | None = Field(default=None, min_length=16, max_length=256)
+    sso_enforced: bool | None = None
+    sso_provider: Literal["github", "oidc", "saml", "google"] | None = None
 
 
 class SettingsResetRequest(BaseModel):

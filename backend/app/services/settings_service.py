@@ -155,6 +155,8 @@ async def serialize_workspace_settings(db: AsyncSession, row: WorkspaceSettings)
         "notification_routing": dict(row.notification_routing or {}),
         "webhook_signing_secret_masked": _safe_decrypt_masked(row),
         "encryption_key_version": row.active_key_version,
+        "sso_enforced": bool(row.sso_enforced),
+        "sso_provider": row.sso_provider,
         "threat_intel_cache": {
             "cve_count": int(cve_count or 0),
             "last_synced_at": last_synced.isoformat() if last_synced else None,

@@ -207,6 +207,8 @@ class WorkspaceSettings(Base):
     )
     webhook_signing_secret_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     active_key_version: Mapped[str] = mapped_column(Text, default="v1", nullable=False)
+    sso_enforced: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    sso_provider: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False)
 
@@ -697,6 +699,67 @@ class UserMFAFactor(Base):
     last_used_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     enrolled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+
+class SCIMToken(Base):
+    __tablename__ = "scim_tokens"
+    __table_args__ = (Index("idx_scim_tokens_ws_created", "workspace_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    token_prefix: Mapped[str] = mapped_column(Text, nullable=False)
+    token_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class SCIMUser(Base):
+    __tablename__ = "scim_users"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "user_name", name="uq_scim_users_ws_username"),
+        Index("idx_scim_users_ws_active", "workspace_id", "active"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(UUIDType, nullable=False, index=True)
+    external_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    user_name: Mapped[str] = mapped_column(Text, nullable=False)
+    display_name: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(Text, default="developer", nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+
+class SCIMGroup(Base):
+    __tablename__ = "scim_groups"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "display_name", name="uq_scim_groups_ws_name"),
+        Index("idx_scim_groups_ws_created", "workspace_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    external_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    display_name: Mapped[str] = mapped_column(Text, nullable=False)
+    mapped_role: Mapped[str] = mapped_column(Text, default="developer", nullable=False)
+    member_ids_json: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
