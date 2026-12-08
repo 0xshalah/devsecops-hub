@@ -5,7 +5,7 @@ summary: Control plane keamanan fail-closed yang menyatukan SARIF 2.1.0, skor ri
 status: implemented
 owner: Tim Keamanan Platform
 audience: Engineer AppSec, operator platform, developer, auditor kepatuhan, AI coding agent
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

@@ -5,7 +5,7 @@ summary: Prioritize real exploit risk by combining CVSS, FIRST EPSS, CISA KEV, a
 status: implemented
 owner: AppSec Engineering Team
 audience: AppSec engineers, engineering managers, developers
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

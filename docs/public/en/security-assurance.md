@@ -5,7 +5,7 @@ summary: OWASP ASVS 5.0 control mapping, STRIDE threat model, automated CI secur
 status: implemented
 owner: Application Security Team
 audience: Security assessors, auditors, AppSec engineers
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

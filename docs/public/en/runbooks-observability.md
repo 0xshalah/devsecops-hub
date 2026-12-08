@@ -5,7 +5,7 @@ summary: On-call alert triage checklist, maintenance mode rollback, trace lookup
 status: implemented
 owner: Site Reliability Engineering
 audience: On-call SREs, platform operators
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

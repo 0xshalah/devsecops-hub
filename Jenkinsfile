@@ -127,6 +127,14 @@ pipeline {
       }
     }
 
+    stage('Docs audit') {
+      steps {
+        dir('frontend') {
+          script { runCmd('node scripts/docs-audit.mjs') }
+        }
+      }
+    }
+
     stage('Secret scan') {
       steps {
         script { runCmd('node scripts/secret_scan.mjs') }

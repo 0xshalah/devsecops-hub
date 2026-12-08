@@ -5,7 +5,7 @@ summary: Daftar periksa rilis operator, deployment staging compose lokal, rollba
 status: implemented
 owner: Tim Rekayasa Rilis
 audience: Operator rilis, engineer DevOps
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

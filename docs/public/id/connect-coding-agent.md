@@ -5,7 +5,7 @@ summary: Sambungkan Claude Code, Cursor, Codex, Windsurf, Cline, atau OpenCode m
 status: implemented
 owner: Tata Kelola AI & Pengalaman Developer
 audience: Developer, engineer AppSec, AI coding agent
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

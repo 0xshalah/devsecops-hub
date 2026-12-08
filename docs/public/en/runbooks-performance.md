@@ -5,7 +5,7 @@ summary: Diagnose p95 latency spikes, N+1 query regressions, rate-limit bursts, 
 status: implemented
 owner: Platform Performance Team
 audience: SREs, backend engineers
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

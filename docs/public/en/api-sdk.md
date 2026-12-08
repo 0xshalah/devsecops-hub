@@ -5,7 +5,7 @@ summary: Stable /api/v1/* contract with authentication modes, permissions, reque
 status: implemented
 owner: API & Platform Engineering
 audience: Backend developers, automation engineers, integrators
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

@@ -5,7 +5,7 @@ summary: Latihan pemulihan bencana PostgreSQL dan penyimpanan objek berkala, kri
 status: local
 owner: Tim Infrastruktur & SRE
 audience: Pemimpin insiden, operator basis data, operator aplikasi
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

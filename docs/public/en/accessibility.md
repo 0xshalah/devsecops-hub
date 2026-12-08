@@ -5,7 +5,7 @@ summary: WCAG 2.2 AA review checklist, keyboard navigation standards, responsive
 status: partial
 owner: Frontend Experience Team
 audience: Frontend engineers, QA reviewers, accessibility auditors
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

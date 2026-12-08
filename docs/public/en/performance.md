@@ -5,7 +5,7 @@ summary: 100k-finding p95 latency budgets, O(1) query-plan CI guards, async job 
 status: implemented
 owner: Platform Performance Team
 audience: Backend engineers, SREs, capacity planners
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

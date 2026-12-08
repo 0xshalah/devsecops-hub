@@ -5,7 +5,7 @@ summary: Arsitektur sistem, lima entitas domain kanonis, batas kepercayaan, isol
 status: implemented
 owner: Tim Arsitektur Platform
 audience: Arsitek keamanan, engineer platform, auditor, developer backend
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

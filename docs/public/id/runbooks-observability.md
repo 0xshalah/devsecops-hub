@@ -5,7 +5,7 @@ summary: Daftar periksa triase peringatan on-call, rollback mode pemeliharaan, p
 status: implemented
 owner: Tim Site Reliability Engineering
 audience: SRE on-call, operator platform
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

@@ -5,7 +5,7 @@ summary: Tingkat paket workspace, model kapasitas dan biaya infrastruktur skala 
 status: partial
 owner: Produk & Operasi Platform
 audience: Pimpinan engineering, pengadaan, Owner workspace
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

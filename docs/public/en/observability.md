@@ -5,7 +5,7 @@ summary: Structured JSON access logs, W3C traceparent correlation traces, Promet
 status: implemented
 owner: Site Reliability Engineering
 audience: SREs, platform operators, on-call engineers
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

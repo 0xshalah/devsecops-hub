@@ -5,7 +5,7 @@ summary: Attach Claude Code, Cursor, Codex, Windsurf, Cline, or OpenCode using l
 status: implemented
 owner: AI Governance & Developer Experience
 audience: Developers, AppSec engineers, AI coding agents
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

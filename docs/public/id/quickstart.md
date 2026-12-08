@@ -5,7 +5,7 @@ summary: Jalankan DevSecOps Hub secara lokal atau di staging kontainer dengan Po
 status: implemented
 owner: Tim Rekayasa Platform
 audience: Developer, engineer platform, evaluator capstone
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

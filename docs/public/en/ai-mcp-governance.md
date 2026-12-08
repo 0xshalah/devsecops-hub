@@ -5,7 +5,7 @@ summary: Enforce thin-wrapper MCP architecture, scoped Bearer tokens, Segregatio
 status: implemented
 owner: AI Security Governance Team
 audience: AppSec leads, workspace Owners, platform security teams
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

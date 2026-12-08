@@ -5,7 +5,7 @@ summary: MFA TOTP RFC 6238 dengan step-up auth, provisi pengguna/grup SCIM 2.0, 
 status: implemented
 owner: Tim Keamanan Identitas & Akses
 audience: Administrator identitas, Owner workspace, auditor keamanan
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

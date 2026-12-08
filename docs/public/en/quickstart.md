@@ -5,7 +5,7 @@ summary: Run DevSecOps Hub locally or in container staging with PostgreSQL 16, v
 status: implemented
 owner: Platform Engineering Team
 audience: Developers, platform engineers, capstone evaluators
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

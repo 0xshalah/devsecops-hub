@@ -5,7 +5,7 @@ summary: Dump PostgreSQL terenkripsi, verifikasi SHA-256, pemulihan penyimpanan 
 status: local
 owner: Tim Infrastruktur & Basis Data
 audience: Operator basis data, SRE
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

@@ -5,7 +5,7 @@ summary: Adapter terpadu Jenkins, GitHub Actions, dan GitLab CI, replay DLQ webh
 status: implemented
 owner: Tim Rekayasa Integrasi
 audience: Engineer DevOps, engineer AppSec, operator platform
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

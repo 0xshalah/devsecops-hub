@@ -5,7 +5,7 @@ summary: Aturan expand/contract tanpa downtime, skrip rollback wajib, checksum S
 status: implemented
 owner: Rekayasa Basis Data & Backend
 audience: Developer backend, peninjau basis data, engineer rilis
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

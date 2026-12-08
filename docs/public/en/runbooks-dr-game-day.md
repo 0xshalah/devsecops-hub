@@ -5,7 +5,7 @@ summary: Quarterly end-to-end PostgreSQL and object-storage disaster recovery re
 status: local
 owner: Infrastructure & SRE Team
 audience: Incident leads, database operators, application operators
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

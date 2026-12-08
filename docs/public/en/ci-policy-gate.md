@@ -5,7 +5,7 @@ summary: Enforce fail-closed CI release gates with HMAC-SHA256 anti-replay signi
 status: implemented
 owner: AppSec & Release Engineering
 audience: DevOps engineers, CI maintainers, AppSec engineers
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

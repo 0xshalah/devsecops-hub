@@ -5,7 +5,7 @@ summary: Tegakkan gerbang rilis fail-closed di Jenkins, GitHub Actions, atau Git
 status: implemented
 owner: AppSec & Rekayasa Rilis
 audience: Engineer DevOps, pengelola CI, engineer AppSec
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

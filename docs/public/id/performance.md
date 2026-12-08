@@ -5,7 +5,7 @@ summary: Anggaran latensi p95 skala 100 ribu temuan, penjaga kueri O(1) di CI, D
 status: implemented
 owner: Tim Kinerja Platform
 audience: Engineer backend, SRE, perencana kapasitas
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

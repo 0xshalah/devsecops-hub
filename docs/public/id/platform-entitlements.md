@@ -5,7 +5,7 @@ summary: Kelola workspace multi-tenant, kuota layanan dan temuan, entitlements p
 status: implemented
 owner: Tim Inti Platform
 audience: Owner workspace, administrator platform, operator kapasitas
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

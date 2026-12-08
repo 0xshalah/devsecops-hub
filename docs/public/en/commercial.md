@@ -5,7 +5,7 @@ summary: Workspace plan tiers, 100k-finding infrastructure sizing and cost model
 status: partial
 owner: Platform Product & Operations
 audience: Engineering leaders, procurement, workspace Owners
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

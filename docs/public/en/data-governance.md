@@ -5,7 +5,7 @@ summary: Table data inventory, legal hold precedence over retention/purge, DSAR 
 status: implemented
 owner: Privacy & Compliance Engineering
 audience: Compliance officers, legal teams, workspace Owners, auditors
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

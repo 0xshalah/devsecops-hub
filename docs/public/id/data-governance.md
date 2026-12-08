@@ -5,7 +5,7 @@ summary: Inventaris data tabel, prioritas legal hold atas retensi/pembersihan, s
 status: implemented
 owner: Rekayasa Privasi & Kepatuhan
 audience: Petugas kepatuhan, tim hukum, Owner workspace, auditor
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

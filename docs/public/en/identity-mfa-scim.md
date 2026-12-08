@@ -5,7 +5,7 @@ summary: RFC 6238 TOTP MFA with step-up auth, SCIM 2.0 user/group provisioning, 
 status: implemented
 owner: Identity & Access Security Team
 audience: Identity administrators, workspace Owners, security auditors
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

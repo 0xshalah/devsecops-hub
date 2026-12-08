@@ -5,7 +5,7 @@ summary: Verified Jenkinsfile security gates, red/green proof, Trivy/Semgrep SAR
 status: implemented
 owner: DevSecOps Capstone Team
 audience: Evaluators, security auditors, release engineers, operators
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

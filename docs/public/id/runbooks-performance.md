@@ -5,7 +5,7 @@ summary: Diagnosis lonjakan latensi p95, regresi kueri N+1, lonjakan rate limit,
 status: implemented
 owner: Tim Kinerja Platform
 audience: SRE, engineer backend
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

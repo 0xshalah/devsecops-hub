@@ -5,7 +5,7 @@ summary: Tahap Jenkinsfile terverifikasi, bukti merah/hijau, SARIF dan SBOM Triv
 status: implemented
 owner: Tim Capstone DevSecOps
 audience: Evaluator, auditor keamanan, engineer rilis, operator
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

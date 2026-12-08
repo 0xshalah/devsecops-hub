@@ -5,7 +5,7 @@ summary: Pemetaan kontrol OWASP ASVS 5.0, model ancaman STRIDE, verifikasi keama
 status: implemented
 owner: Tim Keamanan Aplikasi
 audience: Asesor keamanan, auditor, engineer AppSec
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

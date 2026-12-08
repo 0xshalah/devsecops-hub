@@ -98,6 +98,17 @@ const seenSlugs = new Set();
 for (const entry of DOCS_MANIFEST) {
   if (seenSlugs.has(entry.slug)) fail(`Duplicate manifest slug: ${entry.slug}`);
   seenSlugs.add(entry.slug);
+  if (!entry.enSource.startsWith('docs/public/en/') || !entry.idSource.startsWith('docs/public/id/')) {
+    fail(`Source path outside allowlisted docs/public/ for ${entry.slug}`);
+  }
+  if (
+    entry.enSource.includes('docs/evidence/') ||
+    entry.idSource.includes('docs/evidence/') ||
+    entry.enSource.includes('docs/superpowers/') ||
+    entry.idSource.includes('docs/superpowers/')
+  ) {
+    fail(`Evidence/internal plans directory must never be mounted as public docs source: ${entry.slug}`);
+  }
   if (!DOC_GROUPS.includes(entry.group)) fail(`Invalid group on ${entry.slug}: ${entry.group}`);
   if (!DOC_STATUSES.includes(entry.status)) fail(`Invalid status on ${entry.slug}: ${entry.status}`);
   if (!entry.evidence || entry.evidence.length === 0) fail(`Missing evidence links on ${entry.slug}`);
@@ -240,6 +251,15 @@ function validatePage(entry, locale, page) {
   if (/\/api\/v1\/ingest\/sarif[\s\S]{0,400}"service_id"\s*:/.test(raw)) {
     fail(`${tag} Uses legacy "service_id" inside /api/v1/ingest/sarif payload (use "service_name")`);
   }
+  if (!/^[0-9a-f]{7,40}$/.test(page.lastVerifiedCommit)) {
+    fail(`${tag} Invalid lastVerifiedCommit hex SHA: ${page.lastVerifiedCommit}`);
+  }
+  if (entry.group === 'operations') {
+    const anchors = new Set(page.subsections.map((s) => s.id));
+    if (!anchors.has('rollback') || !anchors.has('do-not-do-this')) {
+      fail(`${tag} Runbook page must include #rollback and #do-not-do-this sections`);
+    }
+  }
 
   checkLinks(entry.slug, locale, raw);
 }
@@ -303,6 +323,15 @@ if (!EN_ONLY) {
       }
     }
   }
+}
+
+// 5. Check docs-content.ts (llms.txt + skill.md) for stale claims and secrets
+const docsContentSrc = readFileSync(join(FRONTEND_DIR, 'src', 'lib', 'docs-content.ts'), 'utf8');
+if (/\b4-role\b/i.test(docsContentSrc)) {
+  fail('[lib/docs-content.ts] Contains stale "4-role" claim');
+}
+for (const pat of SECRET_PATTERNS) {
+  if (pat.test(docsContentSrc)) fail(`[lib/docs-content.ts] Matches secret-like pattern ${pat}`);
 }
 
 console.log(

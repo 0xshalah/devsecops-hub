@@ -5,7 +5,7 @@ summary: Operator release checklist, local staging compose deployment, one-comma
 status: implemented
 owner: Release Engineering Team
 audience: Release operators, DevOps engineers
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

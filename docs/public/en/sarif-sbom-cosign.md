@@ -5,7 +5,7 @@ summary: Ingest SAST/SCA SARIF, index CycloneDX/SPDX SBOMs, sign local Ed25519 p
 status: partial
 owner: Supply Chain Security Team
 audience: AppSec engineers, release engineers, compliance auditors
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}
@@ -60,8 +60,8 @@ cosign verify --new-bundle-format \
 Local provenance build and verification print exact digest and component counts:
 
 ```text title="Local Ed25519 provenance verification output"
-release_artifact_built sha=877996c manifest_sha256=... sbom_components=78
-verify_release_ok sha=877996c components=78 subjects=2
+release_artifact_built sha=510f572 manifest_sha256=... sbom_components=78
+verify_release_ok sha=510f572 components=78 subjects=2
 ```
 
 ## Failure Modes and Recovery {#failure-modes}

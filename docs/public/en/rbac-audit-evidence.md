@@ -5,7 +5,7 @@ summary: Enforce base roles, custom roles with ABAC conditions, owner-only ceili
 status: implemented
 owner: Security Governance Team
 audience: Workspace Owners, AppSec leads, compliance auditors
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

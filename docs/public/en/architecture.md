@@ -5,7 +5,7 @@ summary: System architecture, five canonical domain entities, trust boundaries, 
 status: implemented
 owner: Platform Architecture Team
 audience: Security architects, platform engineers, auditors, backend developers
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

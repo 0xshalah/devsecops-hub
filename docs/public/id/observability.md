@@ -5,7 +5,7 @@ summary: Log akses JSON terstruktur, trace korelasi W3C traceparent, metrik Prom
 status: implemented
 owner: Tim Site Reliability Engineering
 audience: SRE, operator platform, engineer on-call
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

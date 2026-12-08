@@ -5,7 +5,7 @@ summary: Prioritaskan risiko eksploitasi nyata lewat CVSS, FIRST EPSS, CISA KEV,
 status: implemented
 owner: Tim Rekayasa AppSec
 audience: Engineer AppSec, manajer engineering, developer
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

@@ -5,7 +5,7 @@ summary: Manage multi-tenant workspaces, finding and service quotas, plan entitl
 status: implemented
 owner: Platform Core Team
 audience: Workspace Owners, platform administrators, capacity operators
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

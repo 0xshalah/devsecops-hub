@@ -5,7 +5,7 @@ summary: Fail-closed security control plane unifying SARIF 2.1.0, EPSS/KEV risk 
 status: implemented
 owner: Platform Security Team
 audience: AppSec engineers, platform operators, developers, compliance auditors, AI coding agents
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

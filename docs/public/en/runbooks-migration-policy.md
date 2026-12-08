@@ -5,7 +5,7 @@ summary: Zero-downtime expand/contract rules, mandatory rollback scripts, CRLF-s
 status: implemented
 owner: Database & Backend Engineering
 audience: Backend developers, database reviewers, release engineers
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

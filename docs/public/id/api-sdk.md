@@ -5,7 +5,7 @@ summary: Kontrak stabil /api/v1/* lengkap dengan mode autentikasi, izin, skema r
 status: implemented
 owner: Rekayasa API & Platform
 audience: Developer backend, engineer otomasi, integrator
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

@@ -5,7 +5,7 @@ summary: Bundel rilis Ed25519 tetap, gerbang migrasi, deploy dan rollback stagin
 status: implemented
 owner: Tim Rekayasa Rilis
 audience: Engineer rilis, operator DevOps, pimpinan platform
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

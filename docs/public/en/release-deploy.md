@@ -5,7 +5,7 @@ summary: Immutable Ed25519 release bundles, migration gates, local staging compo
 status: implemented
 owner: Release Engineering Team
 audience: Release engineers, DevOps operators, platform leads
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

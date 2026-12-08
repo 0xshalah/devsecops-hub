@@ -5,7 +5,7 @@ summary: Tegakkan peran dasar, custom role dengan kondisi ABAC, batas izin khusu
 status: implemented
 owner: Tim Tata Kelola Keamanan
 audience: Owner workspace, pimpinan AppSec, auditor kepatuhan
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

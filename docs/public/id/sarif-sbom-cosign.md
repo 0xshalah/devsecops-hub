@@ -5,7 +5,7 @@ summary: Serap SARIF SAST/SCA, indeks SBOM CycloneDX/SPDX, tanda tangani provena
 status: partial
 owner: Tim Keamanan Rantai Pasok
 audience: Engineer AppSec, engineer rilis, auditor kepatuhan
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}
@@ -60,8 +60,8 @@ cosign verify --new-bundle-format \
 Pembuatan dan verifikasi provenance lokal mencetak digest serta jumlah komponen secara persis:
 
 ```text title="Output verifikasi provenance Ed25519 lokal"
-release_artifact_built sha=877996c manifest_sha256=... sbom_components=78
-verify_release_ok sha=877996c components=78 subjects=2
+release_artifact_built sha=510f572 manifest_sha256=... sbom_components=78
+verify_release_ok sha=510f572 components=78 subjects=2
 ```
 
 ## Mode Kegagalan dan Pemulihan {#failure-modes}

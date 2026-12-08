@@ -5,7 +5,7 @@ summary: Tegakkan arsitektur MCP thin-wrapper, token Bearer terbatasi, pagar Seg
 status: implemented
 owner: Tim Tata Kelola Keamanan AI
 audience: Pimpinan AppSec, Owner workspace, tim keamanan platform
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

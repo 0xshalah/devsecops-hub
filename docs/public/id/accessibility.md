@@ -5,7 +5,7 @@ summary: Daftar periksa tinjauan WCAG 2.2 AA, standar navigasi keyboard, jaminan
 status: partial
 owner: Tim Pengalaman Frontend
 audience: Engineer frontend, peninjau QA, auditor aksesibilitas
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}

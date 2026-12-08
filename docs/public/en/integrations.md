@@ -5,7 +5,7 @@ summary: Unified Jenkins, GitHub Actions, and GitLab CI adapters, webhook delive
 status: implemented
 owner: Integrations Engineering Team
 audience: DevOps engineers, AppSec engineers, platform operators
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

@@ -5,7 +5,7 @@ summary: Encrypted PostgreSQL dump, SHA-256 verification, object storage restore
 status: local
 owner: Infrastructure & Database Team
 audience: Database operators, SREs
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Purpose and Audience {#purpose}

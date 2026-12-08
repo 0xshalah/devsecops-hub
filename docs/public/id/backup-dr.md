@@ -5,7 +5,7 @@ summary: Cadangan PostgreSQL terenkripsi, sinkronisasi manifes penyimpanan objek
 status: local
 owner: Tim Infrastruktur & Basis Data
 audience: Operator basis data, SRE, auditor kepatuhan
-lastVerifiedCommit: 877996c
+lastVerifiedCommit: 510f572
 ---
 
 ## Tujuan dan Audiens {#purpose}
