@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import hmac
 import json
 import logging
 from typing import Any
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["webhooks"])
 _github_delivery_dedup = DeliveryDeduplicator(ttl_seconds=3600)
+_gitlab_delivery_dedup = DeliveryDeduplicator(ttl_seconds=3600)
 
 
 async def claim_webhook_delivery_db(
@@ -238,3 +240,126 @@ async def github_actions_webhook(
         "delivery_id": delivery_id,
         "scan_run_id": recorded_run_id,
     }
+
+
+@router.post("/webhooks/gitlab", status_code=202)
+async def gitlab_ci_webhook(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    token_header = request.headers.get("x-gitlab-token", "").strip()
+    delivery_id = (
+        request.headers.get("x-gitlab-event-uuid")
+        or request.headers.get("x-dsh-delivery-id")
+        or ""
+    ).strip()
+    if not token_header or not delivery_id:
+        raise HTTPException(status_code=401, detail="Missing GitLab webhook token or delivery UUID")
+
+    try:
+        payload = json.loads((await request.body()).decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
+
+    project = payload.get("project") or {}
+    project_id = str(project.get("id", "")).strip()
+    project_path = str(project.get("path_with_namespace", "")).strip().lower()
+
+    conns = (
+        await db.execute(
+            select(CIConnection).where(
+                CIConnection.provider.in_(["gitlab", "gitlab_ci"]),
+                CIConnection.is_active.is_(True),
+            )
+        )
+    ).scalars().all()
+    matched_conn: CIConnection | None = None
+    for conn in conns:
+        cfg = conn.config_json or {}
+        if (project_id and str(cfg.get("project_id", "")) == project_id) or (
+            project_path and str(cfg.get("path_with_namespace", "")).lower() == project_path
+        ):
+            matched_conn = conn
+            break
+    if matched_conn is None and len(conns) == 1:
+        matched_conn = conns[0]
+
+    secret = settings.api_token_hmac_secret.strip()
+    if matched_conn is not None and matched_conn.webhook_secret_ciphertext:
+        try:
+            secret = get_credential_cipher().decrypt(
+                matched_conn.webhook_secret_ciphertext,
+                workspace_id=matched_conn.workspace_id,
+                connector_id=matched_conn.id,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=401, detail="Webhook secret verification unavailable") from exc
+    if not secret or not hmac.compare_digest(token_header, secret):
+        raise HTTPException(status_code=401, detail="Invalid GitLab webhook token")
+
+    claimed = await claim_webhook_delivery_db(
+        db,
+        delivery_id=delivery_id,
+        provider="gitlab",
+        fallback_dedup=_gitlab_delivery_dedup,
+        ttl_seconds=3600,
+    )
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Duplicate GitLab webhook delivery (replay rejected)")
+
+    now = datetime.now(timezone.utc)
+    if matched_conn is not None:
+        matched_conn.last_webhook_at = now
+    attrs = payload.get("object_attributes") or {}
+    if str(payload.get("object_kind", "")).lower() != "pipeline" or str(attrs.get("status", "")).lower() not in {
+        "success",
+        "failed",
+        "canceled",
+    }:
+        await db.commit()
+        return {"status": "ignored", "event": payload.get("object_kind"), "delivery_id": delivery_id}
+
+    recorded_run_id: str | None = None
+    if matched_conn is not None:
+        svc_name = project_path or matched_conn.display_name
+        svc = (
+            await db.execute(
+                select(Service).where(Service.workspace_id == matched_conn.workspace_id, Service.name == svc_name)
+            )
+        ).scalar_one_or_none()
+        if svc is None:
+            svc = Service(id=str(uuid4()), workspace_id=matched_conn.workspace_id, name=svc_name, ci_connection_id=matched_conn.id)
+            db.add(svc)
+            await db.flush()
+        ext_id = str(attrs.get("id", delivery_id))
+        sha = str(attrs.get("sha", "")).strip().lower()
+        branch = str(attrs.get("ref", "main") or "main").strip()
+        status_val = str(attrs.get("status", "success")).lower()
+        run = ScanRun(
+            id=str(uuid4()),
+            workspace_id=matched_conn.workspace_id,
+            service_id=svc.id,
+            ci_connection_id=matched_conn.id,
+            provider="gitlab",
+            external_run_id=ext_id,
+            scanner_name="gitlab-ci",
+            trigger_source="ci_webhook",
+            branch=branch,
+            commit_sha=sha,
+            status="completed" if status_val == "success" else "failed",
+            completed_at=now,
+        )
+        db.add(run)
+        recorded_run_id = run.id
+        append_audit_log(
+            db,
+            workspace_id=matched_conn.workspace_id,
+            action="webhook.gitlab.pipeline",
+            resource_type="scan_run",
+            resource_id=recorded_run_id,
+            actor_id=None,
+            actor_email="ci:gitlab",
+            metadata={"delivery_id": delivery_id, "external_run_id": ext_id, "status": status_val},
+        )
+    await db.commit()
+    return {"status": "accepted", "event": "pipeline", "delivery_id": delivery_id, "scan_run_id": recorded_run_id}

@@ -19,6 +19,7 @@ class GitHubActionsConfig:
     # Auth mode 2: Fine-Grained PAT fallback
     token: str | None = None
     allow_private_hosts: list[str] | None = None
+    allow_http: bool = False
 
 
 def build_github_app_jwt(*, app_id: str, private_key_pem: str, now: int | None = None) -> str:
@@ -71,6 +72,7 @@ class GitHubActionsConnector:
                 url,
                 headers=self._base_headers(app_jwt),
                 allow_private_hosts=self.config.allow_private_hosts,
+                allow_http=self.config.allow_http,
                 timeout=timeout,
                 resolver=self._resolver,
             )
@@ -99,6 +101,7 @@ class GitHubActionsConnector:
             url,
             headers=self._base_headers(token),
             allow_private_hosts=self.config.allow_private_hosts,
+            allow_http=self.config.allow_http,
             timeout=timeout,
             resolver=self._resolver,
         )
@@ -114,6 +117,7 @@ class GitHubActionsConnector:
             url,
             headers=self._base_headers(token),
             allow_private_hosts=self.config.allow_private_hosts,
+            allow_http=self.config.allow_http,
             timeout=timeout,
             resolver=self._resolver,
         )
@@ -154,6 +158,7 @@ class GitHubActionsConnector:
             headers=self._base_headers(token),
             json=payload,
             allow_private_hosts=self.config.allow_private_hosts,
+            allow_http=self.config.allow_http,
             timeout=timeout,
             resolver=self._resolver,
         )
@@ -178,6 +183,7 @@ class GitHubActionsConnector:
             url,
             headers=self._base_headers(token),
             allow_private_hosts=self.config.allow_private_hosts,
+            allow_http=self.config.allow_http,
             timeout=timeout,
             resolver=self._resolver,
         )
