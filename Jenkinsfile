@@ -20,6 +20,7 @@ pipeline {
     string(name: 'DEVSECOPS_INGEST_KEY', defaultValue: '', description: 'Optional scoped ingest token')
     string(name: 'SARIF_FILE', defaultValue: 'docs/evidence/local/semgrep.sarif', description: 'SARIF report pushed when the hub URL is set')
     string(name: 'SERVICE_NAME', defaultValue: 'devsecops-hub', description: 'Service name resolved by the backend (not a UUID)')
+    string(name: 'SMOKE_TARGET_URL', defaultValue: '', description: 'Optional staging/release backend URL to run fail-closed smoke checks against')
     string(name: 'PATH_EXTRA', defaultValue: 'C:/Users/Administrator/AppData/Roaming/npm;C:/Users/Administrator/AppData/Local/Programs/Python/Python312;C:/Program Files/nodejs', description: 'Extra directories prepended to PATH (Windows agents only)')
   }
 
@@ -118,6 +119,37 @@ pipeline {
     stage('Secret scan') {
       steps {
         script { runCmd('node scripts/secret_scan.mjs') }
+      }
+    }
+
+    stage('Release: migration & artifact gate') {
+      steps {
+        script {
+          if (isUnix()) {
+            sh '.venv/bin/python scripts/release_migration_gate.py'
+            sh '.venv/bin/python scripts/build_release_artifact.py --out-dir backend/build-reports/release-artifact --ephemeral-key'
+            sh '.venv/bin/python scripts/verify_release_artifact.py --dir backend/build-reports/release-artifact'
+          } else {
+            bat '.venv\\Scripts\\python.exe scripts\\release_migration_gate.py'
+            bat '.venv\\Scripts\\python.exe scripts\\build_release_artifact.py --out-dir backend\\build-reports\\release-artifact --ephemeral-key'
+            bat '.venv\\Scripts\\python.exe scripts\\verify_release_artifact.py --dir backend\\build-reports\\release-artifact'
+          }
+        }
+      }
+    }
+
+    stage('Release: smoke test (when target set)') {
+      when {
+        expression { params.SMOKE_TARGET_URL?.trim() }
+      }
+      steps {
+        script {
+          if (isUnix()) {
+            sh ".venv/bin/python scripts/release_smoke_gate.py --base \"${params.SMOKE_TARGET_URL}\""
+          } else {
+            bat ".venv\\Scripts\\python.exe scripts\\release_smoke_gate.py --base \"${params.SMOKE_TARGET_URL}\""
+          }
+        }
       }
     }
 
