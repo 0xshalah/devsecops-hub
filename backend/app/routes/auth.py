@@ -23,7 +23,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import get_session_factory, is_postgres_configured
-from app.core.rbac import Permission, get_role_permissions, require_permission
+from app.core.rbac import Permission, get_context_permissions, require_permission
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -80,7 +80,7 @@ def _serialize_me(ctx: AuthContext) -> dict[str, Any]:
         },
         "workspaces": ctx.workspaces if ctx.workspaces is not None else auth_store.user_workspaces(ctx.user.id),
         "role": ctx.role,
-        "permissions": sorted(p.value for p in get_role_permissions(ctx.role)),
+        "permissions": sorted(p.value for p in get_context_permissions(ctx)),
     }
 
 

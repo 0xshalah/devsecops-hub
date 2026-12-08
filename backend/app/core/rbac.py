@@ -41,6 +41,14 @@ class Permission(StrEnum):
 
 
 ALL_PERMISSIONS: frozenset[Permission] = frozenset(Permission)
+OWNER_ONLY_PERMISSIONS: frozenset[Permission] = frozenset({
+    Permission.SETTINGS_WRITE_SECURITY,
+    Permission.MEMBERS_WRITE,
+    Permission.RECORDS_PURGE,
+})
+CUSTOM_ROLE_GRANTABLE_PERMISSIONS: frozenset[Permission] = ALL_PERMISSIONS - OWNER_ONLY_PERMISSIONS
+_VALID_PERMISSION_BY_VALUE: dict[str, Permission] = {p.value: p for p in Permission}
+_OWNER_ONLY_VALUES: frozenset[str] = frozenset(p.value for p in OWNER_ONLY_PERMISSIONS)
 
 ROLE_PERMISSIONS: dict[WorkspaceRole, frozenset[Permission]] = {
     WorkspaceRole.OWNER: ALL_PERMISSIONS,
@@ -101,12 +109,52 @@ def get_role_permissions(role: str | WorkspaceRole) -> frozenset[Permission]:
     return ROLE_PERMISSIONS.get(enum_role, frozenset())
 
 
+def validate_custom_role_permissions(raw_permissions: list[str]) -> tuple[list[str], list[str], list[str]]:
+    """Return (valid_grantable, unknown, forbidden_owner_only) sorted permission strings."""
+    valid: set[str] = set()
+    unknown: set[str] = set()
+    forbidden: set[str] = set()
+    for raw in raw_permissions:
+        perm = str(raw).strip()
+        if not perm:
+            continue
+        if perm not in _VALID_PERMISSION_BY_VALUE:
+            unknown.add(perm)
+        elif perm in _OWNER_ONLY_VALUES:
+            forbidden.add(perm)
+        else:
+            valid.add(perm)
+    return sorted(valid), sorted(unknown), sorted(forbidden)
+
+
+def check_abac_conditions(ctx: AuthContext, attributes: dict[str, str | None]) -> bool:
+    """Evaluate optional custom-role ABAC conditions against resource attributes."""
+    conditions = ctx.role_conditions or {}
+    if not conditions:
+        return True
+    allowed_exposures = conditions.get("allowed_exposures")
+    if isinstance(allowed_exposures, list) and attributes.get("exposure") is not None:
+        if attributes["exposure"] not in allowed_exposures:
+            return False
+    allowed_categories = conditions.get("allowed_categories")
+    if isinstance(allowed_categories, list) and attributes.get("category") is not None:
+        if attributes["category"] not in allowed_categories:
+            return False
+    return True
+
+
 def get_context_permissions(ctx: AuthContext) -> frozenset[Permission]:
     if ctx.mcp_scopes is not None:
         perms: set[Permission] = set()
         for scope in ctx.mcp_scopes:
             perms.update(MCP_SCOPE_PERMISSIONS.get(scope, frozenset()))
         return frozenset(perms)
+    if ctx.custom_permissions is not None:
+        return frozenset(
+            _VALID_PERMISSION_BY_VALUE[p]
+            for p in ctx.custom_permissions
+            if p in _VALID_PERMISSION_BY_VALUE and p not in _OWNER_ONLY_VALUES
+        )
     return get_role_permissions(ctx.role)
 
 

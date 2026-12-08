@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import AuthContext, auth_store
 from app.core.database import get_db
 from app.core.rbac import Permission, require_permission
-from app.models.domain import PolicyGate, ScanRun, WorkspaceMembership
+from app.models.domain import CustomRole, PolicyGate, ScanRun, WorkspaceMembership
 from app.services.storage_service import StorageError, get_storage_adapter
 from app.services.audit_service import append_audit_log, list_audit_logs as list_audit_logs_db, query_audit_logs
 from app.services.in_app_notification_service import emit_workspace_notification
@@ -24,16 +24,39 @@ from app.services.settings_service import utcnow
 router = APIRouter(prefix="/api/v1", tags=["governance"])
 
 
+_BUILTIN_ROLES = frozenset({"owner", "appsec", "developer", "auditor"})
+
+
 class MemberAddRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     user_id: str | None = Field(default=None, min_length=1, max_length=64)
     email: str | None = Field(default=None, min_length=3, max_length=254)
-    role: Literal["owner", "appsec", "developer", "auditor"]
+    role: str = Field(min_length=2, max_length=64)
 
 
 class MemberRolePatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    role: Literal["owner", "appsec", "developer", "auditor"]
+    role: str = Field(min_length=2, max_length=64)
+
+
+async def _validate_workspace_role(db: AsyncSession, workspace_id: str, raw_role: str) -> str:
+    role = raw_role.strip().lower()
+    if role in _BUILTIN_ROLES:
+        return role
+    if role.startswith("custom:"):
+        slug = role[len("custom:") :]
+        exists = (
+            await db.execute(
+                select(CustomRole.id).where(
+                    CustomRole.workspace_id == workspace_id,
+                    CustomRole.slug == slug,
+                )
+            )
+        ).scalar_one_or_none()
+        if exists is not None:
+            return role
+        raise HTTPException(status_code=404, detail="Custom role not found in workspace")
+    raise HTTPException(status_code=422, detail="Invalid workspace role")
 
 
 class ScanTriggerRequest(BaseModel):
@@ -122,12 +145,13 @@ async def add_member(
     if existing is not None:
         raise HTTPException(status_code=409, detail="User is already a member of this workspace")
 
+    role_name = await _validate_workspace_role(db, ctx.workspace_id, req.role)
     now = utcnow()
     mem = WorkspaceMembership(
         id=str(uuid4()),
         workspace_id=ctx.workspace_id,
         user_id=norm_uid,
-        role=req.role,
+        role=role_name,
         created_at=now,
         updated_at=now,
     )
@@ -140,7 +164,7 @@ async def add_member(
         resource_id=mem.id,
         actor_id=ctx.user.id,
         actor_email=ctx.user.email,
-        metadata={"target_user_id": norm_uid, "role": req.role},
+        metadata={"target_user_id": norm_uid, "role": role_name},
     )
     await db.commit()
     await db.refresh(mem)
@@ -150,10 +174,10 @@ async def add_member(
         event_type="member_invited",
         severity="info",
         title="New Team Member Added",
-        body=f"{ctx.user.email} added a member with role '{req.role}'.",
+        body=f"{ctx.user.email} added a member with role '{role_name}'.",
         action_url="/dashboard/settings",
         actor_user_id=ctx.user.id,
-        metadata={"member_id": mem.id, "role": req.role},
+        metadata={"member_id": mem.id, "role": role_name},
         commit=True,
     )
     return {"id": mem.id, "user_id": mem.user_id, "role": mem.role}
@@ -176,11 +200,12 @@ async def update_member_role(
     ).scalar_one_or_none()
     if mem is None:
         raise HTTPException(status_code=404, detail="Member not found")
-    if mem.role == "owner" and req.role != "owner" and await _owner_count(db, ctx.workspace_id) <= 1:
+    role_name = await _validate_workspace_role(db, ctx.workspace_id, req.role)
+    if mem.role == "owner" and role_name != "owner" and await _owner_count(db, ctx.workspace_id) <= 1:
         raise HTTPException(status_code=409, detail="Cannot demote the last active owner of the workspace")
 
     old_role = mem.role
-    mem.role = req.role
+    mem.role = role_name
     mem.updated_at = utcnow()
     append_audit_log(
         db,
@@ -190,7 +215,7 @@ async def update_member_role(
         resource_id=mem.id,
         actor_id=ctx.user.id,
         actor_email=ctx.user.email,
-        metadata={"old_role": old_role, "new_role": req.role},
+        metadata={"old_role": old_role, "new_role": role_name},
     )
     await db.commit()
     await emit_workspace_notification(
@@ -199,10 +224,10 @@ async def update_member_role(
         event_type="role_changed",
         severity="info",
         title="Member Role Updated",
-        body=f"{ctx.user.email} updated a member role from '{old_role}' to '{req.role}'.",
+        body=f"{ctx.user.email} updated a member role from '{old_role}' to '{role_name}'.",
         action_url="/dashboard/settings",
         actor_user_id=ctx.user.id,
-        metadata={"member_id": mem.id, "old_role": old_role, "new_role": req.role},
+        metadata={"member_id": mem.id, "old_role": old_role, "new_role": role_name},
         commit=True,
     )
     return {"id": mem.id, "user_id": mem.user_id, "role": mem.role}

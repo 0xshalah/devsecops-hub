@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
 import secrets
@@ -218,6 +218,8 @@ class AuthContext:
     workspaces: list[dict[str, Any]] | None = None
     auth_provider: str = "local"
     mcp_scopes: frozenset[str] | None = None
+    custom_permissions: frozenset[str] | None = None
+    role_conditions: dict[str, Any] = field(default_factory=dict)
 
     @property
     def workspace_id(self) -> str:
@@ -320,7 +322,7 @@ class AuthStore:
         return ws
 
     def add_membership(self, user_id: str, workspace_id: str, role: str) -> MembershipRecord:
-        if role not in VALID_ROLES:
+        if role not in VALID_ROLES and not role.startswith("custom:"):
             raise ValueError(f"Invalid role: {role}")
         mem = MembershipRecord(id=f"mem_{uuid4().hex[:10]}", user_id=user_id, workspace_id=workspace_id, role=role)
         self.memberships[(user_id, workspace_id)] = mem
@@ -593,8 +595,34 @@ async def _resolve_active_workspace(request: Request) -> AuthContext:
     return AuthContext(user=user, session=ses, workspace=ws, role=mem.role)
 
 
+async def _attach_custom_role(ctx: AuthContext) -> AuthContext:
+    if ctx.mcp_scopes is not None or not str(ctx.role).startswith("custom:"):
+        return ctx
+    slug = str(ctx.role)[len("custom:") :]
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.database import get_engine
+    from app.models.domain import CustomRole
+
+    factory = async_sessionmaker(get_engine(), expire_on_commit=False)
+    async with factory() as db:
+        row = (
+            await db.execute(
+                select(CustomRole).where(
+                    CustomRole.workspace_id == ctx.workspace_id,
+                    CustomRole.slug == slug,
+                )
+            )
+        ).scalar_one_or_none()
+    if row is None:
+        return replace(ctx, custom_permissions=frozenset(), role_conditions={})
+    perms = frozenset(str(p) for p in (row.permissions_json or []))
+    return replace(ctx, custom_permissions=perms, role_conditions=dict(row.conditions_json or {}))
+
+
 async def get_active_workspace(request: Request) -> AuthContext:
     ctx = await _resolve_active_workspace(request)
+    ctx = await _attach_custom_role(ctx)
     actor_type = "mcp" if ctx.auth_provider == "mcp_token" else "human"
     bind_auth(request, ctx.workspace_id, actor_type)
     token_id = ctx.user.id if ctx.auth_provider in ("mcp_token", "service_account") else None

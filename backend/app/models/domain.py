@@ -654,3 +654,26 @@ class BackgroundJob(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
+
+
+class CustomRole(Base):
+    __tablename__ = "custom_roles"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "slug", name="uq_custom_roles_ws_slug"),
+        Index("idx_custom_roles_ws_created_desc", "workspace_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    slug: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    permissions_json: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    conditions_json: Mapped[dict] = mapped_column(JSONBType, default=dict, nullable=False)
+    created_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
