@@ -2,7 +2,7 @@ import re
 from typing import Any
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -19,6 +19,7 @@ from app.models.domain import (
 )
 from app.services.audit_service import append_audit_log
 from app.services.in_app_notification_service import emit_workspace_notification
+from app.services.mfa_service import require_step_up_if_mfa_enabled
 from app.services.settings_service import utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["workspaces"])
@@ -400,9 +401,11 @@ async def leave_workspace(
 async def transfer_workspace_owner(
     workspace_id: str,
     req: TransferOwnerRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.AUTH_SESSION)),
 ) -> dict[str, Any]:
+    await require_step_up_if_mfa_enabled(request, db, ctx)
     norm_uid = _normalize_uuid(ctx.user.id)
     norm_ws_id = _normalize_uuid(workspace_id)
     target_uid = _normalize_uuid(req.user_id)

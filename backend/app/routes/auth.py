@@ -20,10 +20,12 @@ from app.core.auth import (
     verify_password,
 )
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.database import get_session_factory, is_postgres_configured
+from app.core.database import get_db, get_session_factory, is_postgres_configured
 from app.core.rbac import Permission, get_context_permissions, require_permission
+from app.services.mfa_service import get_enabled_mfa_factor, issue_mfa_challenge_token
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -131,7 +133,12 @@ async def register_user(req: RegisterRequest, request: Request, response: Respon
 
 
 @router.post("/login")
-async def login(req: LoginRequest, request: Request, response: Response) -> dict[str, Any]:
+async def login(
+    req: LoginRequest,
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
     ua, ip = _client_meta(request)
     norm_email = str(req.email).strip().lower()
     auth_store.check_login_rate_limit(ip, norm_email)
@@ -150,6 +157,11 @@ async def login(req: LoginRequest, request: Request, response: Response) -> dict
     role = workspaces[0]["role"]
 
     auth_store.clear_login_failures(ip, norm_email)
+    mfa_factor = await get_enabled_mfa_factor(db, workspace_id=active_ws.id, user_id=user.id)
+    if mfa_factor is not None:
+        challenge = issue_mfa_challenge_token(user_id=user.id, workspace_id=active_ws.id)
+        return {"mfa_required": True, "challenge_token": challenge, "workspace_id": active_ws.id}
+
     ses, raw_refresh = auth_store.create_session(user_id=user.id, workspace_id=active_ws.id, user_agent=ua, ip_address=ip)
     access = issue_access_token(user.id, ses.id, active_ws.id, role)
     set_auth_cookies(response, access, raw_refresh)

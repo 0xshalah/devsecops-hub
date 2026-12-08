@@ -677,3 +677,26 @@ class CustomRole(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
+
+
+class UserMFAFactor(Base):
+    __tablename__ = "user_mfa_factors"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "user_id", name="uq_user_mfa_ws_user"),
+        Index("idx_user_mfa_ws_enabled", "workspace_id", "enabled"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str] = mapped_column(UUIDType, nullable=False, index=True)
+    secret_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
+    recovery_codes_hashes: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    last_used_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enrolled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,6 +10,7 @@ from app.core.auth import AuthContext
 from app.core.database import get_db
 from app.core.rbac import Permission, require_any_permission, require_permission
 from app.services.automation_service import approval_required, consume_approval
+from app.services.mfa_service import require_step_up_if_mfa_enabled
 from app.services.records_service import (
     GRACE_DAYS,
     archive_records,
@@ -118,10 +119,12 @@ async def bulk_restore(
 @router.post("/records/bulk-purge")
 async def bulk_purge(
     req: BulkPurgeRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.RECORDS_PURGE)),
 ) -> dict[str, Any]:
     _validate_type(req.type)
+    await require_step_up_if_mfa_enabled(request, db, ctx)
     return await purge_records(
         db,
         workspace_id=ctx.workspace_id,

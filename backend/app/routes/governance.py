@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +18,7 @@ from app.services.storage_service import StorageError, get_storage_adapter
 from app.services.audit_service import append_audit_log, list_audit_logs as list_audit_logs_db, query_audit_logs
 from app.services.in_app_notification_service import emit_workspace_notification
 from app.services.ingest_service import list_scan_runs as list_scan_runs_db, trigger_scan_run as trigger_scan_run_db
+from app.services.mfa_service import require_step_up_if_mfa_enabled
 from app.services.records_service import archive_records
 from app.services.settings_service import utcnow
 
@@ -187,9 +188,11 @@ async def add_member(
 async def update_member_role(
     member_id: str,
     req: MemberRolePatchRequest,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     ctx: AuthContext = Depends(require_permission(Permission.MEMBERS_WRITE)),
 ) -> dict[str, Any]:
+    await require_step_up_if_mfa_enabled(request, db, ctx)
     mem = (
         await db.execute(
             select(WorkspaceMembership).where(
