@@ -1,6 +1,32 @@
-# DevSecOps Hub â€” v1.0 Production Deployment Runbook
+# DevSecOps Hub — Deployment Runbook (Local Demo vs VPS Production vs Vercel)
 
-Concise operational checklist for deploying `devsecops-hub` on **Vercel Production** (fast path) or **Docker Compose + Caddy auto-HTTPS**, wiring GitHub/OIDC SSO, and enabling fail-closed CI/CD security gates.
+Concise operational guide separating **zero-setup local Docker evaluation (`docker-compose.yml`)** from **hardened VPS Production (`compose.prod.yml` + Caddy auto-HTTPS)** and **Vercel Production**.
+
+---
+
+## 0. Local All-in-One Docker Demo (`docker-compose.yml` — Localhost Only)
+
+Use the root [`docker-compose.yml`](./docker-compose.yml) for local demos, capstone evaluations, and onboarding. It requires **only Docker Engine + Compose v2** (no `.env` file, no host Python/Node/Bun/Jenkins):
+
+```bash
+git clone https://github.com/0xshalah/devsecops-hub.git
+cd devsecops-hub
+docker compose up -d --build
+```
+
+Services started automatically:
+- `db` (`postgres:16-alpine`, internal network only — port `5432` is **not** published on host)
+- `migrate` (idempotent bootstrap + all `migrations/*.sql`, exits `0`)
+- `backend` (`http://localhost:8000/api/v1/status`)
+- `frontend` (`http://localhost:3000`, `/setup`, `/status`, bilingual `/docs`)
+- `jenkins` (`http://localhost:8080`, JCasC pre-configured admin `admin` / `devsecops-local-demo`, no wizard, auto-seeded `devsecops-hub-ci` pipeline)
+
+Optional profiles:
+- `--profile observability`: Prometheus (`:9090`) + Grafana (`:3001`, auto-loads `ops/grafana/dashboard.json`)
+- `--profile mcp`: Streamable HTTP MCP server (`:8001`)
+- `--profile dast`: One-shot OWASP ZAP baseline against `http://frontend:3000/status`
+
+> **Security boundary:** Never expose `docker-compose.yml` to the public internet. Its local demo defaults (`COOKIE_SECURE=false`, localhost demo password, `/var/run/docker.sock` mounted into demo Jenkins) are isolated from `compose.prod.yml` and verified by `backend/tests/test_deploy_guardrails.py`. For immutable tagged staging drills without Jenkins, copy `.env.staging.example` to `.env.staging` and use `compose.staging.yml`.
 
 ---
 

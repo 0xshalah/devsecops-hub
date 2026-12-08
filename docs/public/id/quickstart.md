@@ -1,73 +1,76 @@
 ---
 title: Panduan Mulai Cepat
 shortTitle: Mulai Cepat
-summary: Jalankan DevSecOps Hub secara lokal atau di staging kontainer dengan PostgreSQL 16, migrasi terverifikasi, dan smoke test.
+summary: Jalankan seluruh stack (Postgres 16, migrasi, backend, frontend, dan Jenkins siap pakai) dengan satu perintah Docker Compose.
 status: implemented
 owner: Tim Rekayasa Platform
 audience: Developer, engineer platform, evaluator capstone
-lastVerifiedCommit: 510f572
+lastVerifiedCommit: 66c1efa
 ---
 
 ## Tujuan dan Audiens {#purpose}
 
-Panduan ini menyalakan stack DevSecOps Hub secara lengkap (PostgreSQL 16, migrasi basis data, backend FastAPI, dan frontend Next.js 16) lalu memverifikasinya dengan smoke check fail-closed yang sama seperti di lingkungan staging.
+Panduan ini menyalakan stack DevSecOps Hub secara lengkap (PostgreSQL 16, migrasi SQL otomatis, backend FastAPI, frontend Next.js 16, dan Jenkins terkonfigurasi dengan job `devsecops-hub-ci` terdaftar otomatis) dari salinan repositori bersih memakai satu perintah Docker Compose.
 
 > [!NOTE]
-> Gunakan `compose.staging.yml` untuk staging kontainer lokal. Jangan jalankan `compose.prod.yml` secara lokal kecuali `.env.prod` dan `Caddyfile` ber-TLS sudah disiapkan.
+> `docker-compose.yml` ditujukan untuk evaluasi dan demo localhost (tanpa perlu berkas `.env`). Untuk latihan staging bertag tetap gunakan `compose.staging.yml` (`.env.staging.example`), sedangkan untuk produksi terbuka ke internet gunakan `compose.prod.yml` bersama `.env.prod` dan `Caddyfile` ber-TLS.
 
 ## Prasyarat {#prerequisites}
 
-- Docker Engine dengan Compose v2 (`docker compose version`)
-- Python 3.12+ (untuk pengembangan backend dan pengujian lokal)
-- Bun 1.4+ dan Node 22+ (untuk build frontend dan skrip audit)
-- Berkas `.env.staging` lokal (diabaikan Git; jangan pernah commit berkas `.env.*`)
+- Docker Engine dengan Compose v2 (`docker compose version`): tidak perlu memasang Python, Node, Bun, atau Jenkins di host untuk jalur all-in-one Docker.
+- Opsional untuk pengembangan lokal tanpa kontainer: Python 3.12+ dan Bun 1.4+.
 
-## Langkah Memulai Staging Lokal {#startup-steps}
+## Langkah Memulai Tanpa Setup Manual {#startup-steps}
 
-1. Bangun image kontainer bertag tetap dari commit saat ini:
+1. Klon repositori dan jalankan seluruh stack tanpa menyunting `.env` secara manual:
 
-```bash title="Bangun image backend dan frontend bertag commit"
-export IMAGE_TAG=$(git rev-parse --short HEAD)
-docker build -t "devsecops-hub-backend:${IMAGE_TAG}" backend
-docker build -t "devsecops-hub-frontend:${IMAGE_TAG}" frontend
+```bash title="Satu perintah dari clone bersih (App + DB + Migrasi + Jenkins)"
+git clone https://github.com/0xshalah/devsecops-hub.git
+cd devsecops-hub
+docker compose up -d --build
+docker compose ps
 ```
 
-2. Jalankan PostgreSQL 16, eksekusi migrasi, lalu nyalakan backend (`:8010`) dan frontend (`:3010`):
+2. Verifikasi backend, frontend, `/docs` dwibahasa, serta job Jenkins yang terdaftar otomatis:
 
-```bash title="Jalankan stack staging lokal dan verifikasi smoke check"
-docker compose -f compose.staging.yml up -d --wait
-docker compose -f compose.staging.yml ps
-FRONTEND_URL=http://127.0.0.1:3010 bash scripts/smoke_test.sh http://127.0.0.1:8010
+```bash title="Verifikasi endpoint kesehatan dan pipeline Jenkins otomatis"
+curl -fsS http://127.0.0.1:8000/api/v1/status
+curl -fsS http://127.0.0.1:3000/status
+curl -fsS http://127.0.0.1:3000/docs >/dev/null
+curl -fsS -u admin:devsecops-local-demo http://127.0.0.1:8080/job/devsecops-hub-ci/api/json >/dev/null
 ```
 
-3. Untuk pengembangan iteratif lokal tanpa membangun ulang kontainer:
+3. Profil opsional (observability, MCP, DAST) atau reset basis data bersih:
 
-```bash title="Jalankan tes backend dan server dev frontend"
-cd backend && python -m pytest -q
-cd ../frontend && bun install --frozen-lockfile && bun run dev
+```bash title="Aktifkan profil observability/MCP opsional atau reset volume bersih"
+docker compose --profile observability --profile mcp up -d --build
+docker compose down -v && docker compose up -d --build
 ```
 
 ## Hasil yang Diharapkan {#expected-output}
 
-Smoke check memverifikasi liveness, readiness, status, metrik, dan keterjangkauan frontend:
+`docker compose ps` menampilkan `db` sehat (hanya jaringan internal, port `5432` tidak dibuka ke host), `migrate` selesai (`0`), `backend` sehat (`:8000`), `frontend` sehat (`:3000`), dan `jenkins` sehat (`:8080`):
 
-```text title="Output smoke test staging yang lulus"
-smoke_ok base=http://127.0.0.1:8010 frontend=http://127.0.0.1:3010
+```text title="Status layanan inti all-in-one yang sehat"
+backend    Up (healthy)   0.0.0.0:8000->8000/tcp
+db         Up (healthy)
+frontend   Up (healthy)   0.0.0.0:3000->3000/tcp
+jenkins    Up (healthy)   0.0.0.0:8080->8080/tcp
 ```
 
-Buka `http://127.0.0.1:3010/setup` pada basis data baru untuk membuat akun Owner awal, lalu akses `/dashboard/overview` atau `/docs`.
+Buka `http://localhost:3000/setup` pada basis data baru untuk membuat akun Owner awal, telusuri `http://localhost:3000/docs`, atau masuk ke Jenkins di `http://localhost:8080` (`admin` / `devsecops-local-demo`) lalu jalankan `devsecops-hub-ci`.
 
 ## Mode Kegagalan dan Pemulihan {#failure-modes}
 
 | Kegagalan | Penyebab | Perbaikan |
 | --- | --- | --- |
-| Kontainer `migrate` keluar bukan nol | Checksum SQL belum cocok atau migrasi gagal | Jalankan `python scripts/migration_checksums.py --verify` dan periksa `docker compose -f compose.staging.yml logs migrate`. |
-| Port `8010` atau `3010` sudah terpakai | Server lokal lain sedang memakai port tersebut | Hentikan layanan yang bentrok lalu jalankan ulang `compose up`. |
-| `bun run build` gagal karena variabel env publik kosong | Berkas `.env.local` di `frontend/` belum ada | Atur `NEXT_PUBLIC_APP_URL` dan `BACKEND_INTERNAL_URL` di `frontend/.env.local` (jangan commit ke Git). |
+| Port `8080`, `8000`, atau `3000` sudah dipakai di host | Layanan lokal lain atau Jenkins host sedang memakai port tersebut | Ganti port lewat `JENKINS_PORT=8081 docker compose up -d --build` (atau hentikan proses yang bentrok). |
+| Kontainer `migrate` keluar bukan nol | Migrasi SQL terputus atau rusak | Periksa `docker compose logs migrate`; untuk reset demo bersih jalankan `docker compose down -v && docker compose up -d --build`. |
+| Host Linux menolak akses socket Docker di Jenkins non-root | GID grup `/var/run/docker.sock` berbeda | Lewatkan `JENKINS_USER=1000:1000 DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)` atau pakai bawaan demo localhost (`0:0`). |
 
 ## Catatan Keamanan, Tenant, dan Tautan Terkait {#security-and-links}
 
-- Pendaftaran mandiri dinonaktifkan secara default (`NEXT_PUBLIC_ALLOW_SELF_SIGNUP=false`); penyiapan awal menggunakan `/setup` sekali saja, selanjutnya melalui undangan Owner atau provisi SCIM.
-- Putar seluruh rahasia placeholder sebelum membuka akses di luar localhost.
+- PostgreSQL tidak pernah dibuka pada port host di `docker-compose.yml`; hanya layanan internal Compose yang menjangkau `db:5432`.
+- Nilai bawaan demo (`COOKIE_SECURE=false`, kata sandi Jenkins localhost, dan `/var/run/docker.sock` di Jenkins demo) tidak pernah ada di `compose.prod.yml` (dijaga di CI oleh `backend/tests/test_deploy_guardrails.py`).
 - Langkah berikutnya: [Hubungkan Coding Agent](/docs/connect-coding-agent), [Policy Gate CI/CD](/docs/ci-policy-gate), dan [Runbook Rilis](/docs/runbooks-release).
-- Verifikasi sumber: `compose.staging.yml` dan `docs/runbooks/release.md`.
+- Verifikasi sumber: `docker-compose.yml`, `compose.staging.yml`, dan `docs/runbooks/release.md`.

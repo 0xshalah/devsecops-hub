@@ -2,6 +2,30 @@
 
 Automated DevSecOps Control Plane, Two-Way CI Orchestrator, and AI-Ready Security Dashboard (Personal-First -> SaaS-Ready).
 
+## Quickstart (Zero-Setup Docker Demo)
+
+Run the full control plane (PostgreSQL 16 + automatic migrations + FastAPI backend + Next.js 16 frontend + pre-configured Jenkins with auto-seeded `devsecops-hub-ci` pipeline) from a clean clone with **no `.env` file and no host Python/Node/Bun/Jenkins installation**:
+
+```bash
+git clone https://github.com/0xshalah/devsecops-hub.git
+cd devsecops-hub
+docker compose up -d --build
+```
+
+Once healthy:
+
+- **Frontend (`/setup`, `/status`, bilingual `/docs` EN/ID):** `http://localhost:3000`
+- **Backend API (`/api/v1/status`, `/health`, `/metrics`):** `http://localhost:8000/api/v1/status`
+- **Jenkins (no wizard, job `devsecops-hub-ci` pre-registered):** `http://localhost:8080`
+  - Localhost demo login: `admin` / `devsecops-local-demo` (override via `JENKINS_ADMIN_PASSWORD`; **never use in production**)
+- **Optional profiles:**
+  - `docker compose --profile observability up -d` (Prometheus `:9090` + Grafana `:3001` with `ops/grafana/dashboard.json`)
+  - `docker compose --profile mcp up -d --build` (Streamable HTTP MCP `:8001`)
+  - `docker compose --profile dast run --rm zap` (one-shot OWASP ZAP baseline against `http://frontend:3000/status`)
+- **Reset database & volumes:** `docker compose down -v && docker compose up -d --build`
+
+> **Production separation:** `docker-compose.yml` is strictly for localhost demos/evaluation (mounts `/var/run/docker.sock` into the demo Jenkins service only). Production deployments must use [`compose.prod.yml`](./compose.prod.yml) (no Jenkins, no Docker socket, read-only containers, TLS Caddy); see [`DEPLOYMENT.md`](./DEPLOYMENT.md).
+
 ## Core Pillars
 1. **Control Plane Dashboard**: Pipeline runs, unified security findings, triage workflow, Policy-as-Code gates, CycloneDX SBOM explorer, Cosign digest verification, and automated evidence report export.
 2. **Two-Way CI Connectors**: Trigger pipelines and observe live stage progress/artifacts across Jenkins, GitHub Actions, and GitLab CI without executing untrusted builds on the control plane.

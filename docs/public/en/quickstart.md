@@ -1,73 +1,76 @@
 ---
 title: Quickstart
 shortTitle: Quickstart
-summary: Run DevSecOps Hub locally or in container staging with PostgreSQL 16, verified migrations, smoke checks, and first SARIF ingestion.
+summary: Launch the complete stack (Postgres 16, migrations, backend, frontend, and pre-configured Jenkins) in one Docker Compose command.
 status: implemented
 owner: Platform Engineering Team
 audience: Developers, platform engineers, capstone evaluators
-lastVerifiedCommit: 510f572
+lastVerifiedCommit: 66c1efa
 ---
 
 ## Purpose and Audience {#purpose}
 
-This guide brings up a complete DevSecOps Hub stack (PostgreSQL 16, database migrations, FastAPI backend, and Next.js 16 frontend) and verifies it with the same fail-closed smoke checks used in staging.
+This guide brings up the full DevSecOps Hub stack (PostgreSQL 16, automatic SQL migrations, FastAPI backend, Next.js 16 frontend, and pre-configured Jenkins with `devsecops-hub-ci` already registered) from a clean clone using a single Docker Compose command.
 
 > [!NOTE]
-> Use `compose.staging.yml` for local container staging. Do not use `compose.prod.yml` locally unless you have configured `.env.prod` and a TLS-enabled `Caddyfile`.
+> `docker-compose.yml` is for localhost evaluation and demos (no `.env` required). For immutable tagged staging drills use `compose.staging.yml` (`.env.staging.example`), and for hardened internet-facing deployments use `compose.prod.yml` with `.env.prod` and a TLS `Caddyfile`.
 
 ## Prerequisites {#prerequisites}
 
-- Docker Engine with Compose v2 (`docker compose version`)
-- Python 3.12+ (for local backend development and tests)
-- Bun 1.4+ and Node 22+ (for frontend build and audits)
-- A local `.env.staging` file (gitignored; never commit `.env.*` files)
+- Docker Engine with Compose v2 (`docker compose version`) — no host Python, Node, Bun, or Jenkins installation is required for the all-in-one Docker path.
+- Optional for local non-container development: Python 3.12+ and Bun 1.4+.
 
-## Step-by-Step Local Staging Startup {#startup-steps}
+## Step-by-Step Zero-Setup Startup {#startup-steps}
 
-1. Build immutable tagged images from your current commit:
+1. Clone and launch the complete stack with zero manual `.env` editing:
 
-```bash title="Build tagged backend and frontend container images"
-export IMAGE_TAG=$(git rev-parse --short HEAD)
-docker build -t "devsecops-hub-backend:${IMAGE_TAG}" backend
-docker build -t "devsecops-hub-frontend:${IMAGE_TAG}" frontend
+```bash title="One-command clean-clone startup (App + DB + Migrations + Jenkins)"
+git clone https://github.com/0xshalah/devsecops-hub.git
+cd devsecops-hub
+docker compose up -d --build
+docker compose ps
 ```
 
-2. Start PostgreSQL 16, run migrations, and bring up backend (`:8010`) and frontend (`:3010`):
+2. Verify backend, frontend, bilingual `/docs`, and auto-seeded Jenkins job:
 
-```bash title="Start local staging stack and run smoke checks"
-docker compose -f compose.staging.yml up -d --wait
-docker compose -f compose.staging.yml ps
-FRONTEND_URL=http://127.0.0.1:3010 bash scripts/smoke_test.sh http://127.0.0.1:8010
+```bash title="Verify health endpoints and auto-seeded Jenkins pipeline"
+curl -fsS http://127.0.0.1:8000/api/v1/status
+curl -fsS http://127.0.0.1:3000/status
+curl -fsS http://127.0.0.1:3000/docs >/dev/null
+curl -fsS -u admin:devsecops-local-demo http://127.0.0.1:8080/job/devsecops-hub-ci/api/json >/dev/null
 ```
 
-3. For iterative local development without rebuilding containers:
+3. Optional profiles (observability, MCP, DAST) or clean database reset:
 
-```bash title="Run backend tests and frontend dev server"
-cd backend && python -m pytest -q
-cd ../frontend && bun install --frozen-lockfile && bun run dev
+```bash title="Enable optional observability/MCP profiles or reset volumes cleanly"
+docker compose --profile observability --profile mcp up -d --build
+docker compose down -v && docker compose up -d --build
 ```
 
 ## Expected Output {#expected-output}
 
-The smoke check verifies liveness, readiness, status, metrics, and frontend reachability:
+`docker compose ps` reports healthy `db` (internal only, port `5432` not published), completed `migrate` (`0`), healthy `backend` (`:8000`), healthy `frontend` (`:3000`), and healthy `jenkins` (`:8080`):
 
-```text title="Passing staging smoke output"
-smoke_ok base=http://127.0.0.1:8010 frontend=http://127.0.0.1:3010
+```text title="Healthy all-in-one core services"
+backend    Up (healthy)   0.0.0.0:8000->8000/tcp
+db         Up (healthy)
+frontend   Up (healthy)   0.0.0.0:3000->3000/tcp
+jenkins    Up (healthy)   0.0.0.0:8080->8080/tcp
 ```
 
-Open `http://127.0.0.1:3010/setup` on a fresh database to create the initial Owner account, then navigate to `/dashboard/overview` or `/docs`.
+Open `http://localhost:3000/setup` on a fresh database to create the initial Owner account, browse `http://localhost:3000/docs`, or sign in to Jenkins at `http://localhost:8080` (`admin` / `devsecops-local-demo`) and run `devsecops-hub-ci`.
 
 ## Failure Modes and Recovery {#failure-modes}
 
 | Failure | Cause | Fix |
 | --- | --- | --- |
-| `migrate` container exits non-zero | Unapplied or mismatched SQL checksum | Run `python scripts/migration_checksums.py --verify` and inspect `docker compose -f compose.staging.yml logs migrate`. |
-| Port `8010` or `3010` already allocated | Another local server is bound to the port | Stop the conflicting service or inspect listening sockets before re-running `compose up`. |
-| `bun run build` fails on missing public env vars | Missing `.env.local` in `frontend/` | Set `NEXT_PUBLIC_APP_URL` and `BACKEND_INTERNAL_URL` in `frontend/.env.local` (never commit it). |
+| Port `8080`, `8000`, or `3000` already in use on host | Another local server or host Jenkins occupies the port | Override via `JENKINS_PORT=8081 docker compose up -d --build` (or stop the conflicting process). |
+| `migrate` container exits non-zero | Corrupted or interrupted SQL migration | Run `docker compose logs migrate`; for a clean demo reset run `docker compose down -v && docker compose up -d --build`. |
+| Linux host blocks Docker socket inside non-root Jenkins | `/var/run/docker.sock` group mismatch | Pass `JENKINS_USER=1000:1000 DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)` or keep the localhost demo default (`0:0`). |
 
 ## Security, Tenant Notes, and Related Links {#security-and-links}
 
-- Self-registration is disabled by default (`NEXT_PUBLIC_ALLOW_SELF_SIGNUP=false`); initial onboarding uses `/setup` once, followed by Owner invitations or SCIM provisioning.
-- Rotate all placeholder secrets before exposing any instance beyond localhost.
+- PostgreSQL is never exposed on a host port in `docker-compose.yml`; only internal Compose services reach `db:5432`.
+- Demo defaults (`COOKIE_SECURE=false`, localhost Jenkins password, and `/var/run/docker.sock` in demo Jenkins) never appear in `compose.prod.yml` (verified in CI by `backend/tests/test_deploy_guardrails.py`).
 - Next steps: [Connect Coding Agent](/docs/connect-coding-agent), [CI/CD Policy Gate](/docs/ci-policy-gate), and [Release Runbook](/docs/runbooks-release).
-- Source verification: `compose.staging.yml` and `docs/runbooks/release.md`.
+- Source verification: `docker-compose.yml`, `compose.staging.yml`, and `docs/runbooks/release.md`.

@@ -45,8 +45,8 @@ export const DOCS_MANIFEST: readonly DocManifestEntry[] = [
     status: 'implemented',
     enSource: 'docs/public/en/quickstart.md',
     idSource: 'docs/public/id/quickstart.md',
-    evidence: ['compose.staging.yml', 'docs/runbooks/release.md'],
-    lastVerifiedCommit: '510f572'
+    evidence: ['docker-compose.yml', 'compose.staging.yml', 'docs/runbooks/release.md'],
+    lastVerifiedCommit: '66c1efa'
   },
   {
     slug: 'connect-coding-agent',
