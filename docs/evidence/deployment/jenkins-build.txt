@@ -1,0 +1,1200 @@
+Build: #1
+Result: SUCCESS
+DurationMs: 698839
+SHA: c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf
+Artifacts (13):
+  - backend/build-reports/bun-audit.json
+  - backend/build-reports/pip-audit.json
+  - backend/build-reports/pytest.xml
+  - backend/build-reports/release-artifact/app-sbom.cdx.json
+  - backend/build-reports/release-artifact/provenance.json
+  - backend/build-reports/release-artifact/provenance.sig
+  - backend/build-reports/release-artifact/release-manifest.json
+  - backend/build-reports/release-artifact/signing-public.pem
+  - backend/build-reports/sca-node.sarif
+  - backend/build-reports/sca-python.sarif
+  - backend/build-reports/semgrep.sarif
+  - backend/build-reports/trivy-sbom.json
+  - backend/build-reports/trivy.sarif
+
+=== CONSOLE OUTPUT ===
+Started by user DevSecOps Demo Admin
+Checking out git file:///workspace into /var/jenkins_home/workspace/devsecops-hub-ci@script/23fbd9d5eb9c980cec6f768fc0f696cdf674970f4cae347ada0936cb467062ed to read Jenkinsfile
+The recommended git tool is: NONE
+No credentials specified
+Cloning the remote Git repository
+Cloning repository file:///workspace
+ > git init /var/jenkins_home/workspace/devsecops-hub-ci@script/23fbd9d5eb9c980cec6f768fc0f696cdf674970f4cae347ada0936cb467062ed # timeout=10
+Fetching upstream changes from file:///workspace
+ > git --version # timeout=10
+ > git --version # 'git version 2.47.3'
+ > git fetch --tags --force --progress -- file:///workspace +refs/heads/*:refs/remotes/origin/* # timeout=10
+ > git config remote.origin.url file:///workspace # timeout=10
+ > git config --add remote.origin.fetch +refs/heads/*:refs/remotes/origin/* # timeout=10
+Avoid second fetch
+ > git rev-parse refs/remotes/origin/main^{commit} # timeout=10
+Checking out Revision c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf (refs/remotes/origin/main)
+ > git config core.sparsecheckout # timeout=10
+ > git checkout -f c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf # timeout=10
+Commit message: "fix(ci): detect jenkins_home named volume directly without relying on /.dockerenv"
+First time build. Skipping changelog.
+[Pipeline] Start of Pipeline
+[Pipeline] node
+Running on Jenkins in /var/jenkins_home/workspace/devsecops-hub-ci
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Declarative: Checkout SCM)
+[Pipeline] checkout
+The recommended git tool is: NONE
+No credentials specified
+Cloning the remote Git repository
+Cloning repository file:///workspace
+ > git init /var/jenkins_home/workspace/devsecops-hub-ci # timeout=10
+Fetching upstream changes from file:///workspace
+ > git --version # timeout=10
+ > git --version # 'git version 2.47.3'
+ > git fetch --tags --force --progress -- file:///workspace +refs/heads/*:refs/remotes/origin/* # timeout=10
+ > git config remote.origin.url file:///workspace # timeout=10
+ > git config --add remote.origin.fetch +refs/heads/*:refs/remotes/origin/* # timeout=10
+Avoid second fetch
+ > git rev-parse refs/remotes/origin/main^{commit} # timeout=10
+Checking out Revision c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf (refs/remotes/origin/main)
+ > git config core.sparsecheckout # timeout=10
+ > git checkout -f c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf # timeout=10
+Commit message: "fix(ci): detect jenkins_home named volume directly without relying on /.dockerenv"
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] timestamps
+[Pipeline] {
+[Pipeline] timeout
+[2026-12-08T17:13:41.200Z] Timeout set to expire in 25 min
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Checkout)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:13:41.860Z] + git rev-parse --short HEAD
+[Pipeline] echo
+[2026-12-08T17:13:41.965Z] Resolved GIT_SHA=c11fed7
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:13:42.309Z] + git log -1 --oneline
+[2026-12-08T17:13:42.309Z] c11fed7 fix(ci): detect jenkins_home named volume directly without relying on /.dockerenv
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Docker: info)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:13:43.004Z] + docker info --format ServerVersion={{.ServerVersion}} OSType={{.OSType}}
+[2026-12-08T17:13:43.005Z] ServerVersion=27.5.1 OSType=linux
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Backend: install)
+[Pipeline] dir
+[2026-12-08T17:13:43.404Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/backend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:13:43.892Z] + test -x ../.venv/bin/python
+[2026-12-08T17:13:43.892Z] + python3 -m venv ../.venv
+[Pipeline] sh
+[2026-12-08T17:13:49.396Z] + ../.venv/bin/python -m pip install -q --upgrade pip
+[Pipeline] sh
+[2026-12-08T17:13:54.906Z] + ../.venv/bin/python -m pip install -q -r requirements.txt pytest pytest-asyncio aiosqlite
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Backend: ASVS + unit tests)
+[Pipeline] dir
+[2026-12-08T17:14:51.409Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/backend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:14:51.893Z] + ../.venv/bin/python -m pytest -q --junitxml=build-reports/pytest.xml
+[2026-12-08T17:15:24.658Z] ........................................................................ [ 23%]
+[2026-12-08T17:15:53.013Z] ........................................................................ [ 47%]
+[2026-12-08T17:16:48.739Z] ........................................................................ [ 70%]
+[2026-12-08T17:17:21.992Z] ........................................................................ [ 94%]
+[2026-12-08T17:17:31.320Z] .................                                                        [100%]
+[2026-12-08T17:17:31.320Z] =============================== warnings summary ===============================
+[2026-12-08T17:17:31.320Z] ../.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10
+[2026-12-08T17:17:31.320Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+[2026-12-08T17:17:31.320Z]     from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+[2026-12-08T17:17:31.320Z] 
+[2026-12-08T17:17:31.320Z] ../.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+[2026-12-08T17:17:31.320Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+[2026-12-08T17:17:31.320Z]     from starlette.testclient import TestClient as TestClient  # noqa
+[2026-12-08T17:17:31.320Z] 
+[2026-12-08T17:17:31.321Z] tests/test_auth_rbac.py::test_refresh_rotation_reuse_detection_and_logout
+[2026-12-08T17:17:31.321Z] tests/test_auth_rbac.py::test_profile_update_change_password_and_session_management
+[2026-12-08T17:17:31.321Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/httpx/_client.py:1859: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T17:17:31.321Z]     return await self.request(
+[2026-12-08T17:17:31.321Z] 
+[2026-12-08T17:17:31.321Z] tests/test_auth_rbac.py: 8 warnings
+[2026-12-08T17:17:31.321Z] tests/test_rate_limit_backpressure.py: 10 warnings
+[2026-12-08T17:17:31.321Z] tests/test_scim_and_sso.py: 2 warnings
+[2026-12-08T17:17:31.321Z] tests/test_service_accounts_break_glass.py: 6 warnings
+[2026-12-08T17:17:31.321Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/httpx/_client.py:1768: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T17:17:31.321Z]     return await self.request(
+[2026-12-08T17:17:31.321Z] 
+[2026-12-08T17:17:31.321Z] tests/test_auth_rbac.py::test_workspace_isolation_and_auditor_rbac_403
+[2026-12-08T17:17:31.321Z] tests/test_auth_rbac.py::test_workspace_isolation_and_auditor_rbac_403
+[2026-12-08T17:17:31.321Z] tests/test_auth_rbac.py::test_profile_update_change_password_and_session_management
+[2026-12-08T17:17:31.321Z] tests/test_scim_and_sso.py::test_workspace_sso_enforcement_rejects_local_password_login
+[2026-12-08T17:17:31.321Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/httpx/_client.py:1933: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T17:17:31.321Z]     return await self.request(
+[2026-12-08T17:17:31.321Z] 
+[2026-12-08T17:17:31.321Z] tests/test_automation.py: 19 warnings
+[2026-12-08T17:17:31.321Z] tests/test_db_persistence.py: 12 warnings
+[2026-12-08T17:17:31.321Z] tests/test_log_contract.py: 3 warnings
+[2026-12-08T17:17:31.321Z] tests/test_phase2_supply_chain.py: 15 warnings
+[2026-12-08T17:17:31.321Z] tests/test_phase3_mcp_ci_notify.py: 4 warnings
+[2026-12-08T17:17:31.321Z] tests/test_query_budgets.py: 47 warnings
+[2026-12-08T17:17:31.321Z] tests/test_sarif_storage_retention.py: 12 warnings
+[2026-12-08T17:17:31.321Z] tests/test_tracing.py: 12 warnings
+[2026-12-08T17:17:31.321Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/starlette/testclient.py:518: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T17:17:31.321Z]     return super().request(
+[2026-12-08T17:17:31.321Z] 
+[2026-12-08T17:17:31.321Z] tests/test_insforge_bridge.py::test_insforge_jwt_me_and_switch_workspace
+[2026-12-08T17:17:31.321Z] tests/test_insforge_bridge.py::test_insforge_jwt_rejects_expired_and_bad_signature
+[2026-12-08T17:17:31.321Z] tests/test_insforge_bridge.py::test_insforge_jwt_blocks_cross_workspace_header
+[2026-12-08T17:17:31.321Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 29 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[2026-12-08T17:17:31.322Z]     return self._jws.encode(
+[2026-12-08T17:17:31.322Z] 
+[2026-12-08T17:17:31.322Z] tests/test_insforge_bridge.py::test_insforge_jwt_me_and_switch_workspace
+[2026-12-08T17:17:31.322Z] tests/test_insforge_bridge.py::test_insforge_jwt_rejects_expired_and_bad_signature
+[2026-12-08T17:17:31.322Z] tests/test_insforge_bridge.py::test_insforge_jwt_blocks_cross_workspace_header
+[2026-12-08T17:17:31.322Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 29 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[2026-12-08T17:17:31.322Z]     decoded = self.decode_complete(
+[2026-12-08T17:17:31.322Z] 
+[2026-12-08T17:17:31.322Z] tests/test_insforge_bridge.py::test_insforge_jwt_rejects_expired_and_bad_signature
+[2026-12-08T17:17:31.322Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 16 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[2026-12-08T17:17:31.322Z]     return self._jws.encode(
+[2026-12-08T17:17:31.322Z] 
+[2026-12-08T17:17:31.322Z] tests/test_service_accounts_break_glass.py::test_session_device_list_revoke_one_revoke_all_and_idle_timeout
+[2026-12-08T17:17:31.322Z] tests/test_service_accounts_break_glass.py::test_session_device_list_revoke_one_revoke_all_and_idle_timeout
+[2026-12-08T17:17:31.322Z]   /var/jenkins_home/workspace/devsecops-hub-ci/.venv/lib/python3.12/site-packages/httpx/_client.py:1966: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T17:17:31.322Z]     return await self.request(
+[2026-12-08T17:17:31.322Z] 
+[2026-12-08T17:17:31.322Z] -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+[2026-12-08T17:17:31.322Z] 305 passed, 167 warnings in 156.59s (0:02:36)
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+Post stage
+[Pipeline] junit
+[2026-12-08T17:17:34.139Z] Recording test results
+[2026-12-08T17:17:34.291Z] [Checks API] No suitable checks publisher found.
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Frontend: install)
+[Pipeline] dir
+[2026-12-08T17:17:34.567Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:17:34.978Z] + bun install --frozen-lockfile
+[2026-12-08T17:17:34.978Z] bun install v1.4.5 (a7733435c)
+[2026-12-08T17:22:26.244Z] 
+[2026-12-08T17:22:26.244Z] + @faker-js/faker@10.6.0
+[2026-12-08T17:22:26.244Z] + @types/node@24.19.2
+[2026-12-08T17:22:26.244Z] + @types/react@19.3.0
+[2026-12-08T17:22:26.244Z] + @types/react-dom@19.3.0
+[2026-12-08T17:22:26.244Z] + @types/sort-by@1.2.3
+[2026-12-08T17:22:26.244Z] + husky@9.1.7
+[2026-12-08T17:22:26.244Z] + lint-staged@17.6.0
+[2026-12-08T17:22:26.244Z] + oxfmt@0.73.0
+[2026-12-08T17:22:26.244Z] + oxlint@1.88.0
+[2026-12-08T17:22:26.245Z] + oxlint-tsgolint@7.0.2005
+[2026-12-08T17:22:26.245Z] + tw-animate-css@1.4.0
+[2026-12-08T17:22:26.245Z] + typescript@7.0.2
+[2026-12-08T17:22:26.245Z] + @ai-sdk/react@4.0.142
+[2026-12-08T17:22:26.245Z] + @base-ui/react@1.9.0
+[2026-12-08T17:22:26.245Z] + @base-ui/utils@0.5.0
+[2026-12-08T17:22:26.245Z] + @dnd-kit/core@6.3.1
+[2026-12-08T17:22:26.245Z] + @dnd-kit/modifiers@9.0.0
+[2026-12-08T17:22:26.245Z] + @dnd-kit/sortable@10.0.0
+[2026-12-08T17:22:26.245Z] + @dnd-kit/utilities@3.2.2
+[2026-12-08T17:22:26.245Z] + @insforge/sdk@1.5.2
+[2026-12-08T17:22:26.245Z] + @sentry/nextjs@11.7.0
+[2026-12-08T17:22:26.245Z] + @shadcn/helpers@0.2.0
+[2026-12-08T17:22:26.245Z] + @shadcn/react@0.3.1
+[2026-12-08T17:22:26.245Z] + @tabler/icons-react@3.49.0
+[2026-12-08T17:22:26.245Z] + @tailwindcss/postcss@4.3.3
+[2026-12-08T17:22:26.245Z] + @tanstack/react-form@1.33.5
+[2026-12-08T17:22:26.245Z] + @tanstack/react-query@5.104.2
+[2026-12-08T17:22:26.245Z] + @tanstack/react-query-devtools@5.104.2
+[2026-12-08T17:22:26.245Z] + @tanstack/react-table@9.3.1
+[2026-12-08T17:22:26.245Z] + ai@7.0.139
+[2026-12-08T17:22:26.245Z] + class-variance-authority@0.7.1
+[2026-12-08T17:22:26.245Z] + clsx@2.1.1
+[2026-12-08T17:22:26.245Z] + cmdk@1.1.1
+[2026-12-08T17:22:26.245Z] + date-fns@4.4.0
+[2026-12-08T17:22:26.245Z] + embla-carousel-react@8.6.0
+[2026-12-08T17:22:26.245Z] + input-otp@1.5.0
+[2026-12-08T17:22:26.245Z] + kbar@1.0.0
+[2026-12-08T17:22:26.245Z] + match-sorter@8.3.0
+[2026-12-08T17:22:26.245Z] + motion@14.2.0
+[2026-12-08T17:22:26.245Z] + next@16.4.6
+[2026-12-08T17:22:26.245Z] + next-themes@0.4.6
+[2026-12-08T17:22:26.245Z] + nextjs-toploader@3.9.17
+[2026-12-08T17:22:26.245Z] + nuqs@2.10.2
+[2026-12-08T17:22:26.245Z] + postcss@8.5.30
+[2026-12-08T17:22:26.245Z] + react@19.3.0
+[2026-12-08T17:22:26.245Z] + react-day-picker@10.0.2
+[2026-12-08T17:22:26.245Z] + react-dom@19.3.0
+[2026-12-08T17:22:26.245Z] + react-dropzone@20.1.3
+[2026-12-08T17:22:26.245Z] + react-resizable-panels@4.14.5
+[2026-12-08T17:22:26.245Z] + react-responsive@10.0.1
+[2026-12-08T17:22:26.245Z] + recharts@3.10.1
+[2026-12-08T17:22:26.246Z] + sharp@0.35.5
+[2026-12-08T17:22:26.246Z] + sonner@2.0.8
+[2026-12-08T17:22:26.246Z] + sort-by@1.2.0
+[2026-12-08T17:22:26.246Z] + tailwind-merge@3.7.0
+[2026-12-08T17:22:26.246Z] + tailwindcss@4.3.3
+[2026-12-08T17:22:26.246Z] + tailwindcss-animate@1.0.7
+[2026-12-08T17:22:26.246Z] + uuid@14.0.3
+[2026-12-08T17:22:26.246Z] + vaul@1.1.2
+[2026-12-08T17:22:26.246Z] + zod@4.6.7
+[2026-12-08T17:22:26.246Z] + zustand@5.0.15
+[2026-12-08T17:22:26.246Z] 
+[2026-12-08T17:22:26.246Z] 330 packages installed [286.82s]
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Frontend: typecheck + lint)
+[Pipeline] dir
+[2026-12-08T17:22:26.683Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:22:27.106Z] + bun run typecheck
+[2026-12-08T17:22:27.106Z] $ tsc --noEmit
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:22:30.679Z] + bun run lint
+[2026-12-08T17:22:30.679Z] $ oxlint && bun run lint:deprecated
+[2026-12-08T17:22:31.234Z] 
+[2026-12-08T17:22:31.234Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact-hooks(exhaustive-deps): React hook useCallback depends on `range`, which changes every render[0m
+[2026-12-08T17:22:31.234Z]      ╭─[[38;2;92;157;255;1msrc/components/data-table/data-table-slider-filter.tsx[0m:129:19]
+[2026-12-08T17:22:31.234Z]  [2m115[0m │     : undefined;
+[2026-12-08T17:22:31.234Z]  [2m116[0m │   const range: RangeValue = columnFilterValue ?? [min, max];
+[2026-12-08T17:22:31.234Z]      · [38;2;246;87;248m        ──┬──[0m
+[2026-12-08T17:22:31.234Z]      ·           [38;2;246;87;248m╰── [38;2;246;87;248m`range` is declared here[0m[0m
+[2026-12-08T17:22:31.234Z]  [2m117[0m │ 
+[2026-12-08T17:22:31.234Z]  [2m118[0m │   const formatValue = React.useCallback((value: number) => {
+[2026-12-08T17:22:31.234Z]  [2m119[0m │     return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+[2026-12-08T17:22:31.234Z]  [2m120[0m │   }, []);
+[2026-12-08T17:22:31.234Z]  [2m121[0m │ 
+[2026-12-08T17:22:31.234Z]  [2m122[0m │   const onFromInputChange = React.useCallback(
+[2026-12-08T17:22:31.234Z]  [2m123[0m │     (event: React.ChangeEvent<HTMLInputElement>) => {
+[2026-12-08T17:22:31.234Z]  [2m124[0m │       const numValue = Number(event.target.value);
+[2026-12-08T17:22:31.234Z]  [2m125[0m │       if (!Number.isNaN(numValue) && numValue >= min && numValue <= range[1]) {
+[2026-12-08T17:22:31.234Z]  [2m126[0m │         column.setFilterValue([numValue, range[1]]);
+[2026-12-08T17:22:31.234Z]  [2m127[0m │       }
+[2026-12-08T17:22:31.234Z]  [2m128[0m │     },
+[2026-12-08T17:22:31.234Z]  [2m129[0m │     [column, min, range]
+[2026-12-08T17:22:31.234Z]      · [38;2;30;201;212m                  ──┬──[0m
+[2026-12-08T17:22:31.234Z]      ·                     [38;2;30;201;212m╰── [38;2;30;201;212mit will always cause this hook to re-evaluate[0m[0m
+[2026-12-08T17:22:31.234Z]  [2m130[0m │   );
+[2026-12-08T17:22:31.234Z]      ╰────
+[2026-12-08T17:22:31.234Z] [38;2;106;159;181m  help: [0mTry memoizing this variable with `useRef` or `useCallback`.
+[2026-12-08T17:22:31.234Z] 
+[2026-12-08T17:22:31.234Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact-hooks(exhaustive-deps): React hook useCallback depends on `range`, which changes every render[0m
+[2026-12-08T17:22:31.234Z]      ╭─[[38;2;92;157;255;1msrc/components/data-table/data-table-slider-filter.tsx[0m:139:19]
+[2026-12-08T17:22:31.234Z]  [2m115[0m │     : undefined;
+[2026-12-08T17:22:31.234Z]  [2m116[0m │   const range: RangeValue = columnFilterValue ?? [min, max];
+[2026-12-08T17:22:31.234Z]      · [38;2;246;87;248m        ──┬──[0m
+[2026-12-08T17:22:31.234Z]      ·           [38;2;246;87;248m╰── [38;2;246;87;248m`range` is declared here[0m[0m
+[2026-12-08T17:22:31.234Z]  [2m117[0m │ 
+[2026-12-08T17:22:31.234Z]  [2m118[0m │   const formatValue = React.useCallback((value: number) => {
+[2026-12-08T17:22:31.234Z]  [2m119[0m │     return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+[2026-12-08T17:22:31.234Z]  [2m120[0m │   }, []);
+[2026-12-08T17:22:31.234Z]  [2m121[0m │ 
+[2026-12-08T17:22:31.234Z]  [2m122[0m │   const onFromInputChange = React.useCallback(
+[2026-12-08T17:22:31.234Z]  [2m123[0m │     (event: React.ChangeEvent<HTMLInputElement>) => {
+[2026-12-08T17:22:31.234Z]  [2m124[0m │       const numValue = Number(event.target.value);
+[2026-12-08T17:22:31.234Z]  [2m125[0m │       if (!Number.isNaN(numValue) && numValue >= min && numValue <= range[1]) {
+[2026-12-08T17:22:31.234Z]  [2m126[0m │         column.setFilterValue([numValue, range[1]]);
+[2026-12-08T17:22:31.234Z]  [2m127[0m │       }
+[2026-12-08T17:22:31.234Z]  [2m128[0m │     },
+[2026-12-08T17:22:31.234Z]  [2m129[0m │     [column, min, range]
+[2026-12-08T17:22:31.234Z]  [2m130[0m │   );
+[2026-12-08T17:22:31.234Z]  [2m131[0m │ 
+[2026-12-08T17:22:31.234Z]  [2m132[0m │   const onToInputChange = React.useCallback(
+[2026-12-08T17:22:31.234Z]  [2m133[0m │     (event: React.ChangeEvent<HTMLInputElement>) => {
+[2026-12-08T17:22:31.234Z]  [2m134[0m │       const numValue = Number(event.target.value);
+[2026-12-08T17:22:31.234Z]  [2m135[0m │       if (!Number.isNaN(numValue) && numValue <= max && numValue >= range[0]) {
+[2026-12-08T17:22:31.234Z]  [2m136[0m │         column.setFilterValue([range[0], numValue]);
+[2026-12-08T17:22:31.234Z]  [2m137[0m │       }
+[2026-12-08T17:22:31.234Z]  [2m138[0m │     },
+[2026-12-08T17:22:31.234Z]  [2m139[0m │     [column, max, range]
+[2026-12-08T17:22:31.234Z]      · [38;2;30;201;212m                  ──┬──[0m
+[2026-12-08T17:22:31.234Z]      ·                     [38;2;30;201;212m╰── [38;2;30;201;212mit will always cause this hook to re-evaluate[0m[0m
+[2026-12-08T17:22:31.234Z]  [2m140[0m │   );
+[2026-12-08T17:22:31.234Z]      ╰────
+[2026-12-08T17:22:31.234Z] [38;2;106;159;181m  help: [0mTry memoizing this variable with `useRef` or `useCallback`.
+[2026-12-08T17:22:31.234Z] 
+[2026-12-08T17:22:31.234Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1municorn(no-array-sort): Use `Array#toSorted()` instead of `Array#sort()`.[0m
+[2026-12-08T17:22:31.234Z]      ╭─[[38;2;92;157;255;1msrc/lib/data-table-parsers.ts[0m:140:23]
+[2026-12-08T17:22:31.234Z]  [2m139[0m │ 
+[2026-12-08T17:22:31.234Z]  [2m140[0m │   return [...filters].sort(
+[2026-12-08T17:22:31.234Z]      · [38;2;246;87;248m                      ────[0m
+[2026-12-08T17:22:31.234Z]  [2m141[0m │     (a, b) =>
+[2026-12-08T17:22:31.234Z]      ╰────
+[2026-12-08T17:22:31.234Z] [38;2;106;159;181m  help: [0m`Array#sort()` mutates the original array. Use `Array#toSorted()` to return a new sorted array without modifying the original.
+[2026-12-08T17:22:31.234Z] 
+[2026-12-08T17:22:31.234Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1municorn(no-array-sort): Use `Array#toSorted()` instead of `Array#sort()`.[0m
+[2026-12-08T17:22:31.234Z]      ╭─[[38;2;92;157;255;1msrc/lib/data-table-parsers.ts[0m:150:6]
+[2026-12-08T17:22:31.234Z]  [2m149[0m │     .map((filter) => `${filter.id}=${serializeColumnFilter(filter)}`)
+[2026-12-08T17:22:31.234Z]  [2m150[0m │     .sort()
+[2026-12-08T17:22:31.234Z]      · [38;2;246;87;248m     ────[0m
+[2026-12-08T17:22:31.234Z]  [2m151[0m │     .join('&');
+[2026-12-08T17:22:31.234Z]      ╰────
+[2026-12-08T17:22:31.234Z] [38;2;106;159;181m  help: [0m`Array#sort()` mutates the original array. Use `Array#toSorted()` to return a new sorted array without modifying the original.
+[2026-12-08T17:22:31.234Z] 
+[2026-12-08T17:22:31.234Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(exhaustive-effect-dependencies): Found extra effect dependencies[0m
+[2026-12-08T17:22:31.234Z]      ╭─[[38;2;92;157;255;1msrc/hooks/use-scan-runs-realtime.ts[0m:123:20]
+[2026-12-08T17:22:31.234Z]  [2m122[0m │     };
+[2026-12-08T17:22:31.234Z]  [2m123[0m │   }, [workspaceId, retryNonce]);
+[2026-12-08T17:22:31.234Z]      · [38;2;246;87;248m                   ─────┬────[0m
+[2026-12-08T17:22:31.234Z]      ·                         [38;2;246;87;248m╰── [38;2;246;87;248mUnnecessary dependency `retryNonce`[0m[0m
+[2026-12-08T17:22:31.234Z]  [2m124[0m │ 
+[2026-12-08T17:22:31.234Z]      ╰────
+[2026-12-08T17:22:31.234Z] [38;2;106;159;181m  help: [0mExtra dependencies can cause an effect to fire more often than it should, resulting in performance problems such as excessive renders and side effects
+[2026-12-08T17:22:31.234Z] [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps
+[2026-12-08T17:22:31.234Z] 
+[2026-12-08T17:22:31.234Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T17:22:31.234Z]      ╭─[[38;2;92;157;255;1msrc/components/ui/calendar.tsx[0m:116:15]
+[2026-12-08T17:22:31.234Z]  [2m115[0m │           components={{
+[2026-12-08T17:22:31.234Z]  [2m116[0m │ [38;2;246;87;248m╭[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         Root: ({ className, rootRef, ...props }) => {
+[2026-12-08T17:22:31.234Z]  [2m117[0m │ [38;2;246;87;248m│[0m             return <div data-slot='calendar' ref={rootRef} className={cn(className)} {...props} />;
+[2026-12-08T17:22:31.235Z]  [2m118[0m │ [38;2;246;87;248m╰[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         },
+[2026-12-08T17:22:31.235Z]  [2m119[0m │             Chevron: ({ className, orientation, ...props }) => {
+[2026-12-08T17:22:31.235Z]      ╰────
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `Calendar` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T17:22:31.235Z] 
+[2026-12-08T17:22:31.235Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T17:22:31.235Z]      ╭─[[38;2;92;157;255;1msrc/components/ui/calendar.tsx[0m:119:18]
+[2026-12-08T17:22:31.235Z]  [2m118[0m │             },
+[2026-12-08T17:22:31.235Z]  [2m119[0m │ [38;2;246;87;248m╭[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         Chevron: ({ className, orientation, ...props }) => {
+[2026-12-08T17:22:31.235Z]  [2m120[0m │ [38;2;246;87;248m│[0m             if (orientation === 'left') {
+[2026-12-08T17:22:31.235Z]  [2m121[0m │ [38;2;246;87;248m│[0m               return <IconChevronLeft className={cn('size-4', className)} {...props} />;
+[2026-12-08T17:22:31.235Z]  [2m122[0m │ [38;2;246;87;248m│[0m             }
+[2026-12-08T17:22:31.235Z]  [2m123[0m │ [38;2;246;87;248m│[0m   
+[2026-12-08T17:22:31.235Z]  [2m124[0m │ [38;2;246;87;248m│[0m             if (orientation === 'right') {
+[2026-12-08T17:22:31.235Z]  [2m125[0m │ [38;2;246;87;248m│[0m               return <IconChevronRight className={cn('size-4', className)} {...props} />;
+[2026-12-08T17:22:31.235Z]  [2m126[0m │ [38;2;246;87;248m│[0m             }
+[2026-12-08T17:22:31.235Z]  [2m127[0m │ [38;2;246;87;248m│[0m   
+[2026-12-08T17:22:31.235Z]  [2m128[0m │ [38;2;246;87;248m│[0m             return <IconChevronDown className={cn('size-4', className)} {...props} />;
+[2026-12-08T17:22:31.235Z]  [2m129[0m │ [38;2;246;87;248m╰[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         },
+[2026-12-08T17:22:31.235Z]  [2m130[0m │             DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+[2026-12-08T17:22:31.235Z]      ╰────
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `Calendar` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T17:22:31.235Z] 
+[2026-12-08T17:22:31.235Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T17:22:31.235Z]      ╭─[[38;2;92;157;255;1msrc/components/ui/calendar.tsx[0m:130:20]
+[2026-12-08T17:22:31.235Z]  [2m129[0m │         },
+[2026-12-08T17:22:31.235Z]  [2m130[0m │         DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+[2026-12-08T17:22:31.235Z]      · [38;2;246;87;248m                   ──────────────────────────────────────────────────────────────────[0m
+[2026-12-08T17:22:31.235Z]  [2m131[0m │         WeekNumber: ({ children, ...props }) => {
+[2026-12-08T17:22:31.235Z]      ╰────
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `Calendar` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T17:22:31.235Z] 
+[2026-12-08T17:22:31.235Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T17:22:31.235Z]      ╭─[[38;2;92;157;255;1msrc/components/ui/calendar.tsx[0m:131:21]
+[2026-12-08T17:22:31.235Z]  [2m130[0m │             DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+[2026-12-08T17:22:31.235Z]  [2m131[0m │ [38;2;246;87;248m╭[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         WeekNumber: ({ children, ...props }) => {
+[2026-12-08T17:22:31.235Z]  [2m132[0m │ [38;2;246;87;248m│[0m             return (
+[2026-12-08T17:22:31.235Z]  [2m133[0m │ [38;2;246;87;248m│[0m               <td {...props}>
+[2026-12-08T17:22:31.235Z]  [2m134[0m │ [38;2;246;87;248m│[0m                 <div className='flex size-(--cell-size) items-center justify-center text-center'>
+[2026-12-08T17:22:31.235Z]  [2m135[0m │ [38;2;246;87;248m│[0m                   {children}
+[2026-12-08T17:22:31.235Z]  [2m136[0m │ [38;2;246;87;248m│[0m                 </div>
+[2026-12-08T17:22:31.235Z]  [2m137[0m │ [38;2;246;87;248m│[0m               </td>
+[2026-12-08T17:22:31.235Z]  [2m138[0m │ [38;2;246;87;248m│[0m             );
+[2026-12-08T17:22:31.235Z]  [2m139[0m │ [38;2;246;87;248m╰[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         },
+[2026-12-08T17:22:31.235Z]  [2m140[0m │             ...components
+[2026-12-08T17:22:31.235Z]      ╰────
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `Calendar` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T17:22:31.235Z] 
+[2026-12-08T17:22:31.235Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(exhaustive-effect-dependencies): Found extra effect dependencies[0m
+[2026-12-08T17:22:31.235Z]     ╭─[[38;2;92;157;255;1msrc/features/chat/components/chat-area.tsx[0m:47:7]
+[2026-12-08T17:22:31.235Z]  [2m46[0m │     }
+[2026-12-08T17:22:31.235Z]  [2m47[0m │   }, [conversation.messages, shouldReduceMotion]);
+[2026-12-08T17:22:31.235Z]     · [38;2;246;87;248m      ──────────┬──────────[0m
+[2026-12-08T17:22:31.235Z]     ·                 [38;2;246;87;248m╰── [38;2;246;87;248mUnnecessary dependency `conversation.messages`[0m[0m
+[2026-12-08T17:22:31.235Z]  [2m48[0m │ 
+[2026-12-08T17:22:31.235Z]     ╰────
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  help: [0mExtra dependencies can cause an effect to fire more often than it should, resulting in performance problems such as excessive renders and side effects
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps
+[2026-12-08T17:22:31.235Z] 
+[2026-12-08T17:22:31.235Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(exhaustive-effect-dependencies): Found extra effect dependencies[0m
+[2026-12-08T17:22:31.235Z]     ╭─[[38;2;92;157;255;1msrc/features/settings/automation-settings.tsx[0m:75:7]
+[2026-12-08T17:22:31.235Z]  [2m74[0m │     };
+[2026-12-08T17:22:31.235Z]  [2m75[0m │   }, [reloadKey]);
+[2026-12-08T17:22:31.235Z]     · [38;2;246;87;248m      ────┬────[0m
+[2026-12-08T17:22:31.235Z]     ·           [38;2;246;87;248m╰── [38;2;246;87;248mUnnecessary dependency `reloadKey`[0m[0m
+[2026-12-08T17:22:31.235Z]  [2m76[0m │ 
+[2026-12-08T17:22:31.235Z]     ╰────
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  help: [0mExtra dependencies can cause an effect to fire more often than it should, resulting in performance problems such as excessive renders and side effects
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps
+[2026-12-08T17:22:31.235Z] 
+[2026-12-08T17:22:31.235Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T17:22:31.235Z]     ╭─[[38;2;92;157;255;1msrc/components/kbar/render-result.tsx[0m:18:17]
+[2026-12-08T17:22:31.235Z]  [2m17[0m │           items={results}
+[2026-12-08T17:22:31.235Z]  [2m18[0m │ [38;2;246;87;248m╭[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m       onRender={({ item, active }) =>
+[2026-12-08T17:22:31.235Z]  [2m19[0m │ [38;2;246;87;248m│[0m           typeof item === 'string' ? (
+[2026-12-08T17:22:31.235Z]  [2m20[0m │ [38;2;246;87;248m│[0m             <div className='text-muted-foreground px-4 pt-3 pb-1 text-xs font-medium tracking-wider uppercase'>
+[2026-12-08T17:22:31.235Z]  [2m21[0m │ [38;2;246;87;248m│[0m               {item}
+[2026-12-08T17:22:31.235Z]  [2m22[0m │ [38;2;246;87;248m│[0m             </div>
+[2026-12-08T17:22:31.235Z]  [2m23[0m │ [38;2;246;87;248m│[0m           ) : (
+[2026-12-08T17:22:31.235Z]  [2m24[0m │ [38;2;246;87;248m│[0m             <ResultItem action={item} active={active} currentRootActionId={rootActionId ?? ''} />
+[2026-12-08T17:22:31.235Z]  [2m25[0m │ [38;2;246;87;248m╰[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         )
+[2026-12-08T17:22:31.235Z]  [2m26[0m │           }
+[2026-12-08T17:22:31.235Z]     ╰────
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `RenderResults` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T17:22:31.235Z] 
+[2026-12-08T17:22:31.235Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(memo-dependencies): Found extra memoization dependencies[0m
+[2026-12-08T17:22:31.235Z]      ╭─[[38;2;92;157;255;1msrc/app/dashboard/audit-logs/page.tsx[0m:118:7]
+[2026-12-08T17:22:31.235Z]  [2m117[0m │     }
+[2026-12-08T17:22:31.235Z]  [2m118[0m │   }, [t]);
+[2026-12-08T17:22:31.235Z]      · [38;2;246;87;248m      ┬[0m
+[2026-12-08T17:22:31.235Z]      ·       [38;2;246;87;248m╰── [38;2;246;87;248mUnnecessary dependency `t`[0m[0m
+[2026-12-08T17:22:31.235Z]  [2m119[0m │ 
+[2026-12-08T17:22:31.235Z]      ╰────
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  help: [0mExtra dependencies can cause a value to update more often than it should, resulting in performance problems such as excessive renders or effects firing too often
+[2026-12-08T17:22:31.235Z] [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps
+[2026-12-08T17:22:31.235Z] 
+[2026-12-08T17:22:31.236Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact-hooks(exhaustive-deps): React Hook useCallback has unnecessary dependency: t[0m
+[2026-12-08T17:22:31.236Z]      ╭─[[38;2;92;157;255;1msrc/app/dashboard/audit-logs/page.tsx[0m:118:6]
+[2026-12-08T17:22:31.236Z]  [2m117[0m │     }
+[2026-12-08T17:22:31.236Z]  [2m118[0m │   }, [t]);
+[2026-12-08T17:22:31.236Z]      · [38;2;246;87;248m     ───[0m
+[2026-12-08T17:22:31.236Z]  [2m119[0m │ 
+[2026-12-08T17:22:31.236Z]      ╰────
+[2026-12-08T17:22:31.236Z] [38;2;106;159;181m  help: [0mEither include it or remove the dependency array.
+[2026-12-08T17:22:31.236Z] 
+[2026-12-08T17:22:31.236Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1municorn(consistent-function-scoping): Function `gb` does not capture any variables from its parent scope[0m
+[2026-12-08T17:22:31.236Z]     ╭─[[38;2;92;157;255;1msrc/app/dashboard/platform/page.tsx[0m:35:25]
+[2026-12-08T17:22:31.236Z]  [2m34[0m │ 
+[2026-12-08T17:22:31.236Z]  [2m35[0m │ export default function PlatformPage() {
+[2026-12-08T17:22:31.236Z]     · [38;2;246;87;248m                        ──────┬─────[0m
+[2026-12-08T17:22:31.236Z]     ·                               [38;2;246;87;248m╰── [38;2;246;87;248mOuter scope where this function is defined[0m[0m
+[2026-12-08T17:22:31.236Z]  [2m36[0m │   const { t } = useI18n();
+[2026-12-08T17:22:31.236Z]     ╰────
+[2026-12-08T17:22:31.236Z]      ╭─[[38;2;92;157;255;1msrc/app/dashboard/platform/page.tsx[0m:130:9]
+[2026-12-08T17:22:31.236Z]  [2m129[0m │ 
+[2026-12-08T17:22:31.236Z]  [2m130[0m │   const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+[2026-12-08T17:22:31.236Z]      · [38;2;30;201;212m        ─┬[0m
+[2026-12-08T17:22:31.236Z]      ·          [38;2;30;201;212m╰── [38;2;30;201;212mThis function does not use any variables from the parent function[0m[0m
+[2026-12-08T17:22:31.236Z]  [2m131[0m │ 
+[2026-12-08T17:22:31.236Z]      ╰────
+[2026-12-08T17:22:31.236Z] [38;2;106;159;181m  help: [0mMove `gb` to the outer scope to avoid recreating it on every call.
+[2026-12-08T17:22:31.236Z] 
+[2026-12-08T17:22:31.236Z] Found 15 warnings and 0 errors.
+[2026-12-08T17:22:31.236Z] Finished in 470ms on 347 files with 234 rules using 8 threads.
+[2026-12-08T17:22:31.236Z] $ oxlint --type-aware -A all -D typescript/no-deprecated --ignore-pattern 'src/components/ui/**' --ignore-pattern 'src/components/data-table/**' --ignore-pattern 'src/hooks/use-data-table.ts' src
+[2026-12-08T17:22:33.726Z] Found 0 warnings and 0 errors.
+[2026-12-08T17:22:33.726Z] Finished in 2.2s on 263 files with 4 rules using 8 threads.
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Frontend: production build)
+[Pipeline] dir
+[2026-12-08T17:22:34.230Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:22:34.697Z] + bun run build
+[2026-12-08T17:22:34.697Z] $ next build
+[2026-12-08T17:22:34.948Z] ▲ Next.js 16.4.6 (Turbopack)
+[2026-12-08T17:22:35.499Z] ✓ Running next.config.ts took 574ms
+[2026-12-08T17:22:35.750Z] ⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
+[2026-12-08T17:22:35.750Z] - Experiments (use with caution):
+[2026-12-08T17:22:35.750Z]   · clientTraceMetadata
+[2026-12-08T17:22:35.750Z]   · optimizePackageImports
+[2026-12-08T17:22:35.750Z] 
+[2026-12-08T17:22:35.750Z]   Creating an optimized production build ...
+[2026-12-08T17:22:53.722Z] ✓ Compiled successfully in 15.3s
+[2026-12-08T17:22:53.722Z]   Running next.config.js provided runAfterProductionCompile ...
+[2026-12-08T17:22:53.722Z] [@sentry/nextjs - After Production Compile] Warning: No auth token provided. Will not create release. Please set the `authToken` option. You can find information on how to generate a Sentry auth token here: https://docs.sentry.io/api/auth/
+[2026-12-08T17:22:53.722Z] ✓ Completed runAfterProductionCompile in 475ms
+[2026-12-08T17:22:53.722Z]   Running TypeScript ...
+[2026-12-08T17:22:55.589Z]   Finished TypeScript in 4.1s ...
+[2026-12-08T17:22:55.589Z]   Collecting page data using 7 workers ...
+[2026-12-08T17:22:57.453Z]   Generating static pages using 7 workers (0/30) ...
+[2026-12-08T17:22:57.704Z]   Generating static pages using 7 workers (7/30) 
+[2026-12-08T17:22:57.704Z]   Generating static pages using 7 workers (14/30) 
+[2026-12-08T17:22:57.955Z]   Generating static pages using 7 workers (22/30) 
+[2026-12-08T17:22:57.955Z] ✓ Generating static pages using 7 workers (30/30) in 892ms
+[2026-12-08T17:22:57.955Z] Turbopack build encountered 1 warning:
+[2026-12-08T17:22:57.955Z] ./
+[2026-12-08T17:22:57.955Z] Warning: Failed to find font override values for font `Google Sans Flex`
+[2026-12-08T17:22:57.955Z] Skipping generating a fallback font.
+[2026-12-08T17:22:57.955Z] 
+[2026-12-08T17:22:57.955Z] 
+[2026-12-08T17:22:57.955Z]   Finalizing page optimization ...
+[2026-12-08T17:22:57.955Z] 
+[2026-12-08T17:22:57.955Z] Route (app)
+[2026-12-08T17:22:57.955Z] ┌ ƒ /
+[2026-12-08T17:22:57.955Z] ├ ƒ /_not-found
+[2026-12-08T17:22:57.955Z] ├ ƒ /api/auth/oauth
+[2026-12-08T17:22:57.955Z] ├ ƒ /api/auth/refresh
+[2026-12-08T17:22:57.955Z] ├ ƒ /api/backend/[...path]
+[2026-12-08T17:22:57.955Z] ├ ƒ /api/health
+[2026-12-08T17:22:57.955Z] ├ ƒ /auth/callback
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/audit-logs
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/connectors
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/evidence
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/findings
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/mcp-tokens
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/notifications
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/overview
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/platform
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/policy-gates
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/profile/[[...profile]]
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/runs
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/scan-runs
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/services
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/settings
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/supply-chain
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/trash
+[2026-12-08T17:22:57.955Z] ├ ƒ /dashboard/workspaces
+[2026-12-08T17:22:57.955Z] ├ ƒ /docs
+[2026-12-08T17:22:57.955Z] ├ ƒ /docs/[slug]
+[2026-12-08T17:22:57.955Z] ├ ƒ /llms.txt
+[2026-12-08T17:22:57.955Z] ├ ƒ /login
+[2026-12-08T17:22:57.955Z] ├ ƒ /register
+[2026-12-08T17:22:57.955Z] ├ ƒ /setup
+[2026-12-08T17:22:57.955Z] ├ ƒ /skill.md
+[2026-12-08T17:22:57.955Z] └ ƒ /status
+[2026-12-08T17:22:57.955Z] 
+[2026-12-08T17:22:57.955Z] 
+[2026-12-08T17:22:57.955Z] ƒ Proxy (Middleware)
+[2026-12-08T17:22:57.955Z] 
+[2026-12-08T17:22:57.955Z] ƒ  (Dynamic)  server-rendered on demand
+[2026-12-08T17:22:57.955Z] 
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (i18n audit)
+[Pipeline] dir
+[2026-12-08T17:22:58.577Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:22:59.012Z] + node scripts/i18n-audit.mjs
+[2026-12-08T17:22:59.013Z] auth            en=  63 id=  63
+[2026-12-08T17:22:59.013Z]    ~ 9 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] core            en= 224 id= 224
+[2026-12-08T17:22:59.013Z]    ~ 39 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] docs            en=  50 id=  50
+[2026-12-08T17:22:59.013Z]    ~ 2 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] flex            en= 450 id= 450
+[2026-12-08T17:22:59.013Z]    ~ 50 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] landingExtras   en= 171 id= 171
+[2026-12-08T17:22:59.013Z]    ~ 23 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] misc            en=  62 id=  62
+[2026-12-08T17:22:59.013Z]    ~ 8 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] pagesA          en= 111 id= 111
+[2026-12-08T17:22:59.013Z]    ~ 30 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] pagesB          en=  99 id=  99
+[2026-12-08T17:22:59.013Z]    ~ 31 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] pagesC          en= 170 id= 170
+[2026-12-08T17:22:59.013Z]    ~ 30 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] pagesD          en= 320 id= 320
+[2026-12-08T17:22:59.013Z]    ~ 31 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] shell           en=  89 id=  89
+[2026-12-08T17:22:59.013Z]    ~ 3 values identical in EN/ID (review if intentional)
+[2026-12-08T17:22:59.013Z] 
+[2026-12-08T17:22:59.013Z] keys: 1809 | blocking issues: 0
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Docs audit)
+[Pipeline] dir
+[2026-12-08T17:22:59.427Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:22:59.933Z] + node scripts/docs-audit.mjs
+[2026-12-08T17:22:59.933Z] docs-audit: manifest=28 en=28 id=28 mcp_tools=7 mode=strict errors=0
+[2026-12-08T17:22:59.933Z] docs_audit_ok
+[2026-12-08T17:22:59.933Z] (node:30496) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///var/jenkins_home/workspace/devsecops-hub-ci/frontend/src/lib/docs/manifest.ts is not specified and it doesn't parse as CommonJS.
+[2026-12-08T17:22:59.933Z] Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+[2026-12-08T17:22:59.933Z] To eliminate this warning, add "type": "module" to /var/jenkins_home/workspace/devsecops-hub-ci/frontend/package.json.
+[2026-12-08T17:22:59.933Z] (Use `node --trace-warnings ...` to show where the warning was created)
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Secret scan)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:23:00.694Z] + node scripts/secret_scan.mjs
+[2026-12-08T17:23:00.694Z] secret_scan_ok
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (SAST: Semgrep)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:23:01.290Z] + mkdir -p backend/build-reports
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:23:01.613Z] + hostname
+[2026-12-08T17:23:01.613Z] + docker inspect 9f5dda157149 --format {{range .Mounts}}{{if eq .Destination "/var/jenkins_home"}}{{.Name}}{{end}}{{end}}
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:23:01.971Z] + docker run --rm -v dsh-clean_jenkins_home:/var/jenkins_home -w /var/jenkins_home/workspace/devsecops-hub-ci semgrep/semgrep:latest semgrep --version
+[2026-12-08T17:23:04.456Z] 1.187.0
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:23:05.057Z] + docker run --rm -v dsh-clean_jenkins_home:/var/jenkins_home -w /var/jenkins_home/workspace/devsecops-hub-ci semgrep/semgrep:latest semgrep scan --config auto --sarif --output /var/jenkins_home/workspace/devsecops-hub-ci/backend/build-reports/semgrep.sarif --error backend
+[2026-12-08T17:23:10.254Z]                
+[2026-12-08T17:23:10.254Z]                
+[2026-12-08T17:23:10.254Z] ┌─────────────┐
+[2026-12-08T17:23:10.254Z] │ Scan Status │
+[2026-12-08T17:23:10.254Z] └─────────────┘
+[2026-12-08T17:23:10.254Z]   Scanning 99 files tracked by git with 1074 Code rules:
+[2026-12-08T17:23:10.254Z]                                                                                                                         
+[2026-12-08T17:23:10.254Z]   Language      Rules   Files          Origin      Rules                                                                
+[2026-12-08T17:23:10.254Z]  ─────────────────────────────        ───────────────────                                                               
+[2026-12-08T17:23:10.254Z]   <multilang>      47      99          Community    1074                                                                
+[2026-12-08T17:23:10.254Z]   python          243      94                                                                                           
+[2026-12-08T17:23:10.254Z]   dockerfile        6       1                                                                                           
+[2026-12-08T17:23:10.254Z]   json              4       1                                                                                           
+[2026-12-08T17:23:10.254Z]                                                                                                                         
+[2026-12-08T17:23:18.286Z]                 
+[2026-12-08T17:23:18.286Z]                 
+[2026-12-08T17:23:18.286Z] ┌──────────────┐
+[2026-12-08T17:23:18.286Z] │ Scan Summary │
+[2026-12-08T17:23:18.286Z] └──────────────┘
+[2026-12-08T17:23:18.286Z] ✅ Scan completed successfully.
+[2026-12-08T17:23:18.286Z]  • Findings: 0 (0 blocking)
+[2026-12-08T17:23:18.286Z]  • Rules run: 299
+[2026-12-08T17:23:18.286Z]  • Targets scanned: 99
+[2026-12-08T17:23:18.286Z]  • Parsed lines: ~100.0%
+[2026-12-08T17:23:18.286Z]  • Scan skipped: 
+[2026-12-08T17:23:18.286Z]    ◦ Files matching .semgrepignore patterns: 55
+[2026-12-08T17:23:18.286Z]  • Scan was limited to files tracked by git
+[2026-12-08T17:23:18.287Z]  • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+[2026-12-08T17:23:18.287Z] Ran 299 rules on 99 files: 0 findings.
+[2026-12-08T17:23:18.287Z] (need more rules? `semgrep login` for additional free Semgrep Registry rules)
+[2026-12-08T17:23:18.287Z] 
+[2026-12-08T17:23:18.287Z] If Semgrep missed a finding, please send us feedback to let us know!
+[2026-12-08T17:23:18.287Z] See https://semgrep.dev/docs/reporting-false-negatives/
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Container: build backend)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:23:19.095Z] + docker build --load -t devsecops-hub-backend:c11fed7 backend
+[2026-12-08T17:23:19.346Z] #0 building with "default" instance using docker-container driver
+[2026-12-08T17:23:19.346Z] 
+[2026-12-08T17:23:19.346Z] #1 [internal] load build definition from Dockerfile
+[2026-12-08T17:23:19.346Z] #1 transferring dockerfile: 1.41kB done
+[2026-12-08T17:23:19.346Z] #1 DONE 0.1s
+[2026-12-08T17:23:19.346Z] 
+[2026-12-08T17:23:19.346Z] #2 resolve image config for docker-image://docker.io/docker/dockerfile:1.7
+[2026-12-08T17:23:20.691Z] #2 DONE 1.4s
+[2026-12-08T17:23:20.942Z] 
+[2026-12-08T17:23:20.942Z] #3 docker-image://docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+[2026-12-08T17:23:20.942Z] #3 resolve docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e 0.0s done
+[2026-12-08T17:23:20.942Z] #3 CACHED
+[2026-12-08T17:23:20.942Z] 
+[2026-12-08T17:23:20.942Z] #4 [internal] load metadata for docker.io/library/python:3.12-slim
+[2026-12-08T17:23:21.494Z] #4 DONE 0.6s
+[2026-12-08T17:23:21.745Z] 
+[2026-12-08T17:23:21.745Z] #5 [internal] load .dockerignore
+[2026-12-08T17:23:21.745Z] #5 transferring context: 2B done
+[2026-12-08T17:23:21.745Z] #5 DONE 0.0s
+[2026-12-08T17:23:21.745Z] 
+[2026-12-08T17:23:21.745Z] #6 [internal] load build context
+[2026-12-08T17:23:21.745Z] #6 transferring context: 784.94kB 0.0s done
+[2026-12-08T17:23:21.745Z] #6 DONE 0.1s
+[2026-12-08T17:23:21.745Z] 
+[2026-12-08T17:23:21.745Z] #7 [builder 1/5] FROM docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+[2026-12-08T17:23:21.745Z] #7 resolve docker.io/library/python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 0.1s done
+[2026-12-08T17:23:21.745Z] #7 DONE 0.1s
+[2026-12-08T17:23:21.745Z] 
+[2026-12-08T17:23:21.745Z] #8 [builder 2/5] WORKDIR /build
+[2026-12-08T17:23:21.745Z] #8 CACHED
+[2026-12-08T17:23:21.745Z] 
+[2026-12-08T17:23:21.745Z] #9 [builder 3/5] RUN apt-get update     && apt-get install -y --no-install-recommends build-essential libpq-dev     && rm -rf /var/lib/apt/lists/*
+[2026-12-08T17:23:21.745Z] #9 CACHED
+[2026-12-08T17:23:21.745Z] 
+[2026-12-08T17:23:21.745Z] #10 [builder 4/5] COPY requirements.txt .
+[2026-12-08T17:23:21.745Z] #10 DONE 0.1s
+[2026-12-08T17:23:21.995Z] 
+[2026-12-08T17:23:21.995Z] #11 [builder 5/5] RUN python -m venv /opt/venv     && /opt/venv/bin/pip install --upgrade pip "setuptools>=78.1.1"     && /opt/venv/bin/pip install -r requirements.txt     && /opt/venv/bin/pip uninstall -y pip setuptools
+[2026-12-08T17:23:27.192Z] #11 4.637 Requirement already satisfied: pip in /opt/venv/lib/python3.12/site-packages (25.0.1)
+[2026-12-08T17:23:27.193Z] #11 5.040 Collecting pip
+[2026-12-08T17:23:27.193Z] #11 5.384   Downloading pip-26.3-py3-none-any.whl.metadata (4.6 kB)
+[2026-12-08T17:23:27.443Z] #11 5.730 Collecting setuptools>=78.1.1
+[2026-12-08T17:23:27.694Z] #11 5.739   Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB)
+[2026-12-08T17:23:27.694Z] #11 5.763 Downloading pip-26.3-py3-none-any.whl (2.0 MB)
+[2026-12-08T17:23:28.606Z] #11 6.745    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 1.9 MB/s eta 0:00:00
+[2026-12-08T17:23:28.606Z] #11 6.754 Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+[2026-12-08T17:23:29.158Z] #11 7.230    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 1.9 MB/s eta 0:00:00
+[2026-12-08T17:23:29.158Z] #11 7.285 Installing collected packages: setuptools, pip
+[2026-12-08T17:23:29.709Z] #11 7.806   Attempting uninstall: pip
+[2026-12-08T17:23:29.709Z] #11 7.810     Found existing installation: pip 25.0.1
+[2026-12-08T17:23:29.709Z] #11 7.844     Uninstalling pip-25.0.1:
+[2026-12-08T17:23:29.709Z] #11 7.851       Successfully uninstalled pip-25.0.1
+[2026-12-08T17:23:30.621Z] #11 8.845 Successfully installed pip-26.3 setuptools-84.2.1
+[2026-12-08T17:23:31.965Z] #11 9.992 Collecting aiosqlite==0.21.0 (from -r requirements.txt (line 1))
+[2026-12-08T17:23:31.966Z] #11 10.05   Downloading aiosqlite-0.21.0-py3-none-any.whl.metadata (4.3 kB)
+[2026-12-08T17:23:31.966Z] #11 10.10 Collecting alembic==1.14.1 (from -r requirements.txt (line 2))
+[2026-12-08T17:23:31.966Z] #11 10.11   Downloading alembic-1.14.1-py3-none-any.whl.metadata (7.4 kB)
+[2026-12-08T17:23:31.966Z] #11 10.18 Collecting asyncpg==0.30.0 (from -r requirements.txt (line 3))
+[2026-12-08T17:23:31.966Z] #11 10.19   Downloading asyncpg-0.30.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (5.0 kB)
+[2026-12-08T17:23:31.966Z] #11 10.22 Collecting pwdlib==0.2.1 (from pwdlib[argon2]==0.2.1->-r requirements.txt (line 4))
+[2026-12-08T17:23:32.216Z] #11 10.24   Downloading pwdlib-0.2.1-py3-none-any.whl.metadata (4.3 kB)
+[2026-12-08T17:23:32.467Z] #11 10.59 Collecting cryptography==50.0.2 (from -r requirements.txt (line 5))
+[2026-12-08T17:23:32.467Z] #11 10.61   Downloading cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl.metadata (4.4 kB)
+[2026-12-08T17:23:32.467Z] #11 10.63 Collecting email-validator==2.3.0 (from -r requirements.txt (line 6))
+[2026-12-08T17:23:32.467Z] #11 10.65   Downloading email_validator-2.3.0-py3-none-any.whl.metadata (26 kB)
+[2026-12-08T17:23:32.467Z] #11 10.73 Collecting fastapi==0.165.0 (from -r requirements.txt (line 7))
+[2026-12-08T17:23:32.718Z] #11 10.74   Downloading fastapi-0.165.0-py3-none-any.whl.metadata (27 kB)
+[2026-12-08T17:23:32.718Z] #11 10.77 Collecting fpdf2==2.8.8 (from -r requirements.txt (line 8))
+[2026-12-08T17:23:32.718Z] #11 10.78   Downloading fpdf2-2.8.8-py3-none-any.whl.metadata (86 kB)
+[2026-12-08T17:23:32.718Z] #11 10.86 Collecting httpx==0.28.1 (from -r requirements.txt (line 9))
+[2026-12-08T17:23:32.718Z] #11 10.88   Downloading httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+[2026-12-08T17:23:32.969Z] #11 11.06 Collecting pydantic==2.14.1 (from -r requirements.txt (line 10))
+[2026-12-08T17:23:32.969Z] #11 11.07   Downloading pydantic-2.14.1-py3-none-any.whl.metadata (133 kB)
+[2026-12-08T17:23:32.969Z] #11 11.16 Collecting pydantic-settings==2.8.1 (from -r requirements.txt (line 11))
+[2026-12-08T17:23:33.220Z] #11 11.18   Downloading pydantic_settings-2.8.1-py3-none-any.whl.metadata (3.5 kB)
+[2026-12-08T17:23:33.220Z] #11 11.21 Collecting PyJWT==2.15.1 (from -r requirements.txt (line 12))
+[2026-12-08T17:23:33.220Z] #11 11.22   Downloading pyjwt-2.15.1-py3-none-any.whl.metadata (3.5 kB)
+[2026-12-08T17:23:33.771Z] #11 11.84 Collecting sqlalchemy==2.0.38 (from sqlalchemy[asyncio]==2.0.38->-r requirements.txt (line 13))
+[2026-12-08T17:23:33.771Z] #11 11.86   Downloading SQLAlchemy-2.0.38-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (9.6 kB)
+[2026-12-08T17:23:33.771Z] #11 11.90 Collecting starlette==1.10.0 (from -r requirements.txt (line 14))
+[2026-12-08T17:23:33.771Z] #11 11.93   Downloading starlette-1.10.0-py3-none-any.whl.metadata (6.6 kB)
+[2026-12-08T17:23:33.771Z] #11 11.97 Collecting uvicorn==0.34.0 (from uvicorn[standard]==0.34.0->-r requirements.txt (line 15))
+[2026-12-08T17:23:33.771Z] #11 11.99   Downloading uvicorn-0.34.0-py3-none-any.whl.metadata (6.5 kB)
+[2026-12-08T17:23:33.771Z] #11 12.08 Collecting pytest==9.1.1 (from -r requirements.txt (line 16))
+[2026-12-08T17:23:34.022Z] #11 12.09   Downloading pytest-9.1.1-py3-none-any.whl.metadata (7.6 kB)
+[2026-12-08T17:23:34.022Z] #11 12.13 Collecting pytest-asyncio==1.4.1 (from -r requirements.txt (line 17))
+[2026-12-08T17:23:34.022Z] #11 12.14   Downloading pytest_asyncio-1.4.1-py3-none-any.whl.metadata (4.4 kB)
+[2026-12-08T17:23:34.022Z] #11 12.17 Collecting typing_extensions>=4.0 (from aiosqlite==0.21.0->-r requirements.txt (line 1))
+[2026-12-08T17:23:34.022Z] #11 12.18   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+[2026-12-08T17:23:34.273Z] #11 12.20 Collecting Mako (from alembic==1.14.1->-r requirements.txt (line 2))
+[2026-12-08T17:23:34.273Z] #11 12.22   Downloading mako-1.4.3-py3-none-any.whl.metadata (2.9 kB)
+[2026-12-08T17:23:34.273Z] #11 12.38 Collecting cffi>=2.0.0 (from cryptography==50.0.2->-r requirements.txt (line 5))
+[2026-12-08T17:23:34.273Z] #11 12.39   Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+[2026-12-08T17:23:34.273Z] #11 12.41 Collecting dnspython>=2.0.0 (from email-validator==2.3.0->-r requirements.txt (line 6))
+[2026-12-08T17:23:34.273Z] #11 12.42   Downloading dnspython-2.9.2-py3-none-any.whl.metadata (5.8 kB)
+[2026-12-08T17:23:34.273Z] #11 12.44 Collecting idna>=2.0.0 (from email-validator==2.3.0->-r requirements.txt (line 6))
+[2026-12-08T17:23:34.273Z] #11 12.46   Downloading idna-3.21-py3-none-any.whl.metadata (7.2 kB)
+[2026-12-08T17:23:34.273Z] #11 12.49 Collecting anyio>=4.1.0 (from fastapi==0.165.0->-r requirements.txt (line 7))
+[2026-12-08T17:23:34.523Z] #11 12.50   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+[2026-12-08T17:23:34.523Z] #11 12.52 Collecting typing-inspection>=0.4.2 (from fastapi==0.165.0->-r requirements.txt (line 7))
+[2026-12-08T17:23:34.523Z] #11 12.53   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+[2026-12-08T17:23:34.523Z] #11 12.54 Collecting annotated-doc>=0.0.2 (from fastapi==0.165.0->-r requirements.txt (line 7))
+[2026-12-08T17:23:34.523Z] #11 12.55   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+[2026-12-08T17:23:34.524Z] #11 12.59 Collecting opentelemetry-api>=1.44.0 (from fastapi==0.165.0->-r requirements.txt (line 7))
+[2026-12-08T17:23:34.524Z] #11 12.60   Downloading opentelemetry_api-1.46.1-py3-none-any.whl.metadata (1.5 kB)
+[2026-12-08T17:23:34.524Z] #11 12.62 Collecting defusedxml (from fpdf2==2.8.8->-r requirements.txt (line 8))
+[2026-12-08T17:23:34.524Z] #11 12.63   Downloading defusedxml-0.7.1-py2.py3-none-any.whl.metadata (32 kB)
+[2026-12-08T17:23:34.774Z] #11 12.95 Collecting Pillow!=9.2.*,>=8.3.2 (from fpdf2==2.8.8->-r requirements.txt (line 8))
+[2026-12-08T17:23:35.025Z] #11 12.96   Downloading pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+[2026-12-08T17:23:35.025Z] #11 13.23 Collecting fonttools>=4.34.0 (from fpdf2==2.8.8->-r requirements.txt (line 8))
+[2026-12-08T17:23:35.025Z] #11 13.25   Downloading fonttools-4.69.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (147 kB)
+[2026-12-08T17:23:35.025Z] #11 13.33 Collecting certifi (from httpx==0.28.1->-r requirements.txt (line 9))
+[2026-12-08T17:23:35.276Z] #11 13.35   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+[2026-12-08T17:23:35.276Z] #11 13.37 Collecting httpcore==1.* (from httpx==0.28.1->-r requirements.txt (line 9))
+[2026-12-08T17:23:35.276Z] #11 13.38   Downloading httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+[2026-12-08T17:23:35.276Z] #11 13.40 Collecting annotated-types>=0.6.0 (from pydantic==2.14.1->-r requirements.txt (line 10))
+[2026-12-08T17:23:35.276Z] #11 13.41   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+[2026-12-08T17:23:37.139Z] #11 14.97 Collecting pydantic-core==2.50.1 (from pydantic==2.14.1->-r requirements.txt (line 10))
+[2026-12-08T17:23:37.139Z] #11 15.00   Downloading pydantic_core-2.50.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (6.5 kB)
+[2026-12-08T17:23:37.139Z] #11 15.05 Collecting python-dotenv>=0.21.0 (from pydantic-settings==2.8.1->-r requirements.txt (line 11))
+[2026-12-08T17:23:37.139Z] #11 15.07   Downloading python_dotenv-1.2.4-py3-none-any.whl.metadata (29 kB)
+[2026-12-08T17:23:37.139Z] #11 15.43 Collecting greenlet!=0.4.17 (from sqlalchemy==2.0.38->sqlalchemy[asyncio]==2.0.38->-r requirements.txt (line 13))
+[2026-12-08T17:23:37.390Z] #11 15.44   Downloading greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl.metadata (3.8 kB)
+[2026-12-08T17:23:37.390Z] #11 15.47 Collecting click>=7.0 (from uvicorn==0.34.0->uvicorn[standard]==0.34.0->-r requirements.txt (line 15))
+[2026-12-08T17:23:37.390Z] #11 15.48   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+[2026-12-08T17:23:37.390Z] #11 15.49 Collecting h11>=0.8 (from uvicorn==0.34.0->uvicorn[standard]==0.34.0->-r requirements.txt (line 15))
+[2026-12-08T17:23:37.390Z] #11 15.51   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+[2026-12-08T17:23:37.390Z] #11 15.52 Collecting iniconfig>=1.0.1 (from pytest==9.1.1->-r requirements.txt (line 16))
+[2026-12-08T17:23:37.390Z] #11 15.54   Downloading iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+[2026-12-08T17:23:37.390Z] #11 15.56 Collecting packaging>=22 (from pytest==9.1.1->-r requirements.txt (line 16))
+[2026-12-08T17:23:37.390Z] #11 15.57   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+[2026-12-08T17:23:37.390Z] #11 15.58 Collecting pluggy<2,>=1.5 (from pytest==9.1.1->-r requirements.txt (line 16))
+[2026-12-08T17:23:37.390Z] #11 15.59   Downloading pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+[2026-12-08T17:23:37.390Z] #11 15.62 Collecting pygments>=2.7.2 (from pytest==9.1.1->-r requirements.txt (line 16))
+[2026-12-08T17:23:37.390Z] #11 15.63   Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+[2026-12-08T17:23:37.390Z] #11 15.66 Collecting argon2-cffi<24,>=23.1.0 (from pwdlib[argon2]==0.2.1->-r requirements.txt (line 4))
+[2026-12-08T17:23:37.641Z] #11 15.67   Downloading argon2_cffi-23.1.0-py3-none-any.whl.metadata (5.2 kB)
+[2026-12-08T17:23:37.641Z] #11 15.74 Collecting httptools>=0.6.3 (from uvicorn[standard]==0.34.0->-r requirements.txt (line 15))
+[2026-12-08T17:23:37.641Z] #11 15.75   Downloading httptools-0.9.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (3.5 kB)
+[2026-12-08T17:23:37.641Z] #11 15.81 Collecting pyyaml>=5.1 (from uvicorn[standard]==0.34.0->-r requirements.txt (line 15))
+[2026-12-08T17:23:37.891Z] #11 15.82   Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+[2026-12-08T17:23:37.891Z] #11 15.89 Collecting uvloop!=0.15.0,!=0.15.1,>=0.14.0 (from uvicorn[standard]==0.34.0->-r requirements.txt (line 15))
+[2026-12-08T17:23:37.891Z] #11 15.90   Downloading uvloop-0.23.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (5.1 kB)
+[2026-12-08T17:23:37.891Z] #11 16.01 Collecting watchfiles>=0.13 (from uvicorn[standard]==0.34.0->-r requirements.txt (line 15))
+[2026-12-08T17:23:37.891Z] #11 16.03   Downloading watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (4.9 kB)
+[2026-12-08T17:23:38.142Z] #11 16.22 Collecting websockets>=10.4 (from uvicorn[standard]==0.34.0->-r requirements.txt (line 15))
+[2026-12-08T17:23:38.142Z] #11 16.23   Downloading websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (6.3 kB)
+[2026-12-08T17:23:38.142Z] #11 16.26 Collecting argon2-cffi-bindings (from argon2-cffi<24,>=23.1.0->pwdlib[argon2]==0.2.1->-r requirements.txt (line 4))
+[2026-12-08T17:23:38.142Z] #11 16.27   Downloading argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl.metadata (7.6 kB)
+[2026-12-08T17:23:38.142Z] #11 16.29 Collecting pycparser (from cffi>=2.0.0->cryptography==50.0.2->-r requirements.txt (line 5))
+[2026-12-08T17:23:38.142Z] #11 16.30   Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+[2026-12-08T17:23:38.142Z] #11 16.41 Collecting MarkupSafe>=2.0 (from Mako->alembic==1.14.1->-r requirements.txt (line 2))
+[2026-12-08T17:23:38.393Z] #11 16.42   Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+[2026-12-08T17:23:38.393Z] #11 16.44 Downloading aiosqlite-0.21.0-py3-none-any.whl (15 kB)
+[2026-12-08T17:23:38.393Z] #11 16.46 Downloading alembic-1.14.1-py3-none-any.whl (233 kB)
+[2026-12-08T17:23:38.393Z] #11 16.52 Downloading asyncpg-0.30.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (3.6 MB)
+[2026-12-08T17:23:40.879Z] #11 18.77    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.6/3.6 MB 1.6 MB/s  0:00:02
+[2026-12-08T17:23:40.879Z] #11 18.78 Downloading pwdlib-0.2.1-py3-none-any.whl (8.1 kB)
+[2026-12-08T17:23:40.879Z] #11 18.80 Downloading cryptography-50.0.2-cp311-abi3-manylinux_2_34_x86_64.whl (4.8 MB)
+[2026-12-08T17:23:43.364Z] #11 21.40    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.8/4.8 MB 1.8 MB/s  0:00:02
+[2026-12-08T17:23:43.364Z] #11 21.41 Downloading email_validator-2.3.0-py3-none-any.whl (35 kB)
+[2026-12-08T17:23:43.364Z] #11 21.44 Downloading fastapi-0.165.0-py3-none-any.whl (159 kB)
+[2026-12-08T17:23:43.364Z] #11 21.52 Downloading fpdf2-2.8.8-py3-none-any.whl (337 kB)
+[2026-12-08T17:23:43.615Z] #11 21.71 Downloading httpx-0.28.1-py3-none-any.whl (73 kB)
+[2026-12-08T17:23:43.616Z] #11 21.75 Downloading pydantic-2.14.1-py3-none-any.whl (488 kB)
+[2026-12-08T17:23:43.866Z] #11 22.02 Downloading pydantic_settings-2.8.1-py3-none-any.whl (30 kB)
+[2026-12-08T17:23:44.118Z] #11 22.04 Downloading pyjwt-2.15.1-py3-none-any.whl (33 kB)
+[2026-12-08T17:23:44.118Z] #11 22.06 Downloading SQLAlchemy-2.0.38-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (3.3 MB)
+[2026-12-08T17:23:45.982Z] #11 23.84    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.3/3.3 MB 1.8 MB/s  0:00:01
+[2026-12-08T17:23:45.982Z] #11 23.85 Downloading starlette-1.10.0-py3-none-any.whl (80 kB)
+[2026-12-08T17:23:45.982Z] #11 23.90 Downloading uvicorn-0.34.0-py3-none-any.whl (62 kB)
+[2026-12-08T17:23:45.982Z] #11 23.93 Downloading pytest-9.1.1-py3-none-any.whl (386 kB)
+[2026-12-08T17:23:45.982Z] #11 24.28 Downloading pytest_asyncio-1.4.1-py3-none-any.whl (17 kB)
+[2026-12-08T17:23:46.233Z] #11 24.33 Downloading pydantic_core-2.50.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (2.2 MB)
+[2026-12-08T17:23:47.579Z] #11 25.70    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.2/2.2 MB 1.7 MB/s  0:00:01
+[2026-12-08T17:23:47.579Z] #11 25.81 Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+[2026-12-08T17:23:47.830Z] #11 26.11 Downloading argon2_cffi-23.1.0-py3-none-any.whl (15 kB)
+[2026-12-08T17:23:48.081Z] #11 26.16 Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+[2026-12-08T17:23:48.081Z] #11 26.27 Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+[2026-12-08T17:23:48.332Z] #11 26.30 Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+[2026-12-08T17:23:48.332Z] #11 26.32 Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+[2026-12-08T17:23:48.332Z] #11 26.34 Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+[2026-12-08T17:23:48.332Z] #11 26.50 Downloading click-8.5.1-py3-none-any.whl (126 kB)
+[2026-12-08T17:23:48.583Z] #11 26.57 Downloading dnspython-2.9.2-py3-none-any.whl (360 kB)
+[2026-12-08T17:23:48.583Z] #11 26.80 Downloading fonttools-4.69.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (6.7 MB)
+[2026-12-08T17:23:52.709Z] #11 30.44    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.7/6.7 MB 1.8 MB/s  0:00:03
+[2026-12-08T17:23:52.709Z] #11 30.46 Downloading greenlet-3.5.6-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl (621 kB)
+[2026-12-08T17:23:52.709Z] #11 30.79    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 621.4/621.4 kB 1.8 MB/s  0:00:00
+[2026-12-08T17:23:52.709Z] #11 30.81 Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+[2026-12-08T17:23:52.709Z] #11 30.84 Downloading httptools-0.9.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (552 kB)
+[2026-12-08T17:23:53.211Z] #11 31.12    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 552.8/552.8 kB 1.9 MB/s  0:00:00
+[2026-12-08T17:23:53.211Z] #11 31.13 Downloading idna-3.21-py3-none-any.whl (69 kB)
+[2026-12-08T17:23:53.211Z] #11 31.17 Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+[2026-12-08T17:23:53.211Z] #11 31.19 Downloading opentelemetry_api-1.46.1-py3-none-any.whl (65 kB)
+[2026-12-08T17:23:53.211Z] #11 31.21 Downloading packaging-26.4-py3-none-any.whl (140 kB)
+[2026-12-08T17:23:53.211Z] #11 31.28 Downloading pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+[2026-12-08T17:23:57.337Z] #11 35.37    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.1/7.1 MB 1.7 MB/s  0:00:04
+[2026-12-08T17:23:57.337Z] #11 35.39 Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+[2026-12-08T17:23:57.888Z] #11 36.07    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 1.8 MB/s  0:00:00
+[2026-12-08T17:23:58.138Z] #11 36.08 Downloading python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+[2026-12-08T17:23:58.138Z] #11 36.10 Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (849 kB)
+[2026-12-08T17:23:58.389Z] #11 36.55    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 1.9 MB/s  0:00:00
+[2026-12-08T17:23:58.640Z] #11 36.56 Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+[2026-12-08T17:23:58.640Z] #11 36.59 Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+[2026-12-08T17:23:58.640Z] #11 36.60 Downloading uvloop-0.23.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.5 MB)
+[2026-12-08T17:24:02.121Z] #11 40.10    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.5/4.5 MB 1.3 MB/s  0:00:03
+[2026-12-08T17:24:02.121Z] #11 40.13 Downloading watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (458 kB)
+[2026-12-08T17:24:02.673Z] #11 40.84 Downloading websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+[2026-12-08T17:24:02.925Z] #11 41.17 Downloading argon2_cffi_bindings-26.2.0-cp310-abi3-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl (26 kB)
+[2026-12-08T17:24:03.176Z] #11 41.23 Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+[2026-12-08T17:24:03.176Z] #11 41.46 Downloading defusedxml-0.7.1-py2.py3-none-any.whl (25 kB)
+[2026-12-08T17:24:03.426Z] #11 41.49 Downloading mako-1.4.3-py3-none-any.whl (80 kB)
+[2026-12-08T17:24:03.426Z] #11 41.54 Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+[2026-12-08T17:24:03.426Z] #11 41.56 Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+[2026-12-08T17:24:03.677Z] #11 41.97 Installing collected packages: websockets, uvloop, typing_extensions, pyyaml, python-dotenv, PyJWT, pygments, pycparser, pwdlib, pluggy, Pillow, packaging, MarkupSafe, iniconfig, idna, httptools, h11, greenlet, fonttools, dnspython, defusedxml, click, certifi, asyncpg, annotated-types, annotated-doc, uvicorn, typing-inspection, sqlalchemy, pytest, pydantic-core, opentelemetry-api, Mako, httpcore, fpdf2, email-validator, cffi, anyio, aiosqlite, watchfiles, starlette, pytest-asyncio, pydantic, httpx, cryptography, argon2-cffi-bindings, alembic, pydantic-settings, fastapi, argon2-cffi
+[2026-12-08T17:24:11.704Z] #11 49.66 
+[2026-12-08T17:24:11.704Z] #11 49.66 Successfully installed Mako-1.4.3 MarkupSafe-3.0.4 Pillow-13.0.0 PyJWT-2.15.1 aiosqlite-0.21.0 alembic-1.14.1 annotated-doc-0.0.7 annotated-types-0.8.0 anyio-4.16.0 argon2-cffi-23.1.0 argon2-cffi-bindings-26.2.0 asyncpg-0.30.0 certifi-2026.11.20 cffi-2.1.1 click-8.5.1 cryptography-50.0.2 defusedxml-0.7.1 dnspython-2.9.2 email-validator-2.3.0 fastapi-0.165.0 fonttools-4.69.1 fpdf2-2.8.8 greenlet-3.5.6 h11-0.16.0 httpcore-1.0.9 httptools-0.9.0 httpx-0.28.1 idna-3.21 iniconfig-2.3.1 opentelemetry-api-1.46.1 packaging-26.4 pluggy-1.7.0 pwdlib-0.2.1 pycparser-3.12 pydantic-2.14.1 pydantic-core-2.50.1 pydantic-settings-2.8.1 pygments-2.21.0 pytest-9.1.1 pytest-asyncio-1.4.1 python-dotenv-1.2.4 pyyaml-6.0.4 sqlalchemy-2.0.38 starlette-1.10.0 typing-inspection-0.4.5 typing_extensions-4.16.0 uvicorn-0.34.0 uvloop-0.23.0 watchfiles-1.3.0 websockets-17.4
+[2026-12-08T17:24:12.616Z] #11 50.73 Found existing installation: pip 26.3
+[2026-12-08T17:24:12.616Z] #11 50.77 Uninstalling pip-26.3:
+[2026-12-08T17:24:12.616Z] #11 50.78   Successfully uninstalled pip-26.3
+[2026-12-08T17:24:12.616Z] #11 50.80 Found existing installation: setuptools 84.2.1
+[2026-12-08T17:24:12.616Z] #11 50.82 Uninstalling setuptools-84.2.1:
+[2026-12-08T17:24:12.616Z] #11 50.86   Successfully uninstalled setuptools-84.2.1
+[2026-12-08T17:24:12.866Z] #11 DONE 51.0s
+[2026-12-08T17:24:13.417Z] 
+[2026-12-08T17:24:13.418Z] #12 [runner 2/5] WORKDIR /app
+[2026-12-08T17:24:13.418Z] #12 CACHED
+[2026-12-08T17:24:13.418Z] 
+[2026-12-08T17:24:13.418Z] #13 [runner 3/5] RUN apt-get update     && apt-get upgrade -y --no-install-recommends     && apt-get install -y --no-install-recommends libpq5     && rm -rf /var/lib/apt/lists/*     && groupadd --system --gid 1001 appuser     && useradd --system --uid 1001 --gid appuser --create-home appuser
+[2026-12-08T17:24:13.418Z] #13 CACHED
+[2026-12-08T17:24:13.668Z] 
+[2026-12-08T17:24:13.668Z] #14 [runner 4/5] COPY --from=builder /opt/venv /opt/venv
+[2026-12-08T17:24:14.219Z] #14 DONE 0.7s
+[2026-12-08T17:24:14.470Z] 
+[2026-12-08T17:24:14.470Z] #15 [runner 5/5] COPY --chown=appuser:appuser app ./app
+[2026-12-08T17:24:14.470Z] #15 DONE 0.2s
+[2026-12-08T17:24:14.470Z] 
+[2026-12-08T17:24:14.470Z] #16 exporting to docker image format
+[2026-12-08T17:24:14.470Z] #16 exporting layers
+[2026-12-08T17:24:20.953Z] #16 exporting layers 6.7s done
+[2026-12-08T17:24:21.204Z] #16 exporting manifest sha256:1c7e044c2b7ad49877b61f0e690ff8f822cb3af31515f003f1e9a3775f9e1499 0.0s done
+[2026-12-08T17:24:21.204Z] #16 exporting config sha256:59d2610c2c0f4b29d27068cac5b839f36edbd334bacb6f7e73c17d32333a42bd 0.0s done
+[2026-12-08T17:24:21.204Z] #16 sending tarball
+[2026-12-08T17:24:22.118Z] #16 ...
+[2026-12-08T17:24:22.118Z] 
+[2026-12-08T17:24:22.118Z] #17 importing to docker
+[2026-12-08T17:24:22.369Z] #17 DONE 0.0s
+[2026-12-08T17:24:22.369Z] 
+[2026-12-08T17:24:22.370Z] #16 exporting to docker image format
+[2026-12-08T17:24:22.370Z] #16 sending tarball 1.1s done
+[2026-12-08T17:24:22.370Z] #16 DONE 7.8s
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:22.736Z] + docker image inspect devsecops-hub-backend:c11fed7 --format {{.Id}}
+[2026-12-08T17:24:22.736Z] sha256:59d2610c2c0f4b29d27068cac5b839f36edbd334bacb6f7e73c17d32333a42bd
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Container: Trivy scan & SBOM)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:23.503Z] + hostname
+[2026-12-08T17:24:23.504Z] + docker inspect 9f5dda157149 --format {{range .Mounts}}{{if eq .Destination "/var/jenkins_home"}}{{.Name}}{{end}}{{end}}
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:23.867Z] + docker save -o backend/build-reports/backend-image.tar devsecops-hub-backend:c11fed7
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:24.194Z] + docker run --rm -v trivy-cache:/root/.cache/trivy -v dsh-clean_jenkins_home:/var/jenkins_home aquasec/trivy:0.58.1 image --input /var/jenkins_home/workspace/devsecops-hub-ci/backend/build-reports/backend-image.tar --scanners vuln,secret --format sarif --output /var/jenkins_home/workspace/devsecops-hub-ci/backend/build-reports/trivy.sarif --exit-code 0
+[2026-12-08T17:24:24.444Z] 2026-12-08T17:24:24Z	INFO	[vuln] Vulnerability scanning is enabled
+[2026-12-08T17:24:24.445Z] 2026-12-08T17:24:24Z	INFO	[secret] Secret scanning is enabled
+[2026-12-08T17:24:24.445Z] 2026-12-08T17:24:24Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+[2026-12-08T17:24:24.445Z] 2026-12-08T17:24:24Z	INFO	[secret] Please see also https://aquasecurity.github.io/trivy/v0.58/docs/scanner/secret#recommendation for faster secret detection
+[2026-12-08T17:24:29.641Z] 2026-12-08T17:24:29Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+[2026-12-08T17:24:29.641Z] 2026-12-08T17:24:29Z	WARN	Recommend using Trivy to generate SBOMs
+[2026-12-08T17:24:29.641Z] 2026-12-08T17:24:29Z	WARN	[sbom] Ignore the OS package as no OS is detected.	file_path="opt/venv/lib/python3.12/site-packages/pillow-13.0.0.dist-info/sboms/auditwheel.cdx.json"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="SQLAlchemy" version="2.0.38"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="alembic" version="1.14.1"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="asyncpg" version="0.30.0"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="certifi" version="2026.11.20"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="defusedxml" version="0.7.1"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="email-validator" version="2.3.0"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="h11" version="0.16.0"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="httpx" version="0.28.1"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="pluggy" version="1.7.0"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="PyYAML" version="6.0.4"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="uvicorn" version="0.34.0"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="uvloop" version="0.23.0"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="watchfiles" version="1.3.0"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	Detected OS	family="debian" version="13.8"
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[debian] Detecting vulnerabilities...	os_version="13" pkg_num=97
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	Number of language-specific files	num=1
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	INFO	[python-pkg] Detecting vulnerabilities...
+[2026-12-08T17:24:33.766Z] 2026-12-08T17:24:33Z	WARN	Using severities from other vendors for some vulnerabilities. Read https://aquasecurity.github.io/trivy/v0.58/docs/scanner/vulnerability#severity-selection for details.
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:34.126Z] + docker run --rm -v trivy-cache:/root/.cache/trivy -v dsh-clean_jenkins_home:/var/jenkins_home aquasec/trivy:0.58.1 image --input /var/jenkins_home/workspace/devsecops-hub-ci/backend/build-reports/backend-image.tar --format cyclonedx --output /var/jenkins_home/workspace/devsecops-hub-ci/backend/build-reports/trivy-sbom.json
+[2026-12-08T17:24:34.126Z] 2026-12-08T17:24:34Z	INFO	"--format cyclonedx" disables security scanning. Specify "--scanners vuln" explicitly if you want to include vulnerabilities in the "cyclonedx" report.
+[2026-12-08T17:24:35.038Z] 2026-12-08T17:24:35Z	WARN	Third-party SBOM may lead to inaccurate vulnerability detection
+[2026-12-08T17:24:35.038Z] 2026-12-08T17:24:35Z	WARN	Recommend using Trivy to generate SBOMs
+[2026-12-08T17:24:35.038Z] 2026-12-08T17:24:35Z	WARN	[sbom] Ignore the OS package as no OS is detected.	file_path="opt/venv/lib/python3.12/site-packages/pillow-13.0.0.dist-info/sboms/auditwheel.cdx.json"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="SQLAlchemy" version="2.0.38"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="alembic" version="1.14.1"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="asyncpg" version="0.30.0"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="certifi" version="2026.11.20"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="defusedxml" version="0.7.1"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="email-validator" version="2.3.0"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="h11" version="0.16.0"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="httpx" version="0.28.1"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="pluggy" version="1.7.0"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="PyYAML" version="6.0.4"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="uvicorn" version="0.34.0"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="uvloop" version="0.23.0"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	[python] License acquired from METADATA classifiers may be subject to additional terms	name="watchfiles" version="1.3.0"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	Detected OS	family="debian" version="13.8"
+[2026-12-08T17:24:35.950Z] 2026-12-08T17:24:35Z	INFO	Number of language-specific files	num=1
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:36.311Z] + docker run --rm -v trivy-cache:/root/.cache/trivy -v dsh-clean_jenkins_home:/var/jenkins_home aquasec/trivy:0.58.1 image --input /var/jenkins_home/workspace/devsecops-hub-ci/backend/build-reports/backend-image.tar --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	INFO	[vuln] Vulnerability scanning is enabled
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	INFO	[secret] Secret scanning is enabled
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	INFO	[secret] If your scanning is slow, please try '--scanners vuln' to disable secret scanning
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	INFO	[secret] Please see also https://aquasecurity.github.io/trivy/v0.58/docs/scanner/secret#recommendation for faster secret detection
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	INFO	Detected OS	family="debian" version="13.8"
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	INFO	[debian] Detecting vulnerabilities...	os_version="13" pkg_num=97
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	INFO	Number of language-specific files	num=1
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	INFO	[python-pkg] Detecting vulnerabilities...
+[2026-12-08T17:24:36.312Z] 2026-12-08T17:24:36Z	WARN	Using severities from other vendors for some vulnerabilities. Read https://aquasecurity.github.io/trivy/v0.58/docs/scanner/vulnerability#severity-selection for details.
+[2026-12-08T17:24:36.312Z] 
+[2026-12-08T17:24:36.312Z] /var/jenkins_home/workspace/devsecops-hub-ci/backend/build-reports/backend-image.tar (debian 13.8)
+[2026-12-08T17:24:36.312Z] ==================================================================================================
+[2026-12-08T17:24:36.312Z] Total: 0 (HIGH: 0, CRITICAL: 0)
+[2026-12-08T17:24:36.312Z] 
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:36.672Z] + rm -f backend/build-reports/backend-image.tar
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Release: migration & artifact gate)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:37.407Z] + .venv/bin/python scripts/release_migration_gate.py
+[2026-12-08T17:24:37.408Z] release_migration_gate_ok total=26 verified_recent=12
+[Pipeline] sh
+[2026-12-08T17:24:37.725Z] + .venv/bin/python scripts/build_release_artifact.py --out-dir backend/build-reports/release-artifact --ephemeral-key
+[2026-12-08T17:24:37.725Z] release_artifact_built sha=c11fed7f2937 manifest_sha256=062d4257c3df930c sbom_components=78 out_dir=/var/jenkins_home/workspace/devsecops-hub-ci/backend/build-reports/release-artifact
+[Pipeline] sh
+[2026-12-08T17:24:38.043Z] + .venv/bin/python scripts/verify_release_artifact.py --dir backend/build-reports/release-artifact
+[2026-12-08T17:24:38.043Z] verify_release_ok sha=c11fed7f2937 components=78 subjects=2
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Release: smoke test (when target set))
+Stage "Release: smoke test (when target set)" skipped due to when conditional
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (SCA → SARIF)
+[Pipeline] dir
+[2026-12-08T17:24:38.762Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/backend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:24:39.226Z] + mkdir -p build-reports
+[Pipeline] sh
+[2026-12-08T17:24:39.534Z] + ../.venv/bin/python -m pip install -q pip-audit
+[Pipeline] sh
+[2026-12-08T17:24:47.870Z] + ../.venv/bin/python -m pip_audit -r requirements.txt -f json -o build-reports/pip-audit.json
+[2026-12-08T17:25:09.672Z] No known vulnerabilities found
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] dir
+[2026-12-08T17:25:09.917Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:25:10.380Z] + bun audit --json
+[2026-12-08T17:25:10.631Z] + true
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:25:11.186Z] + node scripts/ci/sca-to-sarif.mjs python backend/build-reports/pip-audit.json backend/build-reports/sca-python.sarif requirements.txt
+[2026-12-08T17:25:11.186Z] python: 0 result(s) → backend/build-reports/sca-python.sarif
+[2026-12-08T17:25:11.186Z] No known vulnerabilities in the audited dependency set.
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-08T17:25:11.545Z] + node scripts/ci/sca-to-sarif.mjs node backend/build-reports/bun-audit.json backend/build-reports/sca-node.sarif bun.lock
+[2026-12-08T17:25:11.545Z] node: 13 result(s) → backend/build-reports/sca-node.sarif
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (SARIF gate push (optional))
+Stage "SARIF gate push (optional)" skipped due to when conditional
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Declarative: Post Actions)
+[Pipeline] archiveArtifacts
+[2026-12-08T17:25:12.212Z] Archiving artifacts
+[Pipeline] echo
+[2026-12-08T17:25:12.298Z] DevSecOps Hub gates passed for c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] }
+[Pipeline] // timeout
+[Pipeline] }
+[Pipeline] // timestamps
+[Pipeline] }
+[Pipeline] // withEnv
+[Pipeline] }
+[Pipeline] // withEnv
+[Pipeline] }
+[Pipeline] // node
+[Pipeline] End of Pipeline
+Finished: SUCCESS

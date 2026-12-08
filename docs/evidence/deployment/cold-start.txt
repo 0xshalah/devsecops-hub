@@ -1,0 +1,7 @@
+cloned_sha=c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf
+true_uncached_cold_seconds=422.51 (first clean-clone build on 7fcfe6dfde1abf866d89b832a854cb5de432779d; 7.04 min <= 10 min target)
+clean_clone_cached_seconds=39.44 (clean-clone build on c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf with warm BuildKit layers)
+warm_seconds=16.75 (idempotent second docker compose up -d --build --wait; <= 3 min target)
+reset_from_empty_db_seconds=22.52 (docker compose down -v followed by docker compose up -d --wait; backend=200 frontend=200 jenkins=200)
+jenkins_port_used=8088 (docker-compose.yml default is 8080; overridden only because pre-existing host Windows Jenkins occupies 8080)
+container_jenkins_build=#1 result=SUCCESS duration_ms=698839 artifacts=13

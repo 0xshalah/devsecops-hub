@@ -1,0 +1,81 @@
+[2026-12-08T17:12:39Z] === Phase E5 Hostile Clean-Room Clone Proof ===
+[2026-12-08T17:12:39Z] $ git clone https://github.com/0xshalah/devsecops-hub.git "<TEMP_DIR>/dsh_clean_room/devsecops-hub"
+[2026-12-08T17:12:47Z] $ git rev-parse HEAD
+[2026-12-08T17:12:47Z]   c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf
+[2026-12-08T17:12:47Z] Cloned clean HEAD=c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf
+[2026-12-08T17:12:47Z] Verified: no .env and no .env.staging present in clean clone
+[2026-12-08T17:12:47Z] $ docker compose up -d --build --wait
+[2026-12-08T17:13:26Z]   #58 [jenkins] exporting to docker image format
+[2026-12-08T17:13:26Z]   #58 ...
+[2026-12-08T17:13:26Z]   
+[2026-12-08T17:13:26Z]   #70 [frontend] exporting to docker image format
+[2026-12-08T17:13:26Z]   #70 sending tarball 3.1s done
+[2026-12-08T17:13:26Z]   #70 DONE 3.2s
+[2026-12-08T17:13:26Z]   
+[2026-12-08T17:13:26Z]   #73 importing to docker
+[2026-12-08T17:13:26Z]   #73 DONE 0.0s
+[2026-12-08T17:13:26Z]   
+[2026-12-08T17:13:26Z]   #74 [frontend] resolving provenance for metadata file
+[2026-12-08T17:13:26Z]   #74 DONE 0.0s
+[2026-12-08T17:13:26Z]   
+[2026-12-08T17:13:26Z]   #58 [jenkins] exporting to docker image format
+[2026-12-08T17:13:26Z]   #58 ...
+[2026-12-08T17:13:26Z]   
+[2026-12-08T17:13:26Z]   #75 importing to docker
+[2026-12-08T17:13:26Z]   #75 DONE 0.0s
+[2026-12-08T17:13:26Z]   
+[2026-12-08T17:13:26Z]   #58 [jenkins] exporting to docker image format
+[2026-12-08T17:13:26Z]   #58 sending tarball 11.4s done
+[2026-12-08T17:13:26Z]   #58 DONE 11.4s
+[2026-12-08T17:13:26Z]   
+[2026-12-08T17:13:26Z]   #76 [jenkins] resolving provenance for metadata file
+[2026-12-08T17:13:26Z]   #76 DONE 0.0s
+[2026-12-08T17:13:26Z] Cold start healthy in 39.44s
+[2026-12-08T17:13:26Z] $ docker compose ps -a
+[2026-12-08T17:13:27Z]   NAME                   IMAGE                COMMAND                  SERVICE    CREATED          STATUS                      PORTS
+[2026-12-08T17:13:27Z]   dsh-clean-backend-1    dsh-clean-backend    "uvicorn app.main:ap…"   backend    23 seconds ago   Up 12 seconds (healthy)     0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+[2026-12-08T17:13:27Z]   dsh-clean-db-1         postgres:16-alpine   "docker-entrypoint.s…"   db         23 seconds ago   Up 22 seconds (healthy)     
+[2026-12-08T17:13:27Z]   dsh-clean-frontend-1   dsh-clean-frontend   "docker-entrypoint.s…"   frontend   23 seconds ago   Up 6 seconds (healthy)      0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+[2026-12-08T17:13:27Z]   dsh-clean-jenkins-1    dsh-clean-jenkins    "/usr/bin/tini -- /u…"   jenkins    23 seconds ago   Up 22 seconds (healthy)     0.0.0.0:8088->8080/tcp, [::]:8088->8080/tcp
+[2026-12-08T17:13:27Z]   dsh-clean-migrate-1    postgres:16-alpine   "/bin/sh -ec psql -h…"   migrate    23 seconds ago   Exited (0) 12 seconds ago
+[2026-12-08T17:13:27Z] All HTTP health checks passed (200)
+[2026-12-08T17:13:28Z] Triggered build #1 inside containerized Jenkins
+[2026-12-08T17:13:34Z] Monitoring containerized Jenkins build #1
+[2026-12-08T17:25:23Z] Containerized Jenkins build #1: result=SUCCESS duration_ms=698839 sha=c11fed7f29377c7912e7c5bef8b1b6e4c44c8ccf artifacts=13
+[2026-12-08T17:25:25Z] Screenshot saved: screenshots/app-overview.png (28046 bytes)
+[2026-12-08T17:25:27Z] Screenshot saved: screenshots/docs-en.png (170430 bytes)
+[2026-12-08T17:25:30Z] Screenshot saved: screenshots/docs-id.png (172068 bytes)
+[2026-12-08T17:25:33Z] Screenshot saved: screenshots/jenkins-job.png (35006 bytes)
+[2026-12-08T17:25:35Z] Screenshot saved: screenshots/jenkins-build.png (80915 bytes)
+[2026-12-08T17:25:35Z] $ docker compose up -d --build --wait
+[2026-12-08T17:25:52Z]   #72 exporting config sha256:f28633944ed06cb53279b2afc8908348e0271861a782717e7a79e651e4455bea 0.0s done
+[2026-12-08T17:25:52Z]   #72 sending tarball 2.6s done
+[2026-12-08T17:25:52Z]   #72 DONE 2.7s
+[2026-12-08T17:25:52Z]   
+[2026-12-08T17:25:52Z]   #73 importing to docker
+[2026-12-08T17:25:52Z]   #73 DONE 0.0s
+[2026-12-08T17:25:52Z]   
+[2026-12-08T17:25:52Z]   #58 [jenkins] exporting to docker image format
+[2026-12-08T17:25:52Z]   #58 ...
+[2026-12-08T17:25:52Z]   
+[2026-12-08T17:25:52Z]   #74 [frontend] resolving provenance for metadata file
+[2026-12-08T17:25:52Z]   #74 DONE 0.0s
+[2026-12-08T17:25:52Z]   
+[2026-12-08T17:25:52Z]   #58 [jenkins] exporting to docker image format
+[2026-12-08T17:25:52Z]   #58 ...
+[2026-12-08T17:25:52Z]   
+[2026-12-08T17:25:52Z]   #75 importing to docker
+[2026-12-08T17:25:52Z]   #75 DONE 0.0s
+[2026-12-08T17:25:52Z]   
+[2026-12-08T17:25:52Z]   #58 [jenkins] exporting to docker image format
+[2026-12-08T17:25:52Z]   #58 sending tarball 9.2s done
+[2026-12-08T17:25:52Z]   #58 DONE 9.2s
+[2026-12-08T17:25:52Z]   
+[2026-12-08T17:25:52Z]   #76 [jenkins] resolving provenance for metadata file
+[2026-12-08T17:25:52Z]   #76 DONE 0.0s
+[2026-12-08T17:25:52Z] Warm idempotent restart healthy in 16.75s
+[2026-12-08T17:25:52Z] $ docker compose down -v
+[2026-12-08T17:25:53Z] $ docker compose up -d --wait
+[2026-12-08T17:26:16Z] Clean down -v + up from empty DB healthy in 22.52s (backend=200, frontend=200, jenkins=200)
+[2026-12-08T17:26:16Z] CLEAN_ROOM_E5_ALL_PASSED
+[2026-12-08T17:26:16Z] $ docker compose down -v

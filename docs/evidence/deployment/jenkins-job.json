@@ -1,0 +1,45 @@
+{
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+  "actions": [
+    {},
+    {},
+    {},
+    {},
+    {},
+    {
+      "_class": "org.jenkinsci.plugins.displayurlapi.actions.JobDisplayAction"
+    },
+    {},
+    {},
+    {
+      "_class": "com.cloudbees.plugins.credentials.ViewCredentialsAction"
+    }
+  ],
+  "description": "Automated DevSecOps Hub CI/CD Security Gate Pipeline (auto-seeded from repository Jenkinsfile).",
+  "displayName": "devsecops-hub-ci",
+  "displayNameOrNull": null,
+  "fullDisplayName": "devsecops-hub-ci",
+  "fullName": "devsecops-hub-ci",
+  "name": "devsecops-hub-ci",
+  "url": "http://localhost:8088/job/devsecops-hub-ci/",
+  "buildable": true,
+  "builds": [],
+  "color": "notbuilt",
+  "firstBuild": null,
+  "healthReport": [],
+  "keepDependencies": false,
+  "lastBuild": null,
+  "lastCompletedBuild": null,
+  "lastFailedBuild": null,
+  "lastStableBuild": null,
+  "lastSuccessfulBuild": null,
+  "lastUnstableBuild": null,
+  "lastUnsuccessfulBuild": null,
+  "nextBuildNumber": 1,
+  "property": [],
+  "concurrentBuild": true,
+  "disabled": false,
+  "inQueue": false,
+  "queueItem": null,
+  "resumeBlocked": false
+}

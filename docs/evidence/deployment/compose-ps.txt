@@ -1,0 +1,6 @@
+NAME                   IMAGE                COMMAND                  SERVICE    CREATED          STATUS                      PORTS
+dsh-clean-backend-1    dsh-clean-backend    "uvicorn app.main:ap…"   backend    23 seconds ago   Up 12 seconds (healthy)     0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+dsh-clean-db-1         postgres:16-alpine   "docker-entrypoint.s…"   db         23 seconds ago   Up 22 seconds (healthy)     
+dsh-clean-frontend-1   dsh-clean-frontend   "docker-entrypoint.s…"   frontend   23 seconds ago   Up 6 seconds (healthy)      0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+dsh-clean-jenkins-1    dsh-clean-jenkins    "/usr/bin/tini -- /u…"   jenkins    23 seconds ago   Up 22 seconds (healthy)     0.0.0.0:8088->8080/tcp, [::]:8088->8080/tcp
+dsh-clean-migrate-1    postgres:16-alpine   "/bin/sh -ec psql -h…"   migrate    23 seconds ago   Exited (0) 12 seconds ago   

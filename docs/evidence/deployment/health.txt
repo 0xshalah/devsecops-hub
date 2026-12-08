@@ -1,0 +1,7 @@
+GET http://127.0.0.1:8000/api/v1/status -> HTTP 200
+{"status":"ok","service":"devsecops-hub","version":"0.2.0","uptime_seconds":8.98,"maintenance":false,"components":{"database":"up"}}
+
+GET http://127.0.0.1:3000/status -> HTTP 200 (bytes=22549)
+GET http://127.0.0.1:3000/docs (dsh_locale=en) -> HTTP 200 (lang_en=True)
+GET http://127.0.0.1:3000/docs (dsh_locale=id) -> HTTP 200 (lang_id=True)
+GET http://127.0.0.1:8088/job/devsecops-hub-ci/api/json -> HTTP 200 (redacted basic auth)
