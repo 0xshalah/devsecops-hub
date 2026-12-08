@@ -10,6 +10,7 @@ from app.core import auth as auth_mod
 from app.core.auth import ACCESS_COOKIE, AuthStore, issue_access_token
 from app.core.config import settings
 from app.core.database import dispose_engine, get_db, set_engine_override
+from app.core.rate_limit import api_rate_limiter
 from app.main import app
 from app.models.domain import Base, Workspace
 
@@ -48,6 +49,7 @@ def _reset_auth_and_test_db():
     settings.allow_self_signup = False
     settings.use_in_memory_auth = True
     auth_mod.auth_store.reset()
+    api_rate_limiter.reset()
 
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", future=True)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)

@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     login_rate_limit_attempts: int = 5
     login_rate_limit_window_seconds: int = 300
+    api_rate_limit_enabled: bool = True
+    tenant_rate_limit_requests: int = 1200
+    token_rate_limit_requests: int = 300
+    api_rate_limit_window_seconds: int = 60
+    max_in_flight_requests: int = 256
     allow_private_connector_hosts: str = ""
     jenkins_health_probe_seconds: int = 0
     jenkins_health_stale_seconds: int = 300

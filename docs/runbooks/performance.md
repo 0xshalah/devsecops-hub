@@ -34,3 +34,30 @@ Never run `scripts/seed_100k.sql` directly against the primary `devsecops` datab
 - Workers claim due jobs with `FOR UPDATE SKIP LOCKED` on PostgreSQL via `POST /api/v1/cron/jobs`, `POST /api/v1/jobs/worker/run`, or `python scripts/job_worker.py`.
 - Each job enforces `timeout_seconds` (`asyncio.wait_for`), bounded exponential backoff between retries up to `max_attempts`, and transitions exhausted jobs to `dead_letter` (DLQ).
 - Inspect DLQ entries via `GET /api/v1/jobs?status=dead_letter`, monitor `job_queue_depth{job_type,status}` and `job_queue_dlq_depth` on `/metrics` (alert `DevSecOpsHubJobQueueDLQ`), and replay repaired jobs via `POST /api/v1/jobs/{job_id}/replay`.
+
+## Rate Limiting & Backpressure (P4)
+
+- **Per-tenant sliding window**: `TENANT_RATE_LIMIT_REQUESTS` (default `1200` req / `60s` per `workspace_id`). Exceeding the limit returns HTTP `429` with `Retry-After`, `X-RateLimit-Limit`, and `X-RateLimit-Remaining: 0`, and increments `rate_limit_rejections_total{scope="tenant"}`. Noisy neighbors never throttle other workspaces.
+- **Per-token sliding window**: `TOKEN_RATE_LIMIT_REQUESTS` (default `300` req / `60s` per MCP or service-account token). Exceeding the limit returns HTTP `429` and increments `rate_limit_rejections_total{scope="token"}`.
+- **In-flight backpressure**: `MAX_IN_FLIGHT_REQUESTS` (default `256` concurrent requests per worker). Saturated workers shed excess traffic immediately with HTTP `503` + `Retry-After: 5` and increment `rate_limit_rejections_total{scope="backpressure"}`.
+- **Health immunity**: `/health`, `/api/v1/health/live`, `/api/v1/health/ready`, `/api/v1/status`, and `/metrics` bypass both rate limiting and in-flight backpressure so liveness/readiness probes and Prometheus scrapes remain `200 OK` during burst storms.
+
+## Capacity & Cost Model (P4)
+
+Sizing targets derived from the P1/P2 100-service / 100,000 findings PostgreSQL benchmark (`findings` p95 `147 ms`, `services` p95 `129 ms`, `overview` p95 `483 ms`, MTTR index scan `0.142 ms`):
+
+| Tier | Services | Findings | API Replicas | Worker Replicas | PostgreSQL Sizing | Est. Monthly Infra |
+|---|---:|---:|---:|---:|---|---:|
+| Small (`free`) | 10 | 10,000 | 1 (1 vCPU / 1 GB) | 1 (0.5 vCPU / 512 MB) | 1 vCPU / 2 GB RAM / 20 GB SSD | $35 |
+| Standard (`team`) | 100 | 100,000 | 2 (2 vCPU / 2 GB) | 1 (1 vCPU / 1 GB) | 2 vCPU / 4 GB RAM / 50 GB SSD | $115 |
+| Enterprise | 1,000 | 1,000,000 | 4 (2 vCPU / 4 GB) | 2 (1 vCPU / 2 GB) | 4 vCPU / 16 GB RAM / 250 GB SSD | $420 |
+
+### Cost per 1,000 findings (Standard 100,000 findings tier)
+
+| Component | Basis (100k findings) | Est. Monthly Cost | Cost per 1,000 findings |
+|---|---|---:|---:|
+| PostgreSQL rows + partial indexes | ~1.8 KB/row + ~0.9 KB indexes (~270 MB total) | $45.00 | $0.45 |
+| Compressed SARIF + SBOM object storage | ~15 KB gzipped per scan run (~500 MB/mo) | $5.00 | $0.05 |
+| API + async job worker compute | 2 API + 1 worker replica | $55.00 | $0.55 |
+| Automated encrypted backups + logs | 30-day nightly encrypted pg_dump retention | $10.00 | $0.10 |
+| **Total** | **100,000 findings baseline** | **$115.00** | **$1.15** |

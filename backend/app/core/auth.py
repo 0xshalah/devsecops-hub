@@ -11,7 +11,8 @@ from pwdlib import PasswordHash
 
 from app.core.config import settings
 from app.core.database import is_postgres_configured, load_insforge_user_context
-from app.core.request_context import bind_auth
+from app.core.rate_limit import enforce_api_rate_limit
+from app.core.request_context import bind_auth, bind_rate_limit
 
 ACCESS_COOKIE = "dsh_access"
 REFRESH_COOKIE = "dsh_refresh"
@@ -596,6 +597,10 @@ async def get_active_workspace(request: Request) -> AuthContext:
     ctx = await _resolve_active_workspace(request)
     actor_type = "mcp" if ctx.auth_provider == "mcp_token" else "human"
     bind_auth(request, ctx.workspace_id, actor_type)
+    token_id = ctx.user.id if ctx.auth_provider in ("mcp_token", "service_account") else None
+    decision = enforce_api_rate_limit(workspace_id=ctx.workspace_id, token_id=token_id)
+    if decision is not None:
+        bind_rate_limit(request, decision.limit, decision.remaining)
     return ctx
 
 
