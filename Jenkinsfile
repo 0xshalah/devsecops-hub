@@ -150,8 +150,14 @@ pipeline {
           } else {
             bat 'if not exist backend\\build-reports mkdir backend\\build-reports'
           }
-          runCmd("docker run --rm -v \"${ws}:/src\" -w /src semgrep/semgrep:latest semgrep --version")
-          runCmd("docker run --rm -v \"${ws}:/src\" -w /src semgrep/semgrep:latest semgrep scan --config auto --sarif --output /src/backend/build-reports/semgrep.sarif --error backend")
+          def jVol = resolveJenkinsHomeVolume()
+          if (jVol) {
+            runCmd("docker run --rm -v \"${jVol}:/var/jenkins_home\" -w \"${ws}\" semgrep/semgrep:latest semgrep --version")
+            runCmd("docker run --rm -v \"${jVol}:/var/jenkins_home\" -w \"${ws}\" semgrep/semgrep:latest semgrep scan --config auto --sarif --output \"${ws}/backend/build-reports/semgrep.sarif\" --error backend")
+          } else {
+            runCmd("docker run --rm -v \"${ws}:/src\" -w /src semgrep/semgrep:latest semgrep --version")
+            runCmd("docker run --rm -v \"${ws}:/src\" -w /src semgrep/semgrep:latest semgrep scan --config auto --sarif --output /src/backend/build-reports/semgrep.sarif --error backend")
+          }
         }
       }
     }
@@ -159,7 +165,7 @@ pipeline {
     stage('Container: build backend') {
       steps {
         script {
-          runCmd("docker build -t devsecops-hub-backend:${env.GIT_SHA} backend")
+          runCmd("docker build --load -t devsecops-hub-backend:${env.GIT_SHA} backend")
           runCmd("docker image inspect devsecops-hub-backend:${env.GIT_SHA} --format '{{.Id}}'")
         }
       }
@@ -169,11 +175,19 @@ pipeline {
       steps {
         script {
           def ws = env.WORKSPACE.replace('\\', '/')
+          def jVol = resolveJenkinsHomeVolume()
           try {
             runCmd("docker save -o backend/build-reports/backend-image.tar devsecops-hub-backend:${env.GIT_SHA}")
-            runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --scanners vuln,secret --format sarif --output /reports/trivy.sarif --exit-code 0")
-            runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --format cyclonedx --output /reports/trivy-sbom.json")
-            runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1")
+            if (jVol) {
+              def rep = "${ws}/backend/build-reports"
+              runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${jVol}:/var/jenkins_home\" aquasec/trivy:0.58.1 image --input \"${rep}/backend-image.tar\" --scanners vuln,secret --format sarif --output \"${rep}/trivy.sarif\" --exit-code 0")
+              runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${jVol}:/var/jenkins_home\" aquasec/trivy:0.58.1 image --input \"${rep}/backend-image.tar\" --format cyclonedx --output \"${rep}/trivy-sbom.json\"")
+              runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${jVol}:/var/jenkins_home\" aquasec/trivy:0.58.1 image --input \"${rep}/backend-image.tar\" --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1")
+            } else {
+              runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --scanners vuln,secret --format sarif --output /reports/trivy.sarif --exit-code 0")
+              runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --format cyclonedx --output /reports/trivy-sbom.json")
+              runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1")
+            }
           } finally {
             if (isUnix()) {
               sh 'rm -f backend/build-reports/backend-image.tar'
@@ -278,4 +292,17 @@ def runCmd(String cmd) {
     return sh(script: cmd, returnStatus: false)
   }
   return bat(script: cmd, returnStatus: false)
+}
+
+def resolveJenkinsHomeVolume() {
+  if (!isUnix()) {
+    return ''
+  }
+  def vol = sh(
+    script: '''if [ -f /.dockerenv ]; then
+      docker inspect "$(hostname)" --format '{{range .Mounts}}{{if eq .Destination "/var/jenkins_home"}}{{.Name}}{{end}}{{end}}' 2>/dev/null || true
+    fi''',
+    returnStdout: true
+  ).trim()
+  return vol
 }
