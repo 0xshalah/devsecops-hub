@@ -14,7 +14,8 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip "setuptools>=78.1.1" \
-    && /opt/venv/bin/pip install -r requirements.txt
+    && /opt/venv/bin/pip install -r requirements.txt \
+    && /opt/venv/bin/pip uninstall -y pip setuptools
 
 FROM python:3.12-slim AS runner
 WORKDIR /app
