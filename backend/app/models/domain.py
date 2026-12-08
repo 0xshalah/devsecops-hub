@@ -222,6 +222,10 @@ class CIConnection(SoftDeleteMixin, Base):
     base_url: Mapped[str] = mapped_column(Text, nullable=False)
     credentials_ciphertext: Mapped[str] = mapped_column(Text, nullable=False)
     webhook_secret_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    previous_webhook_secret_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    webhook_secret_grace_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     config_json: Mapped[dict] = mapped_column(JSONBType, default=dict, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     environment: Mapped[str] = mapped_column(Text, default="cloud", nullable=False)

@@ -15,7 +15,7 @@ from app.core.database import get_db
 from app.core.webhook_auth import DeliveryDeduplicator, WebhookAuthError, verify_github_signature
 from app.models.domain import CIConnection, ScanRun, Service, WebhookDelivery
 from app.services.audit_service import append_audit_log
-from app.services.settings_service import get_credential_cipher
+from app.services.connector_secret_service import resolve_valid_webhook_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +102,6 @@ async def github_actions_webhook(
     ).scalars().all()
 
     matched_conn: CIConnection | None = None
-    cipher = get_credential_cipher()
     for conn in conns:
         cfg = conn.config_json or {}
         owner_repo = f"{cfg.get('owner', '')}/{cfg.get('repo', '')}".strip("/").lower()
@@ -112,24 +111,22 @@ async def github_actions_webhook(
     if matched_conn is None and len(conns) == 1:
         matched_conn = conns[0]
 
-    secret = settings.api_token_hmac_secret.strip()
-    if matched_conn is not None and matched_conn.webhook_secret_ciphertext:
-        try:
-            secret = cipher.decrypt(
-                matched_conn.webhook_secret_ciphertext,
-                workspace_id=matched_conn.workspace_id,
-                connector_id=matched_conn.id,
-            )
-        except Exception as exc:
-            raise HTTPException(status_code=401, detail="Webhook secret verification unavailable") from exc
-
-    if not secret:
+    candidate_secrets = resolve_valid_webhook_secrets(
+        matched_conn, fallback_secret=settings.api_token_hmac_secret.strip()
+    )
+    if not candidate_secrets:
         raise HTTPException(status_code=401, detail="GitHub webhook secret not configured")
 
-    try:
-        verify_github_signature(raw_body, signature_header=sig_256, secret=secret)
-    except WebhookAuthError as exc:
-        raise HTTPException(status_code=401, detail="Invalid GitHub webhook signature") from exc
+    verified = False
+    for secret in candidate_secrets:
+        try:
+            verify_github_signature(raw_body, signature_header=sig_256, secret=secret)
+            verified = True
+            break
+        except WebhookAuthError:
+            continue
+    if not verified:
+        raise HTTPException(status_code=401, detail="Invalid GitHub webhook signature")
 
     claimed = await claim_webhook_delivery_db(
         db,
@@ -284,17 +281,10 @@ async def gitlab_ci_webhook(
     if matched_conn is None and len(conns) == 1:
         matched_conn = conns[0]
 
-    secret = settings.api_token_hmac_secret.strip()
-    if matched_conn is not None and matched_conn.webhook_secret_ciphertext:
-        try:
-            secret = get_credential_cipher().decrypt(
-                matched_conn.webhook_secret_ciphertext,
-                workspace_id=matched_conn.workspace_id,
-                connector_id=matched_conn.id,
-            )
-        except Exception as exc:
-            raise HTTPException(status_code=401, detail="Webhook secret verification unavailable") from exc
-    if not secret or not hmac.compare_digest(token_header, secret):
+    candidate_secrets = resolve_valid_webhook_secrets(
+        matched_conn, fallback_secret=settings.api_token_hmac_secret.strip()
+    )
+    if not candidate_secrets or not any(hmac.compare_digest(token_header, s) for s in candidate_secrets):
         raise HTTPException(status_code=401, detail="Invalid GitLab webhook token")
 
     claimed = await claim_webhook_delivery_db(
