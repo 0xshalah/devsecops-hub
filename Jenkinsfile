@@ -303,9 +303,7 @@ def resolveJenkinsHomeVolume() {
     return ''
   }
   def vol = sh(
-    script: '''if [ -f /.dockerenv ]; then
-      docker inspect "$(hostname)" --format '{{range .Mounts}}{{if eq .Destination "/var/jenkins_home"}}{{.Name}}{{end}}{{end}}' 2>/dev/null || true
-    fi''',
+    script: '''docker inspect "$(hostname)" --format '{{range .Mounts}}{{if eq .Destination "/var/jenkins_home"}}{{.Name}}{{end}}{{end}}' 2>/dev/null || true''',
     returnStdout: true
   ).trim()
   return vol
