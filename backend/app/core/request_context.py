@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.metrics import add_gauge, inc_counter, normalize_route, record_request
+from app.core.pii_redaction import redact_pii, redact_value
 from app.core.tracing import finish_trace, format_traceparent, start_trace
 
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -57,11 +58,11 @@ class JsonLogFormatter(logging.Formatter):
             "ts": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "msg": record.getMessage(),
+            "msg": redact_pii(record.getMessage()),
         }
         dsh_fields = getattr(record, "dsh", None)
         if isinstance(dsh_fields, dict):
-            payload.update(dsh_fields)
+            payload.update(redact_value(dsh_fields))
         return json.dumps(payload, separators=(",", ":"), default=str)
 
 

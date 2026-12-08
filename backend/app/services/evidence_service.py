@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pii_redaction import redact_pii
 from app.models.domain import (
     ArtifactAttestation,
     AuditLog,
@@ -37,7 +38,7 @@ class EvidenceArtifact:
 
 def sanitize_text(value: Any, *, max_len: int = 240) -> str:
     raw = "" if value is None else str(value)
-    cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", raw).strip()
+    cleaned = redact_pii(re.sub(r"[\x00-\x1f\x7f]+", " ", raw).strip())
     cleaned = cleaned.replace("|", "/").replace("`", "'")
     if cleaned and cleaned[0] in _FORMULA_PREFIXES:
         cleaned = "'" + cleaned

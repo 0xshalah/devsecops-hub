@@ -2,6 +2,7 @@ from dataclasses import dataclass
 import re
 from typing import Any
 
+from app.core.pii_redaction import redact_pii
 from app.core.ssrf import ResolverFn, _default_resolver, safe_request
 
 
@@ -20,7 +21,8 @@ class AlertEvent:
 
 
 def _sanitize_msg(text: str, *, max_len: int = 400) -> str:
-    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]+", " ", (text or "")).strip()[:max_len]
+    cleaned = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]+", " ", (text or "")).strip()
+    return redact_pii(cleaned)[:max_len]
 
 
 class SlackNotifier:

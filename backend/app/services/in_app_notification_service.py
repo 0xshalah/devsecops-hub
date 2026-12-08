@@ -9,6 +9,7 @@ from sqlalchemy import and_, delete, desc, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.pii_redaction import redact_pii
 from app.models.domain import WorkspaceMembership
 from app.models.notification import InAppNotification
 from app.services.audit_service import append_audit_log
@@ -114,8 +115,8 @@ async def emit_workspace_notification(
 
     now = datetime.now(timezone.utc)
     safe_url = _sanitize_action_url(action_url)
-    safe_title = title.strip()[:160]
-    safe_body = body.strip()[:500]
+    safe_title = redact_pii(title.strip())[:160]
+    safe_body = redact_pii(body.strip())[:500]
     safe_meta = metadata if isinstance(metadata, dict) else {}
     created_ids: list[str] = []
 
