@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 import math
 from typing import Any
 
-from sqlalchemy import and_, case, desc, func, or_, select, text
+from sqlalchemy import and_, case, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.domain import Finding, ScanRun, Service
@@ -99,30 +99,33 @@ async def _query_mttr(
     result: dict[str, Any] = {t: _empty_mttr_tier(targets[t]) for t in targets}
 
     if _is_postgres(db):
-        svc_filter = "AND service_id = CAST(:service_id AS uuid)" if service_id else ""
-        params: dict[str, Any] = {"wid": workspace_id, "start": start, "now": now}
-        if service_id:
-            params["service_id"] = service_id
-
-        tier_sql = text(
-            f"""
-            SELECT
-                priority_band,
-                COUNT(*) AS cnt,
-                AVG(GREATEST(0.0, EXTRACT(EPOCH FROM (resolved_at - first_seen_at)) / 86400.0)) AS mean_d,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY GREATEST(0.0, EXTRACT(EPOCH FROM (resolved_at - first_seen_at)) / 86400.0)) AS med_d,
-                percentile_cont(0.9) WITHIN GROUP (ORDER BY GREATEST(0.0, EXTRACT(EPOCH FROM (resolved_at - first_seen_at)) / 86400.0)) AS p90_d
-            FROM public.findings
-            WHERE workspace_id = CAST(:wid AS uuid)
-              AND deleted_at IS NULL
-              AND triage_status = 'resolved'
-              AND resolved_at IS NOT NULL
-              AND resolved_at >= :start AND resolved_at <= :now
-              {svc_filter}
-            GROUP BY priority_band
-            """
+        duration_days = func.greatest(
+            0.0,
+            func.extract("epoch", Finding.resolved_at - Finding.first_seen_at) / 86400.0,
         )
-        for row in (await db.execute(tier_sql, params)).all():
+        pg_conds = [
+            Finding.workspace_id == workspace_id,
+            Finding.deleted_at.is_(None),
+            Finding.triage_status == "resolved",
+            Finding.resolved_at.is_not(None),
+            Finding.resolved_at >= start,
+            Finding.resolved_at <= now,
+        ]
+        if service_id:
+            pg_conds.append(Finding.service_id == service_id)
+
+        tier_stmt = (
+            select(
+                Finding.priority_band,
+                func.count().label("cnt"),
+                func.avg(duration_days).label("mean_d"),
+                func.percentile_cont(0.5).within_group(duration_days).label("med_d"),
+                func.percentile_cont(0.9).within_group(duration_days).label("p90_d"),
+            )
+            .where(*pg_conds)
+            .group_by(Finding.priority_band)
+        )
+        for row in (await db.execute(tier_stmt)).all():
             tier = BAND_TO_TIER.get(row.priority_band, "low")
             mean_d = round(float(row.mean_d), 2)
             result[tier] = {
@@ -134,24 +137,13 @@ async def _query_mttr(
                 "sla_met": mean_d <= targets[tier],
             }
 
-        kev_sql = text(
-            f"""
-            SELECT
-                COUNT(*) AS cnt,
-                AVG(GREATEST(0.0, EXTRACT(EPOCH FROM (resolved_at - first_seen_at)) / 86400.0)) AS mean_d,
-                percentile_cont(0.5) WITHIN GROUP (ORDER BY GREATEST(0.0, EXTRACT(EPOCH FROM (resolved_at - first_seen_at)) / 86400.0)) AS med_d,
-                percentile_cont(0.9) WITHIN GROUP (ORDER BY GREATEST(0.0, EXTRACT(EPOCH FROM (resolved_at - first_seen_at)) / 86400.0)) AS p90_d
-            FROM public.findings
-            WHERE workspace_id = CAST(:wid AS uuid)
-              AND deleted_at IS NULL
-              AND triage_status = 'resolved'
-              AND in_kev = true
-              AND resolved_at IS NOT NULL
-              AND resolved_at >= :start AND resolved_at <= :now
-              {svc_filter}
-            """
-        )
-        krow = (await db.execute(kev_sql, params)).first()
+        kev_stmt = select(
+            func.count().label("cnt"),
+            func.avg(duration_days).label("mean_d"),
+            func.percentile_cont(0.5).within_group(duration_days).label("med_d"),
+            func.percentile_cont(0.9).within_group(duration_days).label("p90_d"),
+        ).where(*pg_conds, Finding.in_kev.is_(True))
+        krow = (await db.execute(kev_stmt)).first()
         if krow and int(krow.cnt or 0) > 0:
             mean_d = round(float(krow.mean_d), 2)
             result["kev"] = {

@@ -1,8 +1,7 @@
 // DevSecOps Hub: Jenkins pipeline (Windows controller or Linux agent).
-// Mirrors .github/workflows/ci.yml so a self-hosted Jenkins can run the same fail-closed gates
-// when GitHub Actions is unavailable.
+// Mirrors .github/workflows/ci.yml and adds Docker SAST (Semgrep), image build, and Trivy scan/SBOM.
 //
-// Agent requirements: Python 3.12, bun, git. No Docker required.
+// Agent requirements: Python 3.12, bun, git, docker.
 
 pipeline {
   agent any
@@ -21,7 +20,7 @@ pipeline {
     string(name: 'SARIF_FILE', defaultValue: 'docs/evidence/local/semgrep.sarif', description: 'SARIF report pushed when the hub URL is set')
     string(name: 'SERVICE_NAME', defaultValue: 'devsecops-hub', description: 'Service name resolved by the backend (not a UUID)')
     string(name: 'SMOKE_TARGET_URL', defaultValue: '', description: 'Optional staging/release backend URL to run fail-closed smoke checks against')
-    string(name: 'PATH_EXTRA', defaultValue: 'C:/Users/Administrator/AppData/Roaming/npm;C:/Users/Administrator/AppData/Local/Programs/Python/Python312;C:/Program Files/nodejs', description: 'Extra directories prepended to PATH (Windows agents only)')
+    string(name: 'PATH_EXTRA', defaultValue: 'C:/Users/Administrator/AppData/Roaming/npm;C:/Users/Administrator/AppData/Local/Programs/Python/Python312;C:/Program Files/nodejs;C:/Users/Administrator/AppData/Local/Kiri/bin', description: 'Extra directories prepended to PATH (Windows agents only)')
   }
 
   environment {
@@ -38,8 +37,20 @@ pipeline {
     stage('Checkout') {
       steps {
         script {
-          runCmd('git rev-parse --short HEAD')
+          if (!isUnix()) {
+            env.DOCKER_HOST = 'npipe:////./pipe/kiri'
+          }
+          env.GIT_SHA = (isUnix() ? sh(script: 'git rev-parse --short HEAD', returnStdout: true) : bat(script: '@git rev-parse --short HEAD', returnStdout: true)).trim()
+          echo "Resolved GIT_SHA=${env.GIT_SHA}"
           runCmd('git log -1 --pretty=format:%h %s')
+        }
+      }
+    }
+
+    stage('Docker: info') {
+      steps {
+        script {
+          runCmd('docker info --format "ServerVersion={{.ServerVersion}} OSType={{.OSType}}"')
         }
       }
     }
@@ -119,6 +130,50 @@ pipeline {
     stage('Secret scan') {
       steps {
         script { runCmd('node scripts/secret_scan.mjs') }
+      }
+    }
+
+    stage('SAST: Semgrep') {
+      steps {
+        script {
+          def ws = env.WORKSPACE.replace('\\', '/')
+          if (isUnix()) {
+            sh 'mkdir -p backend/build-reports'
+          } else {
+            bat 'if not exist backend\\build-reports mkdir backend\\build-reports'
+          }
+          runCmd("docker run --rm -v \"${ws}:/src\" -w /src semgrep/semgrep:latest semgrep --version")
+          runCmd("docker run --rm -v \"${ws}:/src\" -w /src semgrep/semgrep:latest semgrep scan --config auto --sarif --output /src/backend/build-reports/semgrep.sarif --error backend")
+        }
+      }
+    }
+
+    stage('Container: build backend') {
+      steps {
+        script {
+          runCmd("docker build -t devsecops-hub-backend:${env.GIT_SHA} backend")
+          runCmd("docker image inspect devsecops-hub-backend:${env.GIT_SHA} --format '{{.Id}}'")
+        }
+      }
+    }
+
+    stage('Container: Trivy scan & SBOM') {
+      steps {
+        script {
+          def ws = env.WORKSPACE.replace('\\', '/')
+          try {
+            runCmd("docker save -o backend/build-reports/backend-image.tar devsecops-hub-backend:${env.GIT_SHA}")
+            runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --scanners vuln,secret --format sarif --output /reports/trivy.sarif --exit-code 0")
+            runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --format cyclonedx --output /reports/trivy-sbom.json")
+            runCmd("docker run --rm -v trivy-cache:/root/.cache/trivy -v \"${ws}/backend/build-reports:/reports\" aquasec/trivy:0.58.1 image --input /reports/backend-image.tar --scanners vuln,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1")
+          } finally {
+            if (isUnix()) {
+              sh 'rm -f backend/build-reports/backend-image.tar'
+            } else {
+              bat 'if exist backend\\build-reports\\backend-image.tar del /f /q backend\\build-reports\\backend-image.tar'
+            }
+          }
+        }
       }
     }
 
