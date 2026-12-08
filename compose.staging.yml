@@ -25,10 +25,12 @@ services:
       PGPASSWORD: ${STAGING_DB_PASSWORD:-staging_local_only_pw}
     volumes:
       - ./migrations:/migrations:ro
+      - ./scripts/staging_bootstrap.sql:/bootstrap.sql:ro
     entrypoint: ["/bin/bash", "-lc"]
     command:
       - |
         set -euo pipefail
+        psql -h db -U postgres -d devsecops_staging -v ON_ERROR_STOP=1 -f /bootstrap.sql
         psql -h db -U postgres -d devsecops_staging -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS public.staging_schema_migrations (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
         for f in $$(ls /migrations/*.sql | sort); do
           base="$$(basename "$$f")"
