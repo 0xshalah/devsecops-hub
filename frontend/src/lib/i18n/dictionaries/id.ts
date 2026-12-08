@@ -9,6 +9,7 @@ import { pagesDId } from './slices/id.pagesD';
 import { shellId } from './slices/id.shell';
 import { miscId } from './slices/id.misc';
 import { flexId } from './slices/id.flex';
+import { docsId } from './slices/id.docs';
 
 export const id = {
   ...coreId,
@@ -20,5 +21,6 @@ export const id = {
   ...pagesDId,
   ...shellId,
   ...miscId,
-  ...flexId
+  ...flexId,
+  ...docsId
 } satisfies Record<keyof typeof en, string>;

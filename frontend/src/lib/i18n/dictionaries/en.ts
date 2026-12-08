@@ -8,6 +8,7 @@ import { pagesDEn } from './slices/en.pagesD';
 import { shellEn } from './slices/en.shell';
 import { miscEn } from './slices/en.misc';
 import { flexEn } from './slices/en.flex';
+import { docsEn } from './slices/en.docs';
 
 /**
  * English source dictionary. Keys are the single source of truth for translations.
@@ -23,5 +24,6 @@ export const en = {
   ...pagesDEn,
   ...shellEn,
   ...miscEn,
-  ...flexEn
+  ...flexEn,
+  ...docsEn
 };
