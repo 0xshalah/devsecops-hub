@@ -4,6 +4,7 @@
 .env.*
 !.env.example
 !.env.prod.example
+!.env.staging.example
 !**/.env.example
 backend/.env
 frontend/.env.local

@@ -1,53 +1,254 @@
+# DevSecOps Hub — Zero-Setup All-in-One Local Demo & Evaluator Stack
+#
+# Run from a clean clone with NO .env file and NO host toolchain required:
+#   docker compose up -d --build
+#
+# Core endpoints:
+#   Frontend (+ /setup, /docs EN/ID): http://localhost:3000
+#   Backend API (+ /api/v1/status):   http://localhost:8000
+#   Jenkins (pre-configured, no wizard): http://localhost:8080
+#     Local demo login: admin / devsecops-local-demo (override via JENKINS_ADMIN_PASSWORD)
+#
+# Optional profiles:
+#   docker compose --profile observability up -d   # Prometheus :9090 + Grafana :3001
+#   docker compose --profile mcp up -d --build     # Streamable HTTP MCP :8001
+#   docker compose --profile dast run --rm zap     # One-shot OWASP ZAP baseline
+#
+# SECURITY: This file is STRICTLY for localhost evaluation/demo.
+# Production MUST use compose.prod.yml (no Jenkins, no Docker socket, HTTPS + secret manager).
+
 services:
-  postgres:
+  db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-devsecops_hub}
-      POSTGRES_USER: ${POSTGRES_USER:-devsecops}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${DEMO_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:-devsecops_local_demo_db_pw}
+      POSTGRES_DB: ${DEMO_DB_NAME:-devsecops_demo}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-devsecops} -d ${POSTGRES_DB:-devsecops_hub}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DEMO_DB_USER:-postgres} -d ${DEMO_DB_NAME:-devsecops_demo}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 15
+      start_period: 5s
+    networks:
+      - devsecops_demo_net
+
+  migrate:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DEMO_DB_PASSWORD:-devsecops_local_demo_db_pw}
+      DEMO_DB_USER: ${DEMO_DB_USER:-postgres}
+      DEMO_DB_NAME: ${DEMO_DB_NAME:-devsecops_demo}
+    volumes:
+      - ./migrations:/migrations:ro
+      - ./scripts/staging_bootstrap.sql:/bootstrap.sql:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        psql -h db -U "$$DEMO_DB_USER" -d "$$DEMO_DB_NAME" -v ON_ERROR_STOP=1 -f /bootstrap.sql
+        psql -h db -U "$$DEMO_DB_USER" -d "$$DEMO_DB_NAME" -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS public.demo_schema_migrations (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
+        for f in $$(ls /migrations/*.sql | sort); do
+          base="$$(basename "$$f")"
+          applied="$$(psql -h db -U "$$DEMO_DB_USER" -d "$$DEMO_DB_NAME" -tAc "SELECT 1 FROM public.demo_schema_migrations WHERE filename = '$$base'")"
+          if [ "$$applied" != "1" ]; then
+            echo "Applying migration: $$base"
+            psql -h db -U "$$DEMO_DB_USER" -d "$$DEMO_DB_NAME" -v ON_ERROR_STOP=1 -f "$$f"
+            psql -h db -U "$$DEMO_DB_USER" -d "$$DEMO_DB_NAME" -v ON_ERROR_STOP=1 -c "INSERT INTO public.demo_schema_migrations (filename) VALUES ('$$base');"
+          fi
+        done
+        echo "demo_migrations_complete"
+    networks:
+      - devsecops_demo_net
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
-    env_file:
-      - .env
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-devsecops}:${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-devsecops_hub}
+      DATABASE_URL: postgresql+asyncpg://${DEMO_DB_USER:-postgres}:${DEMO_DB_PASSWORD:-devsecops_local_demo_db_pw}@db:5432/${DEMO_DB_NAME:-devsecops_demo}?sslmode=disable
+      DATABASE_SSL_MODE: disable
+      COOKIE_SECURE: "false"
+      ALLOW_SELF_SIGNUP: ${ALLOW_SELF_SIGNUP:-false}
+      ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-3000},http://127.0.0.1:${FRONTEND_PORT:-3000}
+      JWT_SECRET: ${JWT_SECRET:-local-demo-only-jwt-signing-secret-do-not-use-in-prod-32b}
+      API_TOKEN_HMAC_SECRET: ${API_TOKEN_HMAC_SECRET:-local-demo-only-hmac-webhook-secret-do-not-use-in-prod}
+      CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      ALLOW_PRIVATE_CONNECTOR_HOSTS: jenkins,localhost,127.0.0.1
+      JENKINS_HEALTH_PROBE_SECONDS: "0"
+      MCP_ENABLED: "true"
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:8000"
     depends_on:
-      postgres:
+      db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live')"]
-      interval: 15s
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 15s
+    networks:
+      - devsecops_demo_net
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_INSFORGE_URL: ${NEXT_PUBLIC_INSFORGE_URL:-https://placeholder.insforge.invalid}
+        NEXT_PUBLIC_INSFORGE_ANON_KEY: ${NEXT_PUBLIC_INSFORGE_ANON_KEY:-local-demo-placeholder-anon-key}
+        NEXT_PUBLIC_ALLOW_SELF_SIGNUP: ${NEXT_PUBLIC_ALLOW_SELF_SIGNUP:-false}
+        NEXT_PUBLIC_ENABLE_GITHUB_SSO: ${NEXT_PUBLIC_ENABLE_GITHUB_SSO:-false}
+        NEXT_PUBLIC_OIDC_PROVIDER_ID: ${NEXT_PUBLIC_OIDC_PROVIDER_ID:-}
+        NEXT_PUBLIC_SENTRY_DISABLED: "1"
     restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NODE_ENV: production
+      FASTAPI_BACKEND_URL: http://backend:8000
+      BACKEND_INTERNAL_URL: http://backend:8000
+      NEXT_PUBLIC_APP_URL: http://localhost:${FRONTEND_PORT:-3000}
     ports:
-      - "3000:3000"
+      - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - devsecops_demo_net
+
+  jenkins:
+    build:
+      context: ./ops/jenkins
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Local demo only: host docker.sock is 0:0 600 on Windows/Kiri engines.
+    # On Linux with a 0660 docker group socket, override via:
+    #   JENKINS_USER=1000:1000 DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)
+    user: "${JENKINS_USER:-0:0}"
+    group_add:
+      - "${DOCKER_GID:-0}"
+    environment:
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:-devsecops-local-demo}
+      JENKINS_PUBLIC_URL: http://localhost:${JENKINS_PORT:-8080}/
+      JENKINS_SEED_REPO_URL: file:///workspace
+      JENKINS_SEED_BRANCH: ${JENKINS_SEED_BRANCH:-*/main}
+    ports:
+      - "${JENKINS_PORT:-8080}:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - .:/workspace:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/login >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    networks:
+      - devsecops_demo_net
+
+  # Optional profile: observability (Prometheus + Grafana pre-provisioned with dashboard.json)
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./ops/prometheus/prometheus.demo.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./ops/prometheus/slo.rules.yml:/etc/prometheus/slo.rules.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - devsecops_demo_net
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-devsecops-local-demo}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboard.json:/var/lib/grafana/dashboards/devsecops-hub.json:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - devsecops_demo_net
+
+  # Optional profile: mcp (Streamable HTTP MCP thin wrapper)
+  mcp:
+    profiles: ["mcp"]
+    build:
+      context: ./mcp
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DEVSECOPS_HUB_API_URL: http://backend:8000
+    ports:
+      - "${MCP_PORT:-8001}:8001"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - devsecops_demo_net
+
+  # Optional profile: dast (one-shot OWASP ZAP baseline scan against frontend:3000/status)
+  zap:
+    profiles: ["dast"]
+    image: ghcr.io/zaproxy/zaproxy:stable
+    restart: "no"
+    depends_on:
+      frontend:
+        condition: service_healthy
+    volumes:
+      - ./docs/evidence/deployment/zap:/zap/wrk:rw
+    command:
+      - zap-baseline.py
+      - -t
+      - http://frontend:3000/status
+      - -r
+      - zap-baseline.html
+      - -J
+      - zap-baseline.json
+    networks:
+      - devsecops_demo_net
+
+networks:
+  devsecops_demo_net:
+    driver: bridge
 
 volumes:
   pgdata:
+  jenkins_home:
+  prometheus_data:
+  grafana_data:

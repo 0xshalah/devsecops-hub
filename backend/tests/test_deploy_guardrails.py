@@ -1,7 +1,8 @@
 """Automated security guardrails for Docker deployment files.
 
 Ensures demo-only conveniences (Docker socket mount, Jenkins controller,
-localhost demo credentials, non-secure cookies) never leak into compose.prod.yml.
+localhost demo credentials, non-secure cookies) never leak into compose.prod.yml,
+and enforces clean-clone safety on root docker-compose.yml.
 """
 
 from pathlib import Path
@@ -17,6 +18,16 @@ def test_compose_prod_has_no_docker_socket_jenkins_or_demo_defaults() -> None:
     assert "devsecops-local-demo" not in prod_text, "demo Jenkins password must not appear in compose.prod.yml"
     assert 'cookie_secure: "false"' not in lower, "compose.prod.yml must enforce secure cookies"
     assert 'cookie_secure: "true"' in lower, "compose.prod.yml must explicitly set COOKIE_SECURE=true"
+
+
+def test_root_compose_zero_env_and_internal_postgres() -> None:
+    demo_text = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "env_file:" not in demo_text, "root docker-compose.yml must not require an .env file"
+    assert "5432:5432" not in demo_text, "root docker-compose.yml must not publish Postgres on host"
+    assert "container_name:" not in demo_text, "root docker-compose.yml must avoid hardcoded container_name"
+    assert "migrate:" in demo_text, "root docker-compose.yml must run migrations automatically"
+    assert "jenkins:" in demo_text, "root docker-compose.yml must include pre-configured Jenkins"
+    assert "FASTAPI_BACKEND_URL: http://backend:8000" in demo_text
 
 
 def test_ops_jenkins_image_files_exist_and_disable_wizard() -> None:

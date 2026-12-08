@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: DevSecOps Hub
+    orgId: 1
+    folder: DevSecOps Hub
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
