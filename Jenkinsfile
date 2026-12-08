@@ -24,7 +24,7 @@ pipeline {
   }
 
   environment {
-    PATH = "${params.PATH_EXTRA};${env.PATH}"
+    PATH = "C:/Users/Administrator/AppData/Local/Kiri/bin;${params.PATH_EXTRA};${env.PATH}"
     PYTHONDONTWRITEBYTECODE = '1'
     NEXT_TELEMETRY_DISABLED = '1'
     NEXT_PUBLIC_INSFORGE_URL = 'https://u5svqww4.ap-southeast.insforge.app'
