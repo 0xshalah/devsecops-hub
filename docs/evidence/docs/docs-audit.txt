@@ -1,0 +1,32 @@
+=== node scripts/docs-audit.mjs (exit=0) ===
+docs-audit: manifest=28 en=28 id=28 mcp_tools=7 mode=strict errors=0
+docs_audit_ok
+
+=== node scripts/i18n-audit.mjs (exit=0) ===
+auth            en=  63 id=  63
+   ~ 9 values identical in EN/ID (review if intentional)
+core            en= 224 id= 224
+   ~ 39 values identical in EN/ID (review if intentional)
+docs            en=  50 id=  50
+   ~ 2 values identical in EN/ID (review if intentional)
+flex            en= 450 id= 450
+   ~ 50 values identical in EN/ID (review if intentional)
+landingExtras   en= 171 id= 171
+   ~ 23 values identical in EN/ID (review if intentional)
+misc            en=  62 id=  62
+   ~ 8 values identical in EN/ID (review if intentional)
+pagesA          en= 111 id= 111
+   ~ 30 values identical in EN/ID (review if intentional)
+pagesB          en=  99 id=  99
+   ~ 31 values identical in EN/ID (review if intentional)
+pagesC          en= 170 id= 170
+   ~ 30 values identical in EN/ID (review if intentional)
+pagesD          en= 320 id= 320
+   ~ 31 values identical in EN/ID (review if intentional)
+shell           en=  89 id=  89
+   ~ 3 values identical in EN/ID (review if intentional)
+
+keys: 1809 | blocking issues: 0
+
+=== node scripts/secret_scan.mjs (exit=0) ===
+secret_scan_ok
