@@ -24,7 +24,6 @@ pipeline {
   }
 
   environment {
-    PATH = "C:/Users/Administrator/AppData/Local/Kiri/bin;${params.PATH_EXTRA};${env.PATH}"
     PYTHONDONTWRITEBYTECODE = '1'
     NEXT_TELEMETRY_DISABLED = '1'
     NEXT_PUBLIC_INSFORGE_URL = 'https://u5svqww4.ap-southeast.insforge.app'
@@ -38,6 +37,7 @@ pipeline {
       steps {
         script {
           if (!isUnix()) {
+            env.PATH = "C:/Users/Administrator/AppData/Local/Kiri/bin;${params.PATH_EXTRA};${env.PATH}"
             env.DOCKER_HOST = 'npipe:////./pipe/kiri'
           }
           env.GIT_SHA = (isUnix() ? sh(script: 'git rev-parse --short HEAD', returnStdout: true) : bat(script: '@git rev-parse --short HEAD', returnStdout: true)).trim()
@@ -165,7 +165,11 @@ pipeline {
     stage('Container: build backend') {
       steps {
         script {
-          runCmd("docker build --load -t devsecops-hub-backend:${env.GIT_SHA} backend")
+          if (isUnix()) {
+            runCmd("docker build --load -t devsecops-hub-backend:${env.GIT_SHA} backend")
+          } else {
+            runCmd("docker build -t devsecops-hub-backend:${env.GIT_SHA} backend")
+          }
           runCmd("docker image inspect devsecops-hub-backend:${env.GIT_SHA} --format '{{.Id}}'")
         }
       }
