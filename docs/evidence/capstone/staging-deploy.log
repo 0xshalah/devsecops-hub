@@ -1,0 +1,680 @@
+﻿frontend-1  | ▲ Next.js 16.4.6
+db-1        | The files belonging to this database system will be owned by user "postgres".
+frontend-1  | - Local:         http://localhost:3000
+db-1        | This user must also own the server process.
+frontend-1  | - Network:       http://0.0.0.0:3000
+db-1        | 
+frontend-1  | ✓ Ready in 0ms
+db-1        | The database cluster will be initialized with locale "en_US.utf8".
+db-1        | The default database encoding has accordingly been set to "UTF8".
+db-1        | The default text search configuration will be set to "english".
+db-1        | 
+db-1        | Data page checksums are disabled.
+db-1        | 
+frontend-1  | ✓ Running next.config took 7ms
+db-1        | fixing permissions on existing directory /var/lib/postgresql/data ... ok
+db-1        | creating subdirectories ... ok
+db-1        | selecting dynamic shared memory implementation ... posix
+db-1        | selecting default max_connections ... 100
+db-1        | selecting default shared_buffers ... 128MB
+backend-1   | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+migrate-1   | CREATE EXTENSION
+migrate-1   | DO
+backend-1   | INFO:     Started parent process [1]
+migrate-1   | DO
+backend-1   | INFO:     Started server process [4]
+migrate-1   | CREATE SCHEMA
+db-1        | selecting default time zone ... Etc/UTC
+migrate-1   | CREATE TABLE
+db-1        | creating configuration files ... ok
+db-1        | running bootstrap script ... ok
+db-1        | performing post-bootstrap initialization ... ok
+db-1        | syncing data to disk ... ok
+migrate-1   | CREATE FUNCTION
+db-1        | 
+backend-1   | INFO:     Waiting for application startup.
+db-1        | 
+backend-1   | INFO:     Application startup complete.
+db-1        | Success. You can now start the database server using:
+backend-1   | INFO:     Started server process [3]
+db-1        | 
+backend-1   | INFO:     Waiting for application startup.
+db-1        |     pg_ctl -D /var/lib/postgresql/data -l logfile start
+backend-1   | INFO:     Application startup complete.
+migrate-1   | CREATE SCHEMA
+backend-1   | {"ts":"2026-12-08T10:15:39.934337+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"bc6eb01a80b542d594dc64c152b56e2c","trace_id":"a3e3be7e826333d35dab12a2a72bb928","method":"GET","route":"/health","status":200,"duration_ms":190.15,"workspace_id":null,"actor_type":"anonymous"}
+db-1        | 
+db-1        | initdb: warning: enabling "trust" authentication for local connections
+db-1        | initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+backend-1   | INFO:     127.0.0.1:42672 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:15:46.524917+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"3b54ad2ac89e44b387a534062572326f","trace_id":"3bbe3fe0ccdfa1a7b89016b8cca094c4","method":"GET","route":"/api/v1/status","status":200,"duration_ms":176.16,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:41126 - "GET /api/v1/status HTTP/1.1" 200 OK
+db-1        | waiting for server to start....2026-12-08 10:15:21.689 UTC [43] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+backend-1   | {"ts":"2026-12-08T10:15:50.260517+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"cd33212c32144d089035e92e064d44c2","trace_id":"c09236afcc810dc94aa232dc445b8044","method":"GET","route":"/health","status":200,"duration_ms":1.07,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:52722 - "GET /health HTTP/1.1" 200 OK
+db-1        | 2026-12-08 10:15:21.695 UTC [43] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+backend-1   | {"ts":"2026-12-08T10:15:57.105705+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"6d40955154594a42a19f3eb0e73cdc56","trace_id":"8dd8ea00a93549f6c14c94a3f7e59d3c","method":"GET","route":"/api/v1/status","status":200,"duration_ms":284.11,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE TABLE
+db-1        | 2026-12-08 10:15:21.717 UTC [46] LOG:  database system was shut down at 2026-12-08 10:15:20 UTC
+backend-1   | INFO:     172.19.0.4:54894 - "GET /api/v1/status HTTP/1.1" 200 OK
+db-1        | 2026-12-08 10:15:21.732 UTC [43] LOG:  database system is ready to accept connections
+backend-1   | {"ts":"2026-12-08T10:16:00.578904+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"768db256f60a4e48b1b0f77e5d7c8b07","trace_id":"b3eed1b5dc6670534b5f787d02b402f9","method":"GET","route":"/health","status":200,"duration_ms":2.01,"workspace_id":null,"actor_type":"anonymous"}
+db-1        |  done
+backend-1   | INFO:     127.0.0.1:49380 - "GET /health HTTP/1.1" 200 OK
+db-1        | server started
+db-1        | CREATE DATABASE
+backend-1   | {"ts":"2026-12-08T10:16:07.289091+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"962f07c0357744e4a6784648d0d76ef2","trace_id":"502a5dfd310c43ba52df06151af6e23a","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.76,"workspace_id":null,"actor_type":"anonymous"}
+db-1        | 
+migrate-1   | CREATE TABLE
+db-1        | 
+db-1        | /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+migrate-1   | CREATE FUNCTION
+backend-1   | INFO:     172.19.0.4:44380 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE FUNCTION
+migrate-1   | CREATE TABLE
+migrate-1   | Applying migration: 20261124001742_init-devsecops-hub.sql
+backend-1   | {"ts":"2026-12-08T10:16:10.882778+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"00ca871a987141a0a9fc2543b4ff3aea","trace_id":"f119837b4085d18315dc703ee1ec070e","method":"GET","route":"/health","status":200,"duration_ms":1.08,"workspace_id":null,"actor_type":"anonymous"}
+db-1        | 
+db-1        | waiting for server to shut down....2026-12-08 10:15:21.962 UTC [43] LOG:  received fast shutdown request
+db-1        | 2026-12-08 10:15:21.968 UTC [43] LOG:  aborting any active transactions
+db-1        | 2026-12-08 10:15:21.972 UTC [43] LOG:  background worker "logical replication launcher" (PID 49) exited with exit code 1
+backend-1   | INFO:     127.0.0.1:46154 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:16:17.453635+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"f2cd9d8d26e8429295f7fadc5fd3c214","trace_id":"8f9f03ebda3e43d7a79cbcc35c0a3a47","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.93,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:38012 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:16:21.184381+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"08db3fc6fded44aeaac94ae511b4e303","trace_id":"e49dc101a6480296110297cf183a6337","method":"GET","route":"/health","status":200,"duration_ms":0.94,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:49638 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:16:27.635600+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8f6b9b9eb84b4272b936e6cbb41f2130","trace_id":"3510aa80b96a124f619555df8dd9b8a7","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.63,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:53580 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:16:31.501153+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"cb23019cfe20467e85a2e496028f6e6f","trace_id":"0a869314d18faf213c32294cab8b628c","method":"GET","route":"/health","status":200,"duration_ms":1.88,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:59424 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:16:37.931462+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"1f102e982db1450ba66154103f51c2c2","trace_id":"7816dbfa232adc1fae7edbc1aeb4053b","method":"GET","route":"/api/v1/status","status":200,"duration_ms":9.84,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:49634 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:16:41.822885+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"1e17aeefa98d425bb24bcd6a69004b40","trace_id":"8c9347f9350cf46eb48ccaa51fad8958","method":"GET","route":"/health","status":200,"duration_ms":1.22,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE EXTENSION
+migrate-1   | psql:/migrations/20261124001742_init-devsecops-hub.sql:5: NOTICE:  extension "pgcrypto" already exists, skipping
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE TABLE
+db-1        | 2026-12-08 10:15:21.973 UTC [44] LOG:  shutting down
+migrate-1   | CREATE TABLE
+db-1        | 2026-12-08 10:15:21.980 UTC [44] LOG:  checkpoint starting: shutdown immediate
+backend-1   | INFO:     127.0.0.1:38618 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:16:48.121140+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"aea2e7b853a74c689a37bcb9bd6f1af3","trace_id":"31ef9b71cd92df333fdb814d5c4dcab8","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.17,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE TABLE
+backend-1   | INFO:     172.19.0.4:54368 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+db-1        | 2026-12-08 10:15:22.327 UTC [44] LOG:  checkpoint complete: wrote 935 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.043 s, sync=0.282 s, total=0.354 s; sync files=301, longest=0.007 s, average=0.001 s; distance=4346 kB, estimate=4346 kB; lsn=0/1943068, redo lsn=0/1943068
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T10:16:52.127927+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"be7914cb19534baf89e4cda3eaff03cd","trace_id":"7ae993f2e13e614c5384220aa19d773b","method":"GET","route":"/health","status":200,"duration_ms":0.95,"workspace_id":null,"actor_type":"anonymous"}
+db-1        | 2026-12-08 10:15:22.342 UTC [43] LOG:  database system is shut down
+db-1        |  done
+migrate-1   | CREATE INDEX
+db-1        | server stopped
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+db-1        | 
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE FUNCTION
+db-1        | PostgreSQL init process complete; ready for start up.
+migrate-1   | CREATE FUNCTION
+db-1        | 
+migrate-1   | GRANT
+db-1        | 2026-12-08 10:15:22.420 UTC [1] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+backend-1   | INFO:     127.0.0.1:45502 - "GET /health HTTP/1.1" 200 OK
+db-1        | 2026-12-08 10:15:22.421 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+backend-1   | INFO:     172.19.0.4:58002 - "GET /api/v1/status HTTP/1.1" 200 OK
+db-1        | 2026-12-08 10:15:22.421 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+db-1        | 2026-12-08 10:15:22.434 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+backend-1   | {"ts":"2026-12-08T10:16:58.261709+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"7d6dde6cdc024b21904d523f4a08d787","trace_id":"e2c3bb74d22b1ad8f85fc55936276020","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.8,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | {"ts":"2026-12-08T10:17:02.416559+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"6fd6f33171d3410697f561304d1a4dae","trace_id":"ddf0734052f111ffba0c30c7f5f941d6","method":"GET","route":"/health","status":200,"duration_ms":1.03,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | GRANT
+migrate-1   | GRANT
+migrate-1   | GRANT
+backend-1   | INFO:     127.0.0.1:43988 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | GRANT
+backend-1   | {"ts":"2026-12-08T10:17:08.451474+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e68c37dc39474a439a324c54e58182d3","trace_id":"7895ef0aab93eaf315b4e1291383d774","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.64,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     172.19.0.4:60292 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | INFO:     127.0.0.1:43712 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T10:17:12.718436+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"90be10c843ad4409bb334d05e5bfe3f2","trace_id":"4cfb0aff5e338e8fbdcc9ed5925e8489","method":"GET","route":"/health","status":200,"duration_ms":1.09,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | {"ts":"2026-12-08T10:17:18.219424+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"5d0405ec6ed14b118e8d2be122d87bb5","trace_id":"c1a048f61ee6fdbaa3601fbe3c1f5132","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.05,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:36354 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:17:18.636278+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"7cc797fe56b64a1e9bb369e2ecabf9bf","trace_id":"f80a3efeb47949b159479fca900f621d","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.24,"workspace_id":null,"actor_type":"anonymous"}
+db-1        | 2026-12-08 10:15:22.447 UTC [59] LOG:  database system was shut down at 2026-12-08 10:15:22 UTC
+db-1        | 2026-12-08 10:15:22.458 UTC [1] LOG:  database system is ready to accept connections
+backend-1   | INFO:     172.19.0.4:36354 - "GET /api/v1/status HTTP/1.1" 200 OK
+db-1        | 2026-12-08 10:20:22.514 UTC [57] LOG:  checkpoint starting: time
+backend-1   | {"ts":"2026-12-08T10:17:23.028289+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e600be5f380345fd8adecd44e7a53b72","trace_id":"6161fcb872abdadc3f6388f71105cd4a","method":"GET","route":"/health","status":200,"duration_ms":1.6,"workspace_id":null,"actor_type":"anonymous"}
+db-1        | 2026-12-08 12:18:08.775 UTC [57] LOG:  checkpoint complete: wrote 357 buffers (2.2%); 0 WAL file(s) added, 0 removed, 0 recycled; write=7064.906 s, sync=1.315 s, total=7066.262 s; sync files=344, longest=0.036 s, average=0.004 s; distance=2641 kB, estimate=2641 kB; lsn=0/1BD7850, redo lsn=0/1BD7818
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     127.0.0.1:37212 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | CREATE POLICY
+backend-1   | {"ts":"2026-12-08T10:17:28.835950+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"9530194f8a3741189f05761e4aa62e84","trace_id":"46610273a44316ebf3e6eac1850abeef","method":"GET","route":"/api/v1/status","status":200,"duration_ms":8.78,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:42322 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:17:33.384654+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"66d5e99e7c71429b91e941c24f9da15b","trace_id":"3491262476746a9d691315a30285e2bd","method":"GET","route":"/health","status":200,"duration_ms":1.01,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:57200 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:17:39.130002+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"ed676cd1a6474412954680295891127e","trace_id":"e33eed074f0aeaf64b3456bdb59d8364","method":"GET","route":"/api/v1/status","status":200,"duration_ms":7.29,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE POLICY
+backend-1   | INFO:     172.19.0.4:47992 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+backend-1   | {"ts":"2026-12-08T10:17:43.707437+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"13b9e60cc78542c0b2ef999f22a1819e","trace_id":"499e538a85f64f5977fc968c71be3d78","method":"GET","route":"/health","status":200,"duration_ms":1.09,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE POLICY
+backend-1   | INFO:     127.0.0.1:50146 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE POLICY
+backend-1   | {"ts":"2026-12-08T10:17:49.323489+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"b208a655fa9c4ab09def44979fc4c674","trace_id":"d79f252080886ecfb13f63a62e9d91b9","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.6,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE POLICY
+backend-1   | INFO:     172.19.0.4:41404 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:17:54.045623+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"da33447d33bc40b29bcb278871bcdbf2","trace_id":"ee71c480761260a5f5d53a4c7ff06add","method":"GET","route":"/health","status":200,"duration_ms":1.28,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:46700 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:17:55.209188+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"82d82a9b70ac4ad3ac077bddf1c82303","trace_id":"a54e9abbb62b724e70249d716ff62b2d","method":"GET","route":"/health","status":200,"duration_ms":0.86,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.1:33680 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:17:55.245027+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"3e7c67d15b8f4b54bf1078c1c9f8189a","trace_id":"8dfb57ec841b12ed7a0f7dc0b99747dd","method":"GET","route":"/api/v1/health/ready","status":200,"duration_ms":4.99,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.1:33686 - "GET /api/v1/health/ready HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:17:55.283913+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"00655606f72443649d3a54a48675c1c6","trace_id":"5fba381c586a78e770d6f954db63a0e8","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.33,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.1:33690 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:17:55.433056+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"47bd837205134a4281542cd9319aec47","trace_id":"25e170116013e4cae3d4dc354adb65d0","method":"GET","route":"/metrics","status":200,"duration_ms":78.37,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.1:33702 - "GET /metrics HTTP/1.1" 200 OK
+migrate-1   | CREATE POLICY
+backend-1   | {"ts":"2026-12-08T10:17:59.515275+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"24f813e7628b46f68adb637223c0d0c4","trace_id":"6946006d5ba1c988b00251d8ad7561bf","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.28,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:45132 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE POLICY
+backend-1   | {"ts":"2026-12-08T10:18:04.362595+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"29ebae43f18f44c6af550010701e5acd","trace_id":"0613883471547e08139fd7df9fd832dc","method":"GET","route":"/health","status":200,"duration_ms":1.04,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+backend-1   | INFO:     127.0.0.1:44284 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | CREATE POLICY
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261124003104_harden-rls-control-plane.sql
+migrate-1   | DROP POLICY
+migrate-1   | DROP POLICY
+migrate-1   | REVOKE
+migrate-1   | DROP POLICY
+migrate-1   | REVOKE
+migrate-1   | DROP POLICY
+migrate-1   | REVOKE
+migrate-1   | DROP POLICY
+migrate-1   | DROP POLICY
+migrate-1   | DROP POLICY
+migrate-1   | DROP POLICY
+migrate-1   | DROP POLICY
+backend-1   | {"ts":"2026-12-08T10:18:09.674145+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"f9e30c7b58084c44ba637216a8749e35","trace_id":"46b1be86f5aad8fa95c73afb84c56443","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.84,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | DROP POLICY
+backend-1   | INFO:     172.19.0.4:53626 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:14.690322+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"2d91db6cf75240d89d68abf76f596a55","trace_id":"5ef391699862aa163a067a0c2366f8a5","method":"GET","route":"/health","status":200,"duration_ms":1.11,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:48960 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:19.834833+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8b0db79bcb124fa0965d4294cff426fa","trace_id":"1072bb42e50056936aa3535a0b7b456d","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.5,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:36236 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:24.982093+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e7033042ed314b4e8ea795b80d527a60","trace_id":"057c85d73e1940eee3157cc75cb1bd8c","method":"GET","route":"/health","status":200,"duration_ms":1.1,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:39098 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:29.987395+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"4da8bb8391834fd0943fb0884e3c3583","trace_id":"4a096bd71d734c3bd90abf38b0dd4ed4","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.31,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:49398 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:35.287441+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8954acd6f330406d9a831a068358b135","trace_id":"31ce30f7b42677dd0128d92b5b923cb9","method":"GET","route":"/health","status":200,"duration_ms":0.94,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:41196 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:40.134977+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e7f7a34640574222a43a14b6f3b67367","trace_id":"0aa91132fc4638aba619617de9723fc7","method":"GET","route":"/api/v1/status","status":200,"duration_ms":3.87,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | DROP POLICY
+backend-1   | INFO:     172.19.0.4:53002 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:45.594035+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"d64bf41f22ec4664beed6b3938fb5d30","trace_id":"43f4d25e6a59d4fc6415a287b28c252a","method":"GET","route":"/health","status":200,"duration_ms":1.02,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:52776 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | DROP POLICY
+migrate-1   | DROP POLICY
+migrate-1   | REVOKE
+backend-1   | {"ts":"2026-12-08T10:18:47.739748+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"b7aed34757c84beea2980b58e9d60993","trace_id":"be155c40f803ecfe9342240928ad51a9","method":"GET","route":"/health","status":200,"duration_ms":1.31,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+backend-1   | INFO:     172.19.0.1:41018 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | REVOKE
+backend-1   | {"ts":"2026-12-08T10:18:47.794848+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"94f5df2f46524105a7e6873d316aa68c","trace_id":"dd8003c02a9feaa1dff29a2f80b7b5af","method":"GET","route":"/api/v1/health/ready","status":200,"duration_ms":6.68,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+backend-1   | INFO:     172.19.0.1:41020 - "GET /api/v1/health/ready HTTP/1.1" 200 OK
+migrate-1   | REVOKE
+backend-1   | {"ts":"2026-12-08T10:18:47.842060+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e243478782644ce19b3fd2a99ce8d2a8","trace_id":"438c307f787c34869eeb00984b14738b","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.77,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.1:41028 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:47.907681+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"0f883cd4daa84261b070837ca7d1633c","trace_id":"a368cd06a3a29644e41482b91e77154e","method":"GET","route":"/metrics","status":200,"duration_ms":9.27,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.1:41044 - "GET /metrics HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:47.982206+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"dda11101b9004f95840c1950e050af35","trace_id":"01529e66d6d5ed7f4ad5a67879aecebe","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.11,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+backend-1   | INFO:     172.19.0.4:53218 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:48.090686+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"b6a7fd7d4adf4cda8085f9a560484881","trace_id":"ef452e10b1f4039097dc008fafa3eac6","method":"GET","route":"/api/v1/status","status":200,"duration_ms":7.22,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+backend-1   | INFO:     172.19.0.4:53218 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:50.314981+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"c2e1df2e94c54f21b7122c9457596e98","trace_id":"1d87bf93361e9b95191368203b52c84d","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.97,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:53218 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:18:55.962061+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"59b429e6533d4715a73f6405c3363b0a","trace_id":"b127b08f41c2394b95a9d5b64082d1ab","method":"GET","route":"/health","status":200,"duration_ms":2.12,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:35512 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:19:00.504666+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"7f7791962d4946ed94894526aeb1d6d8","trace_id":"3ca9f2d59a9bb2261677d246393a2e2a","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.28,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:51220 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:19:06.307921+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"a58facb873014fd2be551e0b17d10b78","trace_id":"8434f4a98a4ee2cae52c1622761811db","method":"GET","route":"/health","status":200,"duration_ms":1.38,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:37642 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:19:10.672016+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"dc8dfb7bffad489c985d6420b46f1074","trace_id":"bbbdd419004b331ed55ea1af130f2e0a","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.78,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:43266 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:19:16.610139+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8a7a431ba79d4002a9a9e5cf9ca645f3","trace_id":"1737a3a91bd058c2613a61b0cf9266b3","method":"GET","route":"/health","status":200,"duration_ms":1.3,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:47786 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:19:20.869317+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e64a3275d8254a14be0d19c89e869523","trace_id":"78b155bd379fdc9b46f53a3f689bc302","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.92,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:34500 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:19:26.980454+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"87f2e6bb66eb46daa2840d17d84f092b","trace_id":"5294be0d227b71800b92573497e48273","method":"GET","route":"/health","status":200,"duration_ms":1.4,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+backend-1   | INFO:     127.0.0.1:36212 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:19:31.117058+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"33e9e234f52c4d1085da73560f2b3523","trace_id":"5ce94eacea9f2010e096eb6c755d7540","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.09,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:54056 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE FUNCTION
+backend-1   | {"ts":"2026-12-08T10:19:37.337527+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e3cdb4a152c742cf9acb988e64ba80c2","trace_id":"808bd744f7372d4ae0fb12935a90f3e9","method":"GET","route":"/health","status":200,"duration_ms":1.31,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:44222 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | REVOKE
+backend-1   | {"ts":"2026-12-08T10:19:41.298009+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"1ea0a53965974dd180437d21e6aaa71d","trace_id":"c7d9258deb51210deb4cf9b99812328a","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.81,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:42074 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | INFO:     127.0.0.1:50828 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE FUNCTION
+migrate-1   | REVOKE
+migrate-1   | DROP TRIGGER
+migrate-1   | psql:/migrations/20261124003104_harden-rls-control-plane.sql:95: NOTICE:  trigger "on_auth_user_created_bootstrap_workspace" for relation "auth.users" does not exist, skipping
+migrate-1   | CREATE TRIGGER
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261124120500_batch2-schema-parity-and-indexes.sql
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T10:20:01.548756+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"04f0fde5b809459aaa6551a8ff78e815","trace_id":"f6a121c9b43ff18e29ea13d7df34c9e2","method":"GET","route":"/health","status":200,"duration_ms":1.05,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:38236 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:20:03.376167+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"d34f51975f1c41dea6c2ad1b0bd2aaf3","trace_id":"019c68ffc78867e3670cf0b253ed1611","method":"GET","route":"/api/v1/status","status":200,"duration_ms":8.97,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T10:20:13.964850+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"1b15dfe0325843ff90b5f174a368ab08","trace_id":"bdff2d0b5314a35bd2480acd74454555","method":"GET","route":"/api/v1/status","status":200,"duration_ms":23.75,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:60870 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T10:20:14.819158+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"f51ce3bfa31b452c9c5be821c033e69c","trace_id":"b6284f5cb9471c585f79aa597381a7ed","method":"GET","route":"/health","status":200,"duration_ms":2.58,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     127.0.0.1:40202 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T10:20:24.250201+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"85a78a629c944930987bc19bdac8dc13","trace_id":"3d0b1a1f0d29c0d2bb1eb0a7bd0fcca2","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.61,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:48730 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T10:20:25.152063+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"5301e9d0f3054b37baec6f7b0f45ce82","trace_id":"a1cab7c25747caee35fbd4b78cdcaa04","method":"GET","route":"/health","status":200,"duration_ms":1.2,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:52192 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     172.19.0.4:35750 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:18:08.287297+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8198bbd347444fa89d51c27329e8d567","trace_id":"5877c5d48a23253bc7b7fd66acfbe4dc","method":"GET","route":"/api/v1/status","status":200,"duration_ms":226.85,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:18:08.669937+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"b9609ca4872a4dc4b9e36480e6897a8b","trace_id":"2d1a38422c87383d5aa2a05408e49d17","method":"GET","route":"/health","status":200,"duration_ms":1.52,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:42804 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:18:18.668231+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"47ab57732e26453fab32316c601189d7","trace_id":"4e5d20977e800eca8078e986b8e5c1e7","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.36,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | INSERT 0 1
+backend-1   | INFO:     172.19.0.4:37208 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | Applying migration: 20261124122500_batch3-realtime-and-sarif-storage.sql
+backend-1   | {"ts":"2026-12-08T12:18:19.057212+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"eb11a2201e04418cbe9ae6edf4e9e149","trace_id":"51ce9df6180041be8ad5c1b95c85d376","method":"GET","route":"/health","status":200,"duration_ms":1.14,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:43538 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:18:28.865825+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"dfc73ece8dfe43fcababd8882d985fd4","trace_id":"4ae5c3b886a1914f1377e813c19b426a","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.66,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:55190 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:18:29.428177+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"5338ee2a30c04cfa95cde9812530ecae","trace_id":"1628bedcc43273ff35ea9c69ef7f9ab0","method":"GET","route":"/health","status":200,"duration_ms":1.86,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+migrate-1   | psql:/migrations/20261124122500_batch3-realtime-and-sarif-storage.sql:14: NOTICE:  constraint "scan_runs_sarif_archive_status_check" of relation "scan_runs" does not exist, skipping
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     127.0.0.1:50312 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:18:39.017509+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"191b962b42b644899c88ba324f8cd988","trace_id":"d09a36fee00df40a96dabacd57d0df55","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.01,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     172.19.0.4:41242 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:18:39.785992+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"c68ff210989b4af297b1b221c1cbedaf","trace_id":"8fdd1ecaedf6fced570021faf8201770","method":"GET","route":"/health","status":200,"duration_ms":1.2,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | INSERT 0 1
+backend-1   | INFO:     127.0.0.1:53572 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T12:18:49.191960+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"1d61a486738e47cdac3488f4ad2f500b","trace_id":"2d4803036a0dd1315347ebc26a550100","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.42,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | psql:/migrations/20261124122500_batch3-realtime-and-sarif-storage.sql:34: NOTICE:  policy "scan_runs_channel_select" for relation "realtime.channels" does not exist, skipping
+backend-1   | INFO:     172.19.0.4:46054 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | DROP POLICY
+migrate-1   | CREATE POLICY
+backend-1   | {"ts":"2026-12-08T12:18:50.187003+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"a6c5b193465b458cbfb3df9f07fd28ae","trace_id":"34edbd082704fc672d809e74f4ec5f9e","method":"GET","route":"/health","status":200,"duration_ms":1.55,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | DROP POLICY
+backend-1   | INFO:     127.0.0.1:49426 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | psql:/migrations/20261124122500_batch3-realtime-and-sarif-storage.sql:43: NOTICE:  policy "scan_runs_messages_insert" for relation "realtime.messages" does not exist, skipping
+backend-1   | {"ts":"2026-12-08T12:18:59.366971+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"79f85a349f3e48a0b3f8a5a12c2115be","trace_id":"7e7734be81bbea0f29ac15c0a5a93acf","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.28,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+backend-1   | INFO:     172.19.0.4:56436 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE FUNCTION
+backend-1   | INFO:     127.0.0.1:43196 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | REVOKE
+backend-1   | {"ts":"2026-12-08T12:19:00.547477+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"f1056b7a26314ded96cba200e318f381","trace_id":"9d554ff20add0037bf55e795c73d63b8","method":"GET","route":"/health","status":200,"duration_ms":1.47,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | DROP TRIGGER
+migrate-1   | psql:/migrations/20261124122500_batch3-realtime-and-sarif-storage.sql:82: NOTICE:  trigger "trg_scan_runs_realtime_notify" for relation "public.scan_runs" does not exist, skipping
+migrate-1   | CREATE TRIGGER
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261124140000_phase2-sbom-cosign-supply-chain.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE TABLE
+backend-1   | {"ts":"2026-12-08T12:19:09.685518+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"f1919d8a9ce446ceb212a095b942af89","trace_id":"49bf10e2ef1fbd1e4ed3e6a44864c197","method":"GET","route":"/api/v1/status","status":200,"duration_ms":84.23,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:35426 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:19:10.960241+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"bf52cd03af8640048b16255436419d0a","trace_id":"75dd9ae7ed612689e3ca3ce737248e67","method":"GET","route":"/health","status":200,"duration_ms":1.19,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:41780 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:19:19.870150+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"61b0ab78538348a2a90c3d031683f102","trace_id":"4f6695ae8d26d87696a57ed4c12dd491","method":"GET","route":"/api/v1/status","status":200,"duration_ms":3.93,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:41804 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:19:21.387548+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"1ca6bd65cb154f4fb1236b21f0c807d2","trace_id":"bac11e13089643a333348f3ea0cc9118","method":"GET","route":"/health","status":200,"duration_ms":1.23,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:49408 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE TABLE
+backend-1   | {"ts":"2026-12-08T12:19:30.036426+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"9f1f14f05c624ed89dbd7083590a25f1","trace_id":"6b3c5d1a0afc3640848743d3f6ab35e8","method":"GET","route":"/api/v1/status","status":200,"duration_ms":3.57,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:38892 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:19:31.839800+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"c7edaa601b2648489d4f352e8fa47ed2","trace_id":"4d7e1b88f5cd073163bd3c29104835ff","method":"GET","route":"/health","status":200,"duration_ms":2.8,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:43254 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | REVOKE
+migrate-1   | REVOKE
+migrate-1   | REVOKE
+migrate-1   | REVOKE
+migrate-1   | REVOKE
+backend-1   | {"ts":"2026-12-08T12:19:36.023572+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"4a19c64fa3bc49759675a7b77d1ddf23","trace_id":"a377ee4aec197de7ecba0ca9e8fbecbb","method":"GET","route":"/api/v1/status","status":200,"duration_ms":12.27,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:45124 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | REVOKE
+backend-1   | INFO:     172.19.0.4:45124 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | psql:/migrations/20261124140000_phase2-sbom-cosign-supply-chain.sql:92: NOTICE:  policy "sbom_documents_select" for relation "public.sbom_documents" does not exist, skipping
+migrate-1   | DROP POLICY
+backend-1   | {"ts":"2026-12-08T12:19:36.488459+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"db384a8b1d404b3aa5d44ae772de7d21","trace_id":"190b18b690f989957b55da6bcc29317c","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.4,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE POLICY
+backend-1   | INFO:     172.19.0.4:45124 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | DROP POLICY
+migrate-1   | psql:/migrations/20261124140000_phase2-sbom-cosign-supply-chain.sql:103: NOTICE:  policy "sbom_components_select" for relation "public.sbom_components" does not exist, skipping
+backend-1   | {"ts":"2026-12-08T12:19:40.430430+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"2b6a0853990e4e36ae6fcce7b1901a39","trace_id":"58c5b7280b6cc093dcc5db8098de2c5f","method":"GET","route":"/api/v1/status","status":200,"duration_ms":7.58,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE POLICY
+backend-1   | {"ts":"2026-12-08T12:19:42.357473+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"63731ebcecc64a42adcea3e56c2b6f9c","trace_id":"40cbd8c3c1f9ae14be66891069a68ee8","method":"GET","route":"/health","status":200,"duration_ms":1.68,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:58058 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | psql:/migrations/20261124140000_phase2-sbom-cosign-supply-chain.sql:114: NOTICE:  policy "artifact_attestations_select" for relation "public.artifact_attestations" does not exist, skipping
+backend-1   | {"ts":"2026-12-08T12:19:50.624617+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"c4a74b4164cb4c5b95dd0925c4a54b95","trace_id":"77369412a417e59582badce28cf6352a","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.14,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:53052 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:19:52.763241+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"a2bd51392dee49e59ececd2671709410","trace_id":"a7e12d4a1cb33cab3e3227488ded4d6f","method":"GET","route":"/health","status":200,"duration_ms":1.16,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:51444 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:20:00.817525+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"f91c4c65003c45a2b10942c84255eb0e","trace_id":"58f3e41ecb714229acdb2e17e21ab0d2","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.83,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:60170 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | INFO:     127.0.0.1:55406 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:20:03.083382+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"12143d64431c4c689e04b7520b33b183","trace_id":"afc053bf9c3a6029cbdda938ce140190","method":"GET","route":"/health","status":200,"duration_ms":1.03,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:43534 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:20:10.983927+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e2ee91c3f9c64ae9a3313fe9bbe930de","trace_id":"35508b982c3c1ea17f4e42a368664e5e","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.51,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | DROP POLICY
+backend-1   | {"ts":"2026-12-08T12:20:13.427027+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8c0342c621384684b530b4566abc928c","trace_id":"e775cf6f599b65696ae7268301057429","method":"GET","route":"/health","status":200,"duration_ms":1.07,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE POLICY
+backend-1   | INFO:     127.0.0.1:52918 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261124150000_phase3-mcp-tokens-and-notifiers.sql
+migrate-1   | CREATE TABLE
+backend-1   | {"ts":"2026-12-08T12:20:21.155788+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"b37ea60e950041038c394174e505a76d","trace_id":"3b5b16e845f0407fdce9f98cf478238b","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.83,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:38860 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:20:23.722240+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"2f731e6a58e5445383f8be421fa910eb","trace_id":"21b71094959cc237cca6b8d18a2c63d4","method":"GET","route":"/health","status":200,"duration_ms":1.43,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:45006 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T12:20:31.331396+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"43f59bb8669a44ca9688fdbb7d2fa77e","trace_id":"d742111da3c1c47c4a133ea75ccf7dd0","method":"GET","route":"/api/v1/status","status":200,"duration_ms":7.96,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:51506 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:20:34.041963+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"eceeb1e4ea8d4fd49b889e967e389f21","trace_id":"ef2d070097895ecb3cee789866bf007e","method":"GET","route":"/health","status":200,"duration_ms":1.07,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:60204 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T12:20:41.496695+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"bf2963e0193e45c5aa384185e14290ae","trace_id":"fd9635f14767b982dca0e8fcddd7beaf","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.48,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+backend-1   | INFO:     172.19.0.4:56296 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:20:44.335796+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"59d730bee98c4a00bee63134448b3041","trace_id":"059e3ac07cd8bf49daa93ada43156077","method":"GET","route":"/health","status":200,"duration_ms":0.98,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:44790 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | REVOKE
+backend-1   | {"ts":"2026-12-08T12:20:51.668426+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"6e03327c6b7e4f3e8f9207e01d89d9b9","trace_id":"e91f8014961862a881c73aaa70bea70e","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.57,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261125183500_webhook-deliveries-anti-replay.sql
+migrate-1   | CREATE TABLE
+backend-1   | INFO:     172.19.0.4:56204 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:20:54.671822+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"90c531b9036440d3a51cf37b63b870d6","trace_id":"9c4fa67057a8ad92fdf40e13880c8f24","method":"GET","route":"/health","status":200,"duration_ms":1.05,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:53690 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:21:01.861186+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"ef5f37b5da7e4b6791d39d838c8cc732","trace_id":"e7a8ffbc1713e56a80e75f221264fd54","method":"GET","route":"/api/v1/status","status":200,"duration_ms":3.98,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     172.19.0.4:59944 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | INFO:     127.0.0.1:40302 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:21:04.986953+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"fb8e56f64ad64b9ca648b416498ea84a","trace_id":"af1067d62535f23fc19e58f05ad8f845","method":"GET","route":"/health","status":200,"duration_ms":0.89,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+migrate-1   | INSERT 0 1
+backend-1   | {"ts":"2026-12-08T12:21:12.102031+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"26788ab9463c46888ac45b3196520bed","trace_id":"d925bded97c2654685846f06e71fcee3","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.62,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | Applying migration: 20261125204500_in-app-notifications.sql
+backend-1   | INFO:     172.19.0.4:41234 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:21:15.425509+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"7e4ed48527a34781ac4b1247a5ae46b6","trace_id":"bbea5f741f66abd856534597636690f5","method":"GET","route":"/health","status":200,"duration_ms":2.21,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:37518 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:21:22.284553+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"ecebd8c30de9451f842ebac4fdfdb1cc","trace_id":"57f89fa6e3c26aaa5a8eb243a961cd03","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.45,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:60704 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T12:21:25.752264+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"1b099fdc12d442aaadaabee58830d6aa","trace_id":"2bde82df728769061ced6f13b364b74a","method":"GET","route":"/health","status":200,"duration_ms":0.98,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:37194 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:21:32.611872+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"aa5f901c707d41a1a8be912e7f46e087","trace_id":"017cf001a9d12f91827e3fd3ba7078f6","method":"GET","route":"/api/v1/status","status":200,"duration_ms":10.45,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:57536 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | REVOKE
+backend-1   | {"ts":"2026-12-08T12:21:36.119700+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"5dca1ad4c7b64229b4ffc7a6077ea1c1","trace_id":"5c0f045b3ebe2802134e267516e7fb7e","method":"GET","route":"/health","status":200,"duration_ms":1.18,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:35640 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:21:42.839047+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"c4425bcb600745a2ba7655d470f5df33","trace_id":"7055ddc4667a0a69cac2345fb7522ac3","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.27,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | INSERT 0 1
+backend-1   | INFO:     172.19.0.4:57194 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | Applying migration: 20261130210000_saved-views.sql
+backend-1   | {"ts":"2026-12-08T12:21:46.479163+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"736688a305464d0bb87a3ce2276a6642","trace_id":"822c2fbbc09dfd7ca2f08af0c5337f9b","method":"GET","route":"/health","status":200,"duration_ms":1.3,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE TABLE
+backend-1   | INFO:     127.0.0.1:44848 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     172.19.0.4:55922 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:21:52.999495+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"2271c392285d4edf9a688ad767744cd5","trace_id":"bd012eaa2e5cd0a52571fd173eed22ba","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.62,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T12:21:56.774903+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"3a1de4d950a54b16b9893d791d26828e","trace_id":"633f85ead5e5eb31affe38a109f7d462","method":"GET","route":"/health","status":200,"duration_ms":0.87,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | REVOKE
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261201090000_hybrid-jenkins-targets.sql
+migrate-1   | ALTER TABLE
+migrate-1   | UPDATE 0
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE TABLE
+backend-1   | INFO:     127.0.0.1:34836 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:22:03.155611+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"d46191a1055c4fa393c41763952be932","trace_id":"26b7a50546f4cd6737386ac549e9bb5e","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.31,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     172.19.0.4:32806 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 0
+migrate-1   | INSERT 0 1
+backend-1   | {"ts":"2026-12-08T12:22:07.072786+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8f75076ac5f84ba5a6fbd6e6107b6385","trace_id":"d0edb8fde38cca61d810e8c62d690706","method":"GET","route":"/health","status":200,"duration_ms":1.01,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:37780 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:22:13.319229+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"99ed3e5ec4e94dc5b42a5fc829888ddb","trace_id":"2a95dd6a32c134bc26e459b891cab2fe","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.84,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | Applying migration: 20261202120000_soft-delete.sql
+backend-1   | INFO:     172.19.0.4:50896 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T12:22:17.389955+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"ba1877c3083b4c2081809beda1733664","trace_id":"a9d0e896405606b6447eec73e8e0cd62","method":"GET","route":"/health","status":200,"duration_ms":1.17,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     127.0.0.1:60192 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:22:23.480453+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"9cdc73f8c2a0457c80a5db54fbef05fe","trace_id":"accf403b975f5a14a48551e3470d3f8d","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.31,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:46030 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:22:27.705047+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"ce23b105b0cb48dbbb3445fc9fedaf88","trace_id":"347f03bbc4074cb4ad720c9d152d6508","method":"GET","route":"/health","status":200,"duration_ms":1.1,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     127.0.0.1:50966 - "GET /health HTTP/1.1" 200 OK
+backend-1   | INFO:     172.19.0.4:40958 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:22:33.654270+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"fef5673a502b48258efcbfb0a81d37f0","trace_id":"7e0d3e3300fc6be8b5df38649db98c4c","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.86,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | psql:/migrations/20261202120000_soft-delete.sql:21: NOTICE:  constraint "uq_service_workspace_name" of relation "services" does not exist, skipping
+backend-1   | {"ts":"2026-12-08T12:22:38.043706+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"fa09e63dc5494fb589a8d73c572dbffc","trace_id":"f49e2ca02c51bb4d2c45d30cc36f84c9","method":"GET","route":"/health","status":200,"duration_ms":1.73,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:53248 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:22:43.829629+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"7dd7c4962ff6423aad4f40e98f89f772","trace_id":"4d63c75c7b5815f5c1f430fa1ed550fb","method":"GET","route":"/api/v1/status","status":200,"duration_ms":6.05,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     172.19.0.4:53502 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+migrate-1   | ALTER TABLE
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:22:48.343759+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"c792f5ece6a54343acddefb5e92126ff","trace_id":"7b9b782dd605e4d81f4017343d72d136","method":"GET","route":"/health","status":200,"duration_ms":1.46,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:46020 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T12:22:53.989160+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8e0cac65abd648e8b017021ad91d99a1","trace_id":"88abb511e823218bd2de6b7b3e63bcdb","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.96,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:58694 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:22:58.670053+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"7354c198b0df475e98c031c6fe8ff58b","trace_id":"3819456e30723616ea7351f4e7ba05eb","method":"GET","route":"/health","status":200,"duration_ms":1.15,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:37822 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     172.19.0.4:59002 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:23:04.156597+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"d3f18d862a194f58a4a0a80165615af2","trace_id":"889193dad8dcec42ed783649a844ae6b","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.67,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+backend-1   | {"ts":"2026-12-08T12:23:09.030131+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"27bf654413ba4d81ad137f4d2304f3fc","trace_id":"1cce1c56822c25fa45baa9dba9cbcd0e","method":"GET","route":"/health","status":200,"duration_ms":2.21,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     127.0.0.1:46342 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:23:14.316618+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"a643883dc9674a91a0b0694ae88b8554","trace_id":"daa14864bf9955db6514104949595084","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.7,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:60736 - "GET /api/v1/status HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:23:19.366905+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e3b792b49330425fba3a00ba8783939e","trace_id":"3186b47efbfcf577d0da774788b1431d","method":"GET","route":"/health","status":200,"duration_ms":0.96,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | ALTER TABLE
+backend-1   | INFO:     127.0.0.1:46482 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:23:24.478146+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"f3ef1098bc6e45d68fa945142f476d03","trace_id":"38480651da375a3e8147f6cb19bdc135","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.24,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | INSERT 0 1
+backend-1   | INFO:     172.19.0.4:35176 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | Applying migration: 20261202130000_account-deletion.sql
+backend-1   | {"ts":"2026-12-08T12:23:29.675014+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"d394d52554144e3ea0406b5d258158e6","trace_id":"d68d51fceabf3a6384c60128dcd2a6ef","method":"GET","route":"/health","status":200,"duration_ms":0.96,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:54280 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE TABLE
+backend-1   | {"ts":"2026-12-08T12:23:34.642504+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"e8db682af1dc4f009a60ed8e8053e71f","trace_id":"31e883feaa3de568d324933e227f9be9","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.38,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     172.19.0.4:60894 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | INSERT 0 1
+backend-1   | {"ts":"2026-12-08T12:23:39.983596+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"9301e5300438460f907278cda58ee3eb","trace_id":"0b321ba15c143a8549644c19717709b0","method":"GET","route":"/health","status":200,"duration_ms":1.02,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:41048 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | Applying migration: 20261202140000_evidence-schedules.sql
+backend-1   | {"ts":"2026-12-08T12:23:44.813870+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"ac43fb0e744c48e69bb0f3d1b95f80a5","trace_id":"d4be30e4a0a01e2bf2d94168577042ba","method":"GET","route":"/api/v1/status","status":200,"duration_ms":7.58,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     172.19.0.4:60868 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | INSERT 0 1
+backend-1   | {"ts":"2026-12-08T12:23:50.297769+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"2d8ee58c631e491b84ab1d180a0da06a","trace_id":"933ab66c3269d0b059f13999e1114038","method":"GET","route":"/health","status":200,"duration_ms":1.16,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     127.0.0.1:60024 - "GET /health HTTP/1.1" 200 OK
+backend-1   | {"ts":"2026-12-08T12:23:54.998609+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"8c80fd7a67c24e13aea867edb0ec5f58","trace_id":"7c526e4c81ee8b3bb4ca5ba84be03370","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.31,"workspace_id":null,"actor_type":"anonymous"}
+backend-1   | INFO:     172.19.0.4:46010 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | Applying migration: 20261202150000_automation-and-approvals.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:24:00.604260+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"ca178301540e4c41aa05310c8db23578","trace_id":"349ac4ae6c4d6bd7ee0d8e8552bfaeab","method":"GET","route":"/health","status":200,"duration_ms":1.33,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:34150 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | INSERT 0 1
+backend-1   | {"ts":"2026-12-08T12:24:05.158566+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"50dfcddb3fb04fb7938c6e23da0c96df","trace_id":"ed44b18ecdd79b85b84468d6530c78f9","method":"GET","route":"/api/v1/status","status":200,"duration_ms":4.93,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | Applying migration: 20261205090000_platform-controls.sql
+backend-1   | INFO:     172.19.0.4:51648 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | CREATE TABLE
+backend-1   | {"ts":"2026-12-08T12:24:10.906897+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"75ec8e02a3504e3ea8255838ec364222","trace_id":"741729c98c4c3bf5e3dd91c6ceb1e77a","method":"GET","route":"/health","status":200,"duration_ms":1.45,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE INDEX
+backend-1   | INFO:     127.0.0.1:46332 - "GET /health HTTP/1.1" 200 OK
+migrate-1   | CREATE INDEX
+backend-1   | {"ts":"2026-12-08T12:24:15.313272+00:00","level":"INFO","logger":"app.access","msg":"http_request","request_id":"b22a604652524bbb9f0e0c06e4be556e","trace_id":"50e86d6566522aeb829f391ca6ee5478","method":"GET","route":"/api/v1/status","status":200,"duration_ms":5.12,"workspace_id":null,"actor_type":"anonymous"}
+migrate-1   | CREATE TABLE
+backend-1   | INFO:     172.19.0.4:56712 - "GET /api/v1/status HTTP/1.1" 200 OK
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208090000_query-plan-indexes.sql
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208100000_background-jobs.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208110000_custom-roles.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208120000_user-mfa.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208130000_scim-and-sso.sql
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208140000_service-accounts-break-glass.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208150000_webhook-delivery-store.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208160000_connector-secret-rotation.sql
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208170000_sandbox-connector-provider.sql
+migrate-1   | ALTER TABLE
+migrate-1   | ALTER TABLE
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208180000_deployment-records.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | Applying migration: 20261208190000_feature-flags.sql
+migrate-1   | CREATE TABLE
+migrate-1   | CREATE INDEX
+migrate-1   | INSERT 0 1
+migrate-1   | staging_migrations_complete

@@ -1,0 +1,85 @@
+﻿=== Real Container Image Rollback Drill (compose.staging.yml) ===
+Start UTC: 2026-12-08T12.24.41Z
+Before rollback (backend): devsecops-hub-backend:c99a745 sha256:5445f2c26cb2fa20abaa4cecaae4f9ba6f9d67ca499af447a8f34aadc3e8e791
+Target previous known-good backend image (from Jenkins #120 SUCCESS): devsecops-hub-backend:eb5cead sha256:54d0050af9801defe02aabbc8203602c14a03b87f42841a6cb589b693bae07d3
+docker :  Container devsecops-hub-db-1 Running 
+At line:12 char:3
++   docker compose -f compose.staging.yml up -d --wait 2>&1
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container devsecops-hub-db-1 Running :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container devsecops-hub-backend-1 Recreate 
+ Container devsecops-hub-backend-1 Recreated 
+ Container devsecops-hub-frontend-1 Recreate 
+ Container devsecops-hub-frontend-1 Recreated 
+ Container devsecops-hub-db-1 Waiting 
+ Container devsecops-hub-db-1 Healthy 
+ Container devsecops-hub-migrate-1 Starting 
+ Container devsecops-hub-migrate-1 Started 
+ Container devsecops-hub-migrate-1 Waiting 
+ Container devsecops-hub-db-1 Waiting 
+ Container devsecops-hub-db-1 Healthy 
+ Container devsecops-hub-migrate-1 Exited 
+ Container devsecops-hub-backend-1 Starting 
+ Container devsecops-hub-backend-1 Started 
+ Container devsecops-hub-backend-1 Waiting 
+ Container devsecops-hub-backend-1 Healthy 
+ Container devsecops-hub-frontend-1 Starting 
+ Container devsecops-hub-frontend-1 Started 
+ Container devsecops-hub-migrate-1 Waiting 
+ Container devsecops-hub-backend-1 Waiting 
+ Container devsecops-hub-frontend-1 Waiting 
+ Container devsecops-hub-db-1 Waiting 
+ Container devsecops-hub-backend-1 Healthy 
+ Container devsecops-hub-migrate-1 Exited 
+ Container devsecops-hub-db-1 Healthy 
+ Container devsecops-hub-frontend-1 Healthy 
+smoke_ok base=http://127.0.0.1:8010 frontend=http://127.0.0.1:3010
+After rollback (backend): devsecops-hub-backend:eb5cead sha256:54d0050af9801defe02aabbc8203602c14a03b87f42841a6cb589b693bae07d3
+Measured rollback duration: 16.83 seconds (target: < 600s)
+=== Staging ps after rollback ===
+NAME                       IMAGE                            COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+devsecops-hub-backend-1    devsecops-hub-backend:eb5cead    "uvicorn app.main:ap…"   backend    15 seconds ago   Up 12 seconds (healthy)   0.0.0.0:8010->8000/tcp, [::]:8010->8000/tcp
+devsecops-hub-db-1         postgres:16                      "docker-entrypoint.s…"   db         2 hours ago      Up 2 hours (healthy)      
+devsecops-hub-frontend-1   devsecops-hub-frontend:eb5cead   "docker-entrypoint.s…"   frontend   14 seconds ago   Up 6 seconds (healthy)    0.0.0.0:3010->3000/tcp, [::]:3010->3000/tcp
+Post-rollback GET /api/v1/status -> {"status":"ok","service":"devsecops-hub","version":"0.2.0","uptime_seconds":9.25,"maintenance":false,"components":{"database":"up"}}
+
+=== Roll forward back to HEAD (c99a745) ===
+docker :  Container devsecops-hub-db-1 Running 
+At line:29 char:3
++   docker compose -f compose.staging.yml up -d --wait 2>&1
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container devsecops-hub-db-1 Running :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container devsecops-hub-backend-1 Recreate 
+ Container devsecops-hub-backend-1 Recreated 
+ Container devsecops-hub-frontend-1 Recreate 
+ Container devsecops-hub-frontend-1 Recreated 
+ Container devsecops-hub-db-1 Waiting 
+ Container devsecops-hub-db-1 Healthy 
+ Container devsecops-hub-migrate-1 Starting 
+ Container devsecops-hub-migrate-1 Started 
+ Container devsecops-hub-migrate-1 Waiting 
+ Container devsecops-hub-db-1 Waiting 
+ Container devsecops-hub-db-1 Healthy 
+ Container devsecops-hub-migrate-1 Exited 
+ Container devsecops-hub-backend-1 Starting 
+ Container devsecops-hub-backend-1 Started 
+ Container devsecops-hub-backend-1 Waiting 
+ Container devsecops-hub-backend-1 Healthy 
+ Container devsecops-hub-frontend-1 Starting 
+ Container devsecops-hub-frontend-1 Started 
+ Container devsecops-hub-db-1 Waiting 
+ Container devsecops-hub-migrate-1 Waiting 
+ Container devsecops-hub-backend-1 Waiting 
+ Container devsecops-hub-frontend-1 Waiting 
+ Container devsecops-hub-db-1 Healthy 
+ Container devsecops-hub-migrate-1 Exited 
+ Container devsecops-hub-backend-1 Healthy 
+ Container devsecops-hub-frontend-1 Healthy 
+smoke_ok base=http://127.0.0.1:8010 frontend=http://127.0.0.1:3010
+Restored HEAD (backend): devsecops-hub-backend:c99a745 sha256:5445f2c26cb2fa20abaa4cecaae4f9ba6f9d67ca499af447a8f34aadc3e8e791
+Measured roll-forward duration: 14.95 seconds
+End UTC: 2026-12-08T12.25.13Z

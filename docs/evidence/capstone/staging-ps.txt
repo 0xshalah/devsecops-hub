@@ -1,0 +1,4 @@
+﻿NAME                       IMAGE                            COMMAND                  SERVICE    CREATED       STATUS                 PORTS
+devsecops-hub-backend-1    devsecops-hub-backend:c99a745    "uvicorn app.main:ap…"   backend    2 hours ago   Up 2 hours (healthy)   0.0.0.0:8010->8000/tcp, [::]:8010->8000/tcp
+devsecops-hub-db-1         postgres:16                      "docker-entrypoint.s…"   db         2 hours ago   Up 2 hours (healthy)   
+devsecops-hub-frontend-1   devsecops-hub-frontend:c99a745   "docker-entrypoint.s…"   frontend   2 hours ago   Up 2 hours (healthy)   0.0.0.0:3010->3000/tcp, [::]:3010->3000/tcp

@@ -1,0 +1,645 @@
+Started by user admin
+Obtained Jenkinsfile from git file:///C:/Users/Administrator/Projects/devsecops-hub
+[Pipeline] Start of Pipeline
+[Pipeline] node
+Running on Jenkins in C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Declarative: Checkout SCM)
+[Pipeline] checkout
+The recommended git tool is: git.exe
+No credentials specified
+ > git.exe rev-parse --resolve-git-dir C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.git # timeout=10
+Fetching changes from the remote Git repository
+ > git.exe config remote.origin.url file:///C:/Users/Administrator/Projects/devsecops-hub # timeout=10
+Fetching upstream changes from file:///C:/Users/Administrator/Projects/devsecops-hub
+ > git.exe --version # timeout=10
+ > git --version # 'git version 2.56.1.windows.1'
+ > git.exe fetch --tags --force --progress -- file:///C:/Users/Administrator/Projects/devsecops-hub +refs/heads/*:refs/remotes/origin/* # timeout=10
+ > git.exe rev-parse "refs/remotes/origin/demo/security-gate-red^{commit}" # timeout=10
+Checking out Revision 2eea23f5cd8f6ce4f2ed47cb93312f856edf2d4b (refs/remotes/origin/demo/security-gate-red)
+ > git.exe config core.sparsecheckout # timeout=10
+ > git.exe checkout -f 2eea23f5cd8f6ce4f2ed47cb93312f856edf2d4b # timeout=10
+Commit message: "test(ci): deliberately add fake demo secret on temp branch"
+First time build. Skipping changelog.
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] timestamps
+[Pipeline] {
+[Pipeline] timeout
+[2026-12-08T09:45:33.467Z] Timeout set to expire in 25 min
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Checkout)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] isUnix
+[Pipeline] bat
+[Pipeline] echo
+[2026-12-08T09:45:33.887Z] Resolved GIT_SHA=2eea23f
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:45:34.169Z] 
+[2026-12-08T09:45:34.169Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci>git log -1 --pretty=format:s 
+[2026-12-08T09:45:34.169Z] s
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Docker: info)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:45:34.605Z] 
+[2026-12-08T09:45:34.605Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci>docker info --format "ServerVersion={{.ServerVersion}} OSType={{.OSType}}" 
+[2026-12-08T09:45:34.605Z] ServerVersion=27.5.1 OSType=linux
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Backend: install)
+[Pipeline] dir
+[2026-12-08T09:45:34.749Z] Running in C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\backend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:45:35.076Z] 
+[2026-12-08T09:45:35.076Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\backend>if not exist ..\.venv\Scripts\python.exe (python -m venv ..\.venv  ) 
+[Pipeline] bat
+[2026-12-08T09:45:35.354Z] 
+[2026-12-08T09:45:35.354Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\backend>..\.venv\Scripts\python.exe -m pip install -q --upgrade pip 
+[Pipeline] bat
+[2026-12-08T09:45:36.536Z] 
+[2026-12-08T09:45:36.536Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\backend>..\.venv\Scripts\python.exe -m pip install -q -r requirements.txt pytest pytest-asyncio aiosqlite 
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Backend: ASVS + unit tests)
+[Pipeline] dir
+[2026-12-08T09:45:37.626Z] Running in C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\backend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:45:37.954Z] 
+[2026-12-08T09:45:37.954Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\backend>..\.venv\Scripts\python.exe -m pytest -q --junitxml=build-reports/pytest.xml 
+[2026-12-08T09:46:02.914Z] ........................................................................ [ 23%]
+[2026-12-08T09:46:27.325Z] ........................................................................ [ 47%]
+[2026-12-08T09:47:09.954Z] ........................................................................ [ 71%]
+[2026-12-08T09:47:31.082Z] ........................................................................ [ 95%]
+[2026-12-08T09:47:39.676Z] ..............                                                           [100%]
+[2026-12-08T09:47:39.676Z] ============================== warnings summary ===============================
+[2026-12-08T09:47:39.676Z] ..\.venv\Lib\site-packages\fastapi\testclient.py:1
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+[2026-12-08T09:47:39.676Z]     from starlette.testclient import TestClient as TestClient  # noqa
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] tests/test_auth_rbac.py::test_refresh_rotation_reuse_detection_and_logout
+[2026-12-08T09:47:39.676Z] tests/test_auth_rbac.py::test_profile_update_change_password_and_session_management
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\httpx\_client.py:1859: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T09:47:39.676Z]     return await self.request(
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] tests/test_auth_rbac.py: 8 warnings
+[2026-12-08T09:47:39.676Z] tests/test_rate_limit_backpressure.py: 10 warnings
+[2026-12-08T09:47:39.676Z] tests/test_scim_and_sso.py: 2 warnings
+[2026-12-08T09:47:39.676Z] tests/test_service_accounts_break_glass.py: 6 warnings
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\httpx\_client.py:1768: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T09:47:39.676Z]     return await self.request(
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] tests/test_auth_rbac.py::test_workspace_isolation_and_auditor_rbac_403
+[2026-12-08T09:47:39.676Z] tests/test_auth_rbac.py::test_workspace_isolation_and_auditor_rbac_403
+[2026-12-08T09:47:39.676Z] tests/test_auth_rbac.py::test_profile_update_change_password_and_session_management
+[2026-12-08T09:47:39.676Z] tests/test_scim_and_sso.py::test_workspace_sso_enforcement_rejects_local_password_login
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\httpx\_client.py:1933: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T09:47:39.676Z]     return await self.request(
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] tests/test_automation.py: 19 warnings
+[2026-12-08T09:47:39.676Z] tests/test_db_persistence.py: 12 warnings
+[2026-12-08T09:47:39.676Z] tests/test_log_contract.py: 3 warnings
+[2026-12-08T09:47:39.676Z] tests/test_phase2_supply_chain.py: 15 warnings
+[2026-12-08T09:47:39.676Z] tests/test_phase3_mcp_ci_notify.py: 4 warnings
+[2026-12-08T09:47:39.676Z] tests/test_query_budgets.py: 47 warnings
+[2026-12-08T09:47:39.676Z] tests/test_sarif_storage_retention.py: 12 warnings
+[2026-12-08T09:47:39.676Z] tests/test_tracing.py: 12 warnings
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\starlette\testclient.py:518: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T09:47:39.676Z]     return super().request(
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] tests/test_insforge_bridge.py::test_insforge_jwt_me_and_switch_workspace
+[2026-12-08T09:47:39.676Z] tests/test_insforge_bridge.py::test_insforge_jwt_rejects_expired_and_bad_signature
+[2026-12-08T09:47:39.676Z] tests/test_insforge_bridge.py::test_insforge_jwt_blocks_cross_workspace_header
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\jwt\api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 29 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[2026-12-08T09:47:39.676Z]     return self._jws.encode(
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] tests/test_insforge_bridge.py::test_insforge_jwt_me_and_switch_workspace
+[2026-12-08T09:47:39.676Z] tests/test_insforge_bridge.py::test_insforge_jwt_rejects_expired_and_bad_signature
+[2026-12-08T09:47:39.676Z] tests/test_insforge_bridge.py::test_insforge_jwt_blocks_cross_workspace_header
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\jwt\api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 29 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[2026-12-08T09:47:39.676Z]     decoded = self.decode_complete(
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] tests/test_insforge_bridge.py::test_insforge_jwt_rejects_expired_and_bad_signature
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\jwt\api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 16 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[2026-12-08T09:47:39.676Z]     return self._jws.encode(
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] tests/test_service_accounts_break_glass.py::test_session_device_list_revoke_one_revoke_all_and_idle_timeout
+[2026-12-08T09:47:39.676Z] tests/test_service_accounts_break_glass.py::test_session_device_list_revoke_one_revoke_all_and_idle_timeout
+[2026-12-08T09:47:39.676Z]   C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\.venv\Lib\site-packages\httpx\_client.py:1966: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+[2026-12-08T09:47:39.676Z]     return await self.request(
+[2026-12-08T09:47:39.676Z] 
+[2026-12-08T09:47:39.676Z] -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+[2026-12-08T09:47:39.676Z] 302 passed, 166 warnings in 119.03s (0:01:59)
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+Post stage
+[Pipeline] junit
+[2026-12-08T09:47:41.649Z] Recording test results
+[2026-12-08T09:47:41.664Z] [Checks API] No suitable checks publisher found.
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Frontend: install)
+[Pipeline] dir
+[2026-12-08T09:47:41.761Z] Running in C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:47:42.088Z] 
+[2026-12-08T09:47:42.088Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend>bun install --frozen-lockfile 
+[2026-12-08T09:47:42.088Z] bun install v1.4.5 (a7733435c)
+[2026-12-08T09:47:42.088Z] 
+[2026-12-08T09:47:42.088Z] Checked 328 installs across 483 packages (no changes) [40.00ms]
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Frontend: typecheck + lint)
+[Pipeline] dir
+[2026-12-08T09:47:42.263Z] Running in C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:47:42.590Z] 
+[2026-12-08T09:47:42.590Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend>bun run typecheck 
+[2026-12-08T09:47:42.590Z] $ tsc --noEmit
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:47:43.785Z] 
+[2026-12-08T09:47:43.785Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend>bun run lint 
+[2026-12-08T09:47:43.785Z] $ oxlint && bun run lint:deprecated
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact-hooks(exhaustive-deps): React hook useCallback depends on `range`, which changes every render[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/components/data-table/data-table-slider-filter.tsx[0m:129:19]
+[2026-12-08T09:47:44.344Z]  [2m115[0m │     : undefined;
+[2026-12-08T09:47:44.344Z]  [2m116[0m │   const range: RangeValue = columnFilterValue ?? [min, max];
+[2026-12-08T09:47:44.344Z]      · [38;2;246;87;248m        ──┬──[0m
+[2026-12-08T09:47:44.344Z]      ·           [38;2;246;87;248m╰── [38;2;246;87;248m`range` is declared here[0m[0m
+[2026-12-08T09:47:44.344Z]  [2m117[0m │ 
+[2026-12-08T09:47:44.344Z]  [2m118[0m │   const formatValue = React.useCallback((value: number) => {
+[2026-12-08T09:47:44.344Z]  [2m119[0m │     return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+[2026-12-08T09:47:44.344Z]  [2m120[0m │   }, []);
+[2026-12-08T09:47:44.344Z]  [2m121[0m │ 
+[2026-12-08T09:47:44.344Z]  [2m122[0m │   const onFromInputChange = React.useCallback(
+[2026-12-08T09:47:44.344Z]  [2m123[0m │     (event: React.ChangeEvent<HTMLInputElement>) => {
+[2026-12-08T09:47:44.344Z]  [2m124[0m │       const numValue = Number(event.target.value);
+[2026-12-08T09:47:44.344Z]  [2m125[0m │       if (!Number.isNaN(numValue) && numValue >= min && numValue <= range[1]) {
+[2026-12-08T09:47:44.344Z]  [2m126[0m │         column.setFilterValue([numValue, range[1]]);
+[2026-12-08T09:47:44.344Z]  [2m127[0m │       }
+[2026-12-08T09:47:44.344Z]  [2m128[0m │     },
+[2026-12-08T09:47:44.344Z]  [2m129[0m │     [column, min, range]
+[2026-12-08T09:47:44.344Z]      · [38;2;30;201;212m                  ──┬──[0m
+[2026-12-08T09:47:44.344Z]      ·                     [38;2;30;201;212m╰── [38;2;30;201;212mit will always cause this hook to re-evaluate[0m[0m
+[2026-12-08T09:47:44.344Z]  [2m130[0m │   );
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0mTry memoizing this variable with `useRef` or `useCallback`.
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact-hooks(exhaustive-deps): React hook useCallback depends on `range`, which changes every render[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/components/data-table/data-table-slider-filter.tsx[0m:139:19]
+[2026-12-08T09:47:44.344Z]  [2m115[0m │     : undefined;
+[2026-12-08T09:47:44.344Z]  [2m116[0m │   const range: RangeValue = columnFilterValue ?? [min, max];
+[2026-12-08T09:47:44.344Z]      · [38;2;246;87;248m        ──┬──[0m
+[2026-12-08T09:47:44.344Z]      ·           [38;2;246;87;248m╰── [38;2;246;87;248m`range` is declared here[0m[0m
+[2026-12-08T09:47:44.344Z]  [2m117[0m │ 
+[2026-12-08T09:47:44.344Z]  [2m118[0m │   const formatValue = React.useCallback((value: number) => {
+[2026-12-08T09:47:44.344Z]  [2m119[0m │     return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+[2026-12-08T09:47:44.344Z]  [2m120[0m │   }, []);
+[2026-12-08T09:47:44.344Z]  [2m121[0m │ 
+[2026-12-08T09:47:44.344Z]  [2m122[0m │   const onFromInputChange = React.useCallback(
+[2026-12-08T09:47:44.344Z]  [2m123[0m │     (event: React.ChangeEvent<HTMLInputElement>) => {
+[2026-12-08T09:47:44.344Z]  [2m124[0m │       const numValue = Number(event.target.value);
+[2026-12-08T09:47:44.344Z]  [2m125[0m │       if (!Number.isNaN(numValue) && numValue >= min && numValue <= range[1]) {
+[2026-12-08T09:47:44.344Z]  [2m126[0m │         column.setFilterValue([numValue, range[1]]);
+[2026-12-08T09:47:44.344Z]  [2m127[0m │       }
+[2026-12-08T09:47:44.344Z]  [2m128[0m │     },
+[2026-12-08T09:47:44.344Z]  [2m129[0m │     [column, min, range]
+[2026-12-08T09:47:44.344Z]  [2m130[0m │   );
+[2026-12-08T09:47:44.344Z]  [2m131[0m │ 
+[2026-12-08T09:47:44.344Z]  [2m132[0m │   const onToInputChange = React.useCallback(
+[2026-12-08T09:47:44.344Z]  [2m133[0m │     (event: React.ChangeEvent<HTMLInputElement>) => {
+[2026-12-08T09:47:44.344Z]  [2m134[0m │       const numValue = Number(event.target.value);
+[2026-12-08T09:47:44.344Z]  [2m135[0m │       if (!Number.isNaN(numValue) && numValue <= max && numValue >= range[0]) {
+[2026-12-08T09:47:44.344Z]  [2m136[0m │         column.setFilterValue([range[0], numValue]);
+[2026-12-08T09:47:44.344Z]  [2m137[0m │       }
+[2026-12-08T09:47:44.344Z]  [2m138[0m │     },
+[2026-12-08T09:47:44.344Z]  [2m139[0m │     [column, max, range]
+[2026-12-08T09:47:44.344Z]      · [38;2;30;201;212m                  ──┬──[0m
+[2026-12-08T09:47:44.344Z]      ·                     [38;2;30;201;212m╰── [38;2;30;201;212mit will always cause this hook to re-evaluate[0m[0m
+[2026-12-08T09:47:44.344Z]  [2m140[0m │   );
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0mTry memoizing this variable with `useRef` or `useCallback`.
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1municorn(no-array-sort): Use `Array#toSorted()` instead of `Array#sort()`.[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/lib/data-table-parsers.ts[0m:140:23]
+[2026-12-08T09:47:44.344Z]  [2m139[0m │ 
+[2026-12-08T09:47:44.344Z]  [2m140[0m │   return [...filters].sort(
+[2026-12-08T09:47:44.344Z]      · [38;2;246;87;248m                      ────[0m
+[2026-12-08T09:47:44.344Z]  [2m141[0m │     (a, b) =>
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0m`Array#sort()` mutates the original array. Use `Array#toSorted()` to return a new sorted array without modifying the original.
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1municorn(no-array-sort): Use `Array#toSorted()` instead of `Array#sort()`.[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/lib/data-table-parsers.ts[0m:150:6]
+[2026-12-08T09:47:44.344Z]  [2m149[0m │     .map((filter) => `${filter.id}=${serializeColumnFilter(filter)}`)
+[2026-12-08T09:47:44.344Z]  [2m150[0m │     .sort()
+[2026-12-08T09:47:44.344Z]      · [38;2;246;87;248m     ────[0m
+[2026-12-08T09:47:44.344Z]  [2m151[0m │     .join('&');
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0m`Array#sort()` mutates the original array. Use `Array#toSorted()` to return a new sorted array without modifying the original.
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(exhaustive-effect-dependencies): Found extra effect dependencies[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/hooks/use-scan-runs-realtime.ts[0m:123:20]
+[2026-12-08T09:47:44.344Z]  [2m122[0m │     };
+[2026-12-08T09:47:44.344Z]  [2m123[0m │   }, [workspaceId, retryNonce]);
+[2026-12-08T09:47:44.344Z]      · [38;2;246;87;248m                   ─────┬────[0m
+[2026-12-08T09:47:44.344Z]      ·                         [38;2;246;87;248m╰── [38;2;246;87;248mUnnecessary dependency `retryNonce`[0m[0m
+[2026-12-08T09:47:44.344Z]  [2m124[0m │ 
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0mExtra dependencies can cause an effect to fire more often than it should, resulting in performance problems such as excessive renders and side effects
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/components/ui/calendar.tsx[0m:116:15]
+[2026-12-08T09:47:44.344Z]  [2m115[0m │           components={{
+[2026-12-08T09:47:44.344Z]  [2m116[0m │ [38;2;246;87;248m╭[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         Root: ({ className, rootRef, ...props }) => {
+[2026-12-08T09:47:44.344Z]  [2m117[0m │ [38;2;246;87;248m│[0m             return <div data-slot='calendar' ref={rootRef} className={cn(className)} {...props} />;
+[2026-12-08T09:47:44.344Z]  [2m118[0m │ [38;2;246;87;248m╰[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         },
+[2026-12-08T09:47:44.344Z]  [2m119[0m │             Chevron: ({ className, orientation, ...props }) => {
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `Calendar` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/components/ui/calendar.tsx[0m:119:18]
+[2026-12-08T09:47:44.344Z]  [2m118[0m │             },
+[2026-12-08T09:47:44.344Z]  [2m119[0m │ [38;2;246;87;248m╭[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         Chevron: ({ className, orientation, ...props }) => {
+[2026-12-08T09:47:44.344Z]  [2m120[0m │ [38;2;246;87;248m│[0m             if (orientation === 'left') {
+[2026-12-08T09:47:44.344Z]  [2m121[0m │ [38;2;246;87;248m│[0m               return <IconChevronLeft className={cn('size-4', className)} {...props} />;
+[2026-12-08T09:47:44.344Z]  [2m122[0m │ [38;2;246;87;248m│[0m             }
+[2026-12-08T09:47:44.344Z]  [2m123[0m │ [38;2;246;87;248m│[0m   
+[2026-12-08T09:47:44.344Z]  [2m124[0m │ [38;2;246;87;248m│[0m             if (orientation === 'right') {
+[2026-12-08T09:47:44.344Z]  [2m125[0m │ [38;2;246;87;248m│[0m               return <IconChevronRight className={cn('size-4', className)} {...props} />;
+[2026-12-08T09:47:44.344Z]  [2m126[0m │ [38;2;246;87;248m│[0m             }
+[2026-12-08T09:47:44.344Z]  [2m127[0m │ [38;2;246;87;248m│[0m   
+[2026-12-08T09:47:44.344Z]  [2m128[0m │ [38;2;246;87;248m│[0m             return <IconChevronDown className={cn('size-4', className)} {...props} />;
+[2026-12-08T09:47:44.344Z]  [2m129[0m │ [38;2;246;87;248m╰[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         },
+[2026-12-08T09:47:44.344Z]  [2m130[0m │             DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `Calendar` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/components/ui/calendar.tsx[0m:130:20]
+[2026-12-08T09:47:44.344Z]  [2m129[0m │         },
+[2026-12-08T09:47:44.344Z]  [2m130[0m │         DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+[2026-12-08T09:47:44.344Z]      · [38;2;246;87;248m                   ──────────────────────────────────────────────────────────────────[0m
+[2026-12-08T09:47:44.344Z]  [2m131[0m │         WeekNumber: ({ children, ...props }) => {
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `Calendar` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T09:47:44.344Z]      ╭─[[38;2;92;157;255;1msrc/components/ui/calendar.tsx[0m:131:21]
+[2026-12-08T09:47:44.344Z]  [2m130[0m │             DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+[2026-12-08T09:47:44.344Z]  [2m131[0m │ [38;2;246;87;248m╭[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         WeekNumber: ({ children, ...props }) => {
+[2026-12-08T09:47:44.344Z]  [2m132[0m │ [38;2;246;87;248m│[0m             return (
+[2026-12-08T09:47:44.344Z]  [2m133[0m │ [38;2;246;87;248m│[0m               <td {...props}>
+[2026-12-08T09:47:44.344Z]  [2m134[0m │ [38;2;246;87;248m│[0m                 <div className='flex size-(--cell-size) items-center justify-center text-center'>
+[2026-12-08T09:47:44.344Z]  [2m135[0m │ [38;2;246;87;248m│[0m                   {children}
+[2026-12-08T09:47:44.344Z]  [2m136[0m │ [38;2;246;87;248m│[0m                 </div>
+[2026-12-08T09:47:44.344Z]  [2m137[0m │ [38;2;246;87;248m│[0m               </td>
+[2026-12-08T09:47:44.344Z]  [2m138[0m │ [38;2;246;87;248m│[0m             );
+[2026-12-08T09:47:44.344Z]  [2m139[0m │ [38;2;246;87;248m╰[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         },
+[2026-12-08T09:47:44.344Z]  [2m140[0m │             ...components
+[2026-12-08T09:47:44.344Z]      ╰────
+[2026-12-08T09:47:44.344Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `Calendar` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T09:47:44.344Z] 
+[2026-12-08T09:47:44.344Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(exhaustive-effect-dependencies): Found extra effect dependencies[0m
+[2026-12-08T09:47:44.344Z]     ╭─[[38;2;92;157;255;1msrc/features/chat/components/chat-area.tsx[0m:47:7]
+[2026-12-08T09:47:44.344Z]  [2m46[0m │     }
+[2026-12-08T09:47:44.345Z]  [2m47[0m │   }, [conversation.messages, shouldReduceMotion]);
+[2026-12-08T09:47:44.345Z]     · [38;2;246;87;248m      ──────────┬──────────[0m
+[2026-12-08T09:47:44.345Z]     ·                 [38;2;246;87;248m╰── [38;2;246;87;248mUnnecessary dependency `conversation.messages`[0m[0m
+[2026-12-08T09:47:44.345Z]  [2m48[0m │ 
+[2026-12-08T09:47:44.345Z]     ╰────
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  help: [0mExtra dependencies can cause an effect to fire more often than it should, resulting in performance problems such as excessive renders and side effects
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps
+[2026-12-08T09:47:44.345Z] 
+[2026-12-08T09:47:44.345Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(memo-dependencies): Found extra memoization dependencies[0m
+[2026-12-08T09:47:44.345Z]      ╭─[[38;2;92;157;255;1msrc/app/dashboard/audit-logs/page.tsx[0m:118:7]
+[2026-12-08T09:47:44.345Z]  [2m117[0m │     }
+[2026-12-08T09:47:44.345Z]  [2m118[0m │   }, [t]);
+[2026-12-08T09:47:44.345Z]      · [38;2;246;87;248m      ┬[0m
+[2026-12-08T09:47:44.345Z]      ·       [38;2;246;87;248m╰── [38;2;246;87;248mUnnecessary dependency `t`[0m[0m
+[2026-12-08T09:47:44.345Z]  [2m119[0m │ 
+[2026-12-08T09:47:44.345Z]      ╰────
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  help: [0mExtra dependencies can cause a value to update more often than it should, resulting in performance problems such as excessive renders or effects firing too often
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps
+[2026-12-08T09:47:44.345Z] 
+[2026-12-08T09:47:44.345Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact-hooks(exhaustive-deps): React Hook useCallback has unnecessary dependency: t[0m
+[2026-12-08T09:47:44.345Z]      ╭─[[38;2;92;157;255;1msrc/app/dashboard/audit-logs/page.tsx[0m:118:6]
+[2026-12-08T09:47:44.345Z]  [2m117[0m │     }
+[2026-12-08T09:47:44.345Z]  [2m118[0m │   }, [t]);
+[2026-12-08T09:47:44.345Z]      · [38;2;246;87;248m     ───[0m
+[2026-12-08T09:47:44.345Z]  [2m119[0m │ 
+[2026-12-08T09:47:44.345Z]      ╰────
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  help: [0mEither include it or remove the dependency array.
+[2026-12-08T09:47:44.345Z] 
+[2026-12-08T09:47:44.345Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(exhaustive-effect-dependencies): Found extra effect dependencies[0m
+[2026-12-08T09:47:44.345Z]     ╭─[[38;2;92;157;255;1msrc/features/settings/automation-settings.tsx[0m:75:7]
+[2026-12-08T09:47:44.345Z]  [2m74[0m │     };
+[2026-12-08T09:47:44.345Z]  [2m75[0m │   }, [reloadKey]);
+[2026-12-08T09:47:44.345Z]     · [38;2;246;87;248m      ────┬────[0m
+[2026-12-08T09:47:44.345Z]     ·           [38;2;246;87;248m╰── [38;2;246;87;248mUnnecessary dependency `reloadKey`[0m[0m
+[2026-12-08T09:47:44.345Z]  [2m76[0m │ 
+[2026-12-08T09:47:44.345Z]     ╰────
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  help: [0mExtra dependencies can cause an effect to fire more often than it should, resulting in performance problems such as excessive renders and side effects
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  note: [0mReact Compiler skipped optimizing this component or hook. Additional guidance: https://react.dev/reference/eslint-plugin-react-hooks/lints/exhaustive-deps
+[2026-12-08T09:47:44.345Z] 
+[2026-12-08T09:47:44.345Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1mreact(no-unstable-nested-components): Do not define components during render.[0m
+[2026-12-08T09:47:44.345Z]     ╭─[[38;2;92;157;255;1msrc/components/kbar/render-result.tsx[0m:18:17]
+[2026-12-08T09:47:44.345Z]  [2m17[0m │           items={results}
+[2026-12-08T09:47:44.345Z]  [2m18[0m │ [38;2;246;87;248m╭[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m       onRender={({ item, active }) =>
+[2026-12-08T09:47:44.345Z]  [2m19[0m │ [38;2;246;87;248m│[0m           typeof item === 'string' ? (
+[2026-12-08T09:47:44.345Z]  [2m20[0m │ [38;2;246;87;248m│[0m             <div className='text-muted-foreground px-4 pt-3 pb-1 text-xs font-medium tracking-wider uppercase'>
+[2026-12-08T09:47:44.345Z]  [2m21[0m │ [38;2;246;87;248m│[0m               {item}
+[2026-12-08T09:47:44.345Z]  [2m22[0m │ [38;2;246;87;248m│[0m             </div>
+[2026-12-08T09:47:44.345Z]  [2m23[0m │ [38;2;246;87;248m│[0m           ) : (
+[2026-12-08T09:47:44.345Z]  [2m24[0m │ [38;2;246;87;248m│[0m             <ResultItem action={item} active={active} currentRootActionId={rootActionId ?? ''} />
+[2026-12-08T09:47:44.345Z]  [2m25[0m │ [38;2;246;87;248m╰[0m[38;2;246;87;248m─[0m[38;2;246;87;248m▶[0m         )
+[2026-12-08T09:47:44.345Z]  [2m26[0m │           }
+[2026-12-08T09:47:44.345Z]     ╰────
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  help: [0mMove this component definition out of the parent component `RenderResults` and pass data as props. If you want to allow component creation in props, set `allowAsProps` option to true.
+[2026-12-08T09:47:44.345Z] 
+[2026-12-08T09:47:44.345Z]   [38;2;244;191;117;1m⚠[0m [38;2;244;191;117;1municorn(consistent-function-scoping): Function `gb` does not capture any variables from its parent scope[0m
+[2026-12-08T09:47:44.345Z]     ╭─[[38;2;92;157;255;1msrc/app/dashboard/platform/page.tsx[0m:35:25]
+[2026-12-08T09:47:44.345Z]  [2m34[0m │ 
+[2026-12-08T09:47:44.345Z]  [2m35[0m │ export default function PlatformPage() {
+[2026-12-08T09:47:44.345Z]     · [38;2;246;87;248m                        ──────┬─────[0m
+[2026-12-08T09:47:44.345Z]     ·                               [38;2;246;87;248m╰── [38;2;246;87;248mOuter scope where this function is defined[0m[0m
+[2026-12-08T09:47:44.345Z]  [2m36[0m │   const { t } = useI18n();
+[2026-12-08T09:47:44.345Z]     ╰────
+[2026-12-08T09:47:44.345Z]      ╭─[[38;2;92;157;255;1msrc/app/dashboard/platform/page.tsx[0m:130:9]
+[2026-12-08T09:47:44.345Z]  [2m129[0m │ 
+[2026-12-08T09:47:44.345Z]  [2m130[0m │   const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+[2026-12-08T09:47:44.345Z]      · [38;2;30;201;212m        ─┬[0m
+[2026-12-08T09:47:44.345Z]      ·          [38;2;30;201;212m╰── [38;2;30;201;212mThis function does not use any variables from the parent function[0m[0m
+[2026-12-08T09:47:44.345Z]  [2m131[0m │ 
+[2026-12-08T09:47:44.345Z]      ╰────
+[2026-12-08T09:47:44.345Z] [38;2;106;159;181m  help: [0mMove `gb` to the outer scope to avoid recreating it on every call.
+[2026-12-08T09:47:44.345Z] 
+[2026-12-08T09:47:44.345Z] Found 15 warnings and 0 errors.
+[2026-12-08T09:47:44.345Z] Finished in 646ms on 337 files with 234 rules using 8 threads.
+[2026-12-08T09:47:44.345Z] $ oxlint --type-aware -A all -D typescript/no-deprecated --ignore-pattern 'src/components/ui/**' --ignore-pattern 'src/components/data-table/**' --ignore-pattern 'src/hooks/use-data-table.ts' src
+[2026-12-08T09:47:47.588Z] Found 0 warnings and 0 errors.
+[2026-12-08T09:47:47.588Z] Finished in 2.5s on 253 files with 4 rules using 8 threads.
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Frontend: production build)
+[Pipeline] dir
+[2026-12-08T09:47:47.766Z] Running in C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:47:48.089Z] 
+[2026-12-08T09:47:48.089Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend>bun run build 
+[2026-12-08T09:47:48.089Z] $ next build
+[2026-12-08T09:47:48.642Z] ▲ Next.js 16.4.6 (Turbopack)
+[2026-12-08T09:47:48.893Z] ✓ Running next.config.ts took 437ms
+[2026-12-08T09:47:49.144Z] - Experiments (use with caution):
+[2026-12-08T09:47:49.144Z]   · clientTraceMetadata
+[2026-12-08T09:47:49.144Z]   · optimizePackageImports
+[2026-12-08T09:47:49.144Z] 
+[2026-12-08T09:47:49.144Z]   Creating an optimized production build ...
+[2026-12-08T09:47:51.636Z] ✓ Compiled successfully in 2.5s
+[2026-12-08T09:47:51.636Z]   Running next.config.js provided runAfterProductionCompile ...
+[2026-12-08T09:47:51.888Z] [@sentry/nextjs - After Production Compile] Warning: No auth token provided. Will not create release. Please set the `authToken` option. You can find information on how to generate a Sentry auth token here: https://docs.sentry.io/api/auth/
+[2026-12-08T09:47:51.888Z] ✓ Completed runAfterProductionCompile in 226ms
+[2026-12-08T09:47:51.888Z]   Running TypeScript ...
+[2026-12-08T09:47:53.235Z]   Finished TypeScript in 1021ms ...
+[2026-12-08T09:47:53.235Z]   Collecting page data using 7 workers ...
+[2026-12-08T09:47:54.155Z]   Generating static pages using 7 workers (0/36) ...
+[2026-12-08T09:47:54.707Z]   Generating static pages using 7 workers (9/36) 
+[2026-12-08T09:47:54.707Z]   Generating static pages using 7 workers (18/36) 
+[2026-12-08T09:47:54.707Z]   Generating static pages using 7 workers (27/36) 
+[2026-12-08T09:47:54.958Z] ✓ Generating static pages using 7 workers (36/36) in 701ms
+[2026-12-08T09:47:54.958Z] Turbopack build encountered 1 warning:
+[2026-12-08T09:47:54.958Z] ./
+[2026-12-08T09:47:54.958Z] Warning: Failed to find font override values for font `Google Sans Flex`
+[2026-12-08T09:47:54.958Z] Skipping generating a fallback font.
+[2026-12-08T09:47:54.958Z] 
+[2026-12-08T09:47:54.958Z] 
+[2026-12-08T09:47:54.958Z]   Finalizing page optimization ...
+[2026-12-08T09:47:54.958Z] 
+[2026-12-08T09:47:54.958Z] Route (app)
+[2026-12-08T09:47:54.958Z] ┌ ƒ /
+[2026-12-08T09:47:54.958Z] ├ ƒ /_not-found
+[2026-12-08T09:47:54.958Z] ├ ƒ /api/auth/oauth
+[2026-12-08T09:47:54.958Z] ├ ƒ /api/auth/refresh
+[2026-12-08T09:47:54.958Z] ├ ƒ /api/backend/[...path]
+[2026-12-08T09:47:54.958Z] ├ ƒ /api/health
+[2026-12-08T09:47:54.958Z] ├ ƒ /auth/callback
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/audit-logs
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/connectors
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/evidence
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/findings
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/mcp-tokens
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/notifications
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/overview
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/platform
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/policy-gates
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/profile/[[...profile]]
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/runs
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/scan-runs
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/services
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/settings
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/supply-chain
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/trash
+[2026-12-08T09:47:54.958Z] ├ ƒ /dashboard/workspaces
+[2026-12-08T09:47:54.958Z] ├ ○ /docs
+[2026-12-08T09:47:54.958Z] ├   /docs/[slug]
+[2026-12-08T09:47:54.958Z] │ ├ ● /docs/introduction
+[2026-12-08T09:47:54.958Z] │ ├ ● /docs/connect-coding-agent
+[2026-12-08T09:47:54.958Z] │ ├ ● /docs/ci-policy-gate
+[2026-12-08T09:47:54.958Z] │ └ ● [+3 more paths]
+[2026-12-08T09:47:54.958Z] ├ ƒ /llms.txt
+[2026-12-08T09:47:54.958Z] ├ ƒ /login
+[2026-12-08T09:47:54.958Z] ├ ƒ /register
+[2026-12-08T09:47:54.958Z] ├ ƒ /setup
+[2026-12-08T09:47:54.958Z] ├ ƒ /skill.md
+[2026-12-08T09:47:54.958Z] └ ƒ /status
+[2026-12-08T09:47:54.958Z] 
+[2026-12-08T09:47:54.958Z] 
+[2026-12-08T09:47:54.958Z] ƒ Proxy (Middleware)
+[2026-12-08T09:47:54.958Z] 
+[2026-12-08T09:47:54.958Z] ○  (Static)   prerendered as static content
+[2026-12-08T09:47:54.958Z] ●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+[2026-12-08T09:47:54.958Z] ƒ  (Dynamic)  server-rendered on demand
+[2026-12-08T09:47:54.958Z] 
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (i18n audit)
+[Pipeline] dir
+[2026-12-08T09:47:55.136Z] Running in C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:47:55.463Z] 
+[2026-12-08T09:47:55.463Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci\frontend>node scripts/i18n-audit.mjs 
+[2026-12-08T09:47:55.463Z] auth            en=  63 id=  63
+[2026-12-08T09:47:55.463Z]    ~ 9 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] core            en= 224 id= 224
+[2026-12-08T09:47:55.463Z]    ~ 39 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] flex            en= 450 id= 450
+[2026-12-08T09:47:55.463Z]    ~ 50 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] landingExtras   en= 171 id= 171
+[2026-12-08T09:47:55.463Z]    ~ 23 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] misc            en=  62 id=  62
+[2026-12-08T09:47:55.463Z]    ~ 8 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] pagesA          en= 111 id= 111
+[2026-12-08T09:47:55.463Z]    ~ 30 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] pagesB          en=  99 id=  99
+[2026-12-08T09:47:55.463Z]    ~ 31 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] pagesC          en= 170 id= 170
+[2026-12-08T09:47:55.463Z]    ~ 30 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] pagesD          en= 320 id= 320
+[2026-12-08T09:47:55.463Z]    ~ 31 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] shell           en=  89 id=  89
+[2026-12-08T09:47:55.463Z]    ~ 3 values identical in EN/ID (review if intentional)
+[2026-12-08T09:47:55.463Z] 
+[2026-12-08T09:47:55.463Z] keys: 1759 | blocking issues: 0
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Secret scan)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] bat
+[2026-12-08T09:47:55.939Z] 
+[2026-12-08T09:47:55.939Z] C:\ProgramData\Jenkins\.jenkins\workspace\devsecops-hub-ci>node scripts/secret_scan.mjs 
+[2026-12-08T09:47:55.939Z] secret_scan_failed
+[2026-12-08T09:47:55.939Z] scripts/demo_bad_secret.txt:2:AWS_ACCESS_KEY_ID=AKIA[REDACTED-DEMO-EXAMPLE]
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (SAST: Semgrep)
+Stage "SAST: Semgrep" skipped due to earlier failure(s)
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Container: build backend)
+Stage "Container: build backend" skipped due to earlier failure(s)
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Container: Trivy scan & SBOM)
+Stage "Container: Trivy scan & SBOM" skipped due to earlier failure(s)
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Release: migration & artifact gate)
+Stage "Release: migration & artifact gate" skipped due to earlier failure(s)
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Release: smoke test (when target set))
+Stage "Release: smoke test (when target set)" skipped due to earlier failure(s)
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (SCA → SARIF)
+Stage "SCA → SARIF" skipped due to earlier failure(s)
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (SARIF gate push (optional))
+Stage "SARIF gate push (optional)" skipped due to earlier failure(s)
+[Pipeline] getContext
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Declarative: Post Actions)
+[Pipeline] archiveArtifacts
+[2026-12-08T09:47:56.738Z] Archiving artifacts
+[Pipeline] echo
+[2026-12-08T09:47:56.773Z] Gates failed: see the archived log and junit report.
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] }
+[Pipeline] // timeout
+[Pipeline] }
+[Pipeline] // timestamps
+[Pipeline] }
+[Pipeline] // withEnv
+[Pipeline] }
+[Pipeline] // withEnv
+[Pipeline] }
+[Pipeline] // node
+[Pipeline] End of Pipeline
+ERROR: script returned exit code 1
+Finished: FAILURE

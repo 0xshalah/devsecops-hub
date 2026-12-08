@@ -26,6 +26,28 @@ bash scripts/deploy_release.sh --env production --action promote --target-url ht
 
 Every deploy, promote, and rollback is recorded via `POST /api/v1/platform/deployments` (and `POST /api/v1/platform/deployments/rollback`) with `actor`, `git_sha`, `environment`, `smoke_passed`, and measured `duration_seconds`.
 
+## Local container staging deploy & rollback (`compose.staging.yml`)
+
+Do not use `compose.prod.yml` for local staging (it requires `.env.prod` and `Caddyfile`). Use `compose.staging.yml` with a local-only `.env.staging` (ignored by `.gitignore`):
+
+```bash
+export IMAGE_TAG=$(git rev-parse --short HEAD)
+docker build -t "devsecops-hub-backend:${IMAGE_TAG}" backend
+docker build -t "devsecops-hub-frontend:${IMAGE_TAG}" frontend
+docker compose -f compose.staging.yml up -d --wait
+docker compose -f compose.staging.yml ps
+FRONTEND_URL=http://127.0.0.1:3010 bash scripts/smoke_test.sh http://127.0.0.1:8010
+curl -fsS http://127.0.0.1:3010/status >/dev/null
+```
+
+To roll back to a previous known-good container image tag (real image switch, not a JSON pointer):
+
+```bash
+export IMAGE_TAG=<previous_short_sha>
+docker compose -f compose.staging.yml up -d --wait
+FRONTEND_URL=http://127.0.0.1:3010 bash scripts/smoke_test.sh http://127.0.0.1:8010
+```
+
 ## One-command rollback
 
 ```bash

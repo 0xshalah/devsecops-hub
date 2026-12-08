@@ -1,0 +1,7 @@
+﻿=== Staging smoke test (IMAGE_TAG=c99a745) ===
+Timestamp UTC: 2026-12-08T12.24.20Z
+Backend Image ID: sha256:5445f2c26cb2fa20abaa4cecaae4f9ba6f9d67ca499af447a8f34aadc3e8e791
+Frontend Image ID: sha256:7de52f2f0f6df4669ec869b96f8a64748289df0267912cdcd0649502c59920b5
+smoke_ok base=http://127.0.0.1:8010 frontend=http://127.0.0.1:3010
+GET /api/v1/status -> {"status":"ok","service":"devsecops-hub","version":"0.2.0","uptime_seconds":7722.64,"maintenance":false,"components":{"database":"up"}}
+GET http://127.0.0.1:3010/status -> HTTP 200
