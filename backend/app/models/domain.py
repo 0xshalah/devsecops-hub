@@ -837,3 +837,25 @@ class WebhookOutboxDelivery(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
+
+
+class DeploymentRecord(Base):
+    __tablename__ = "deployment_records"
+    __table_args__ = (Index("idx_deployment_records_ws_env_created", "workspace_id", "environment", "created_at"),)
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    environment: Mapped[str] = mapped_column(Text, nullable=False)
+    git_sha: Mapped[str] = mapped_column(Text, nullable=False)
+    image_digest: Mapped[str | None] = mapped_column(Text, nullable=True)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, default="succeeded", nullable=False)
+    smoke_passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    duration_seconds: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    previous_deployment_id: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    actor_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

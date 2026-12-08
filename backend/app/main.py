@@ -43,6 +43,7 @@ from app.routes.observability import router as observability_router
 from app.routes.platform import router as platform_router
 from app.routes.profile import router as profile_router
 from app.routes.records import router as records_router
+from app.routes.release_ops import router as release_ops_router
 from app.routes.roles import router as roles_router
 from app.routes.sbom import router as sbom_router
 from app.routes.scim import router as scim_router
@@ -107,6 +108,7 @@ app.include_router(views_router)
 app.include_router(notifiers_router)
 app.include_router(observability_router)
 app.include_router(platform_router)
+app.include_router(release_ops_router)
 app.include_router(records_router)
 app.include_router(roles_router)
 app.include_router(webhook_deliveries_router)

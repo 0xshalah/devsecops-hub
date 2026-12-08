@@ -49,6 +49,7 @@ This inventory maps every persisted table and storage surface in DevSecOps Hub t
 | `legal_holds` | Governance | Confidential | Indefinite while active; 7 years post-release record | Legal obligation | `workspace_id` |
 | `audit_logs` | Security & Compliance | Restricted-PII | 365 days minimum immutable log (excluded from Trash) | Legal obligation / Security | `workspace_id` |
 | `background_jobs` | Platform Core | Confidential | 30 days succeeded/DLQ artifacts; purged on workspace delete | Contract performance | `workspace_id` |
+| `deployment_records` | Release Engineering | Internal | 365 days deployment and rollback audit history | Legal obligation / Security | `workspace_id` |
 | `threat_intel_cache` | Threat Intel | Public | Refreshed daily (24 hours TTL; EPSS / CISA KEV public feeds) | Legitimate interest | Global reference |
 | `auth.users` | InsForge Auth | Restricted-PII | Life of user account; purged upon DSAR/account deletion completion | Contract performance | External auth schema |
 | `realtime.*` | InsForge Realtime | Internal | Transient pub/sub state (< 24 hours) | Contract performance | External realtime schema |

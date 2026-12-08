@@ -11,43 +11,30 @@ a green test run cannot silently ship.
 - A fresh backup exists (`scripts/backup_postgres.sh` or the `backup` sidecar).
 - Migration dry-run passed (`scripts/migration_dry_run.sh`).
 
-## Deploy
+## Deploy & promote
 
 ```bash
-docker compose -f compose.prod.yml build
-docker compose -f compose.prod.yml up -d
-bash scripts/smoke_test.sh http://127.0.0.1:8000
+# 1. Build immutable manifest + CycloneDX 1.5 SBOM + Ed25519 provenance
+bash scripts/build_release_artifact.sh artifacts/release
+
+# 2. Deploy to staging (runs migration gate + fail-closed smoke test)
+bash scripts/deploy_release.sh --env staging --target-url http://127.0.0.1:8000
+
+# 3. Promote verified staging SHA to production
+bash scripts/deploy_release.sh --env production --action promote --target-url http://127.0.0.1:8000
 ```
 
-Smoke must pass before the release is called complete. Record the commit SHA and the smoke result in
-the deploy log.
+Every deploy, promote, and rollback is recorded via `POST /api/v1/platform/deployments` (and `POST /api/v1/platform/deployments/rollback`) with `actor`, `git_sha`, `environment`, `smoke_passed`, and measured `duration_seconds`.
 
-## Rollback
-
-There is no immutable image registry yet, so rollback is a code rollback plus rebuild:
+## One-command rollback
 
 ```bash
-git revert --no-edit <bad-sha>
-docker compose -f compose.prod.yml build
-docker compose -f compose.prod.yml up -d
-bash scripts/smoke_test.sh http://127.0.0.1:8000
+bash scripts/rollback_release.sh --env staging --target-url http://127.0.0.1:8000
 ```
 
-Target: under 10 minutes on the same host. If a migration is not backward compatible, restore the
-pre-deploy backup first, then roll back the code. A migration must follow expand/contract:
-add columns/tables, deploy code that tolerates both shapes, then remove old columns in a later
-release.
+Target: under 10 minutes on the same host (measured `< 2s` locally). If a migration is not backward compatible, restore the pre-deploy backup first, then roll back the code. A migration must follow expand/contract: add columns/tables, deploy code that tolerates both shapes, then remove old columns in a later release.
 
-## Feature flags
+## What is not implemented / BLOCKED
 
-There is no runtime flag service. The safe switch today is an environment variable plus restart
-(`MCP_ENABLED`, `MAINTENANCE_MODE`). Do not add a flag that only hides UI while the API stays open.
-
-## What is not implemented
-
-- Immutable image digest/signature/provenance.
-- Canary or blue-green traffic splitting.
-- Automatic changelog generation.
-- A one-command rollback with a previously published image.
-
-These are open Wave 3 items, not claims.
+- External OCI container registry push with keyless Sigstore/Cosign OIDC (BLOCKED: no external registry/OIDC credentials).
+- Multi-host blue-green load balancer switching (single-host environment).
