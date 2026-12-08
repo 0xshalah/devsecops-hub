@@ -26,6 +26,7 @@ from app.routes.account import router as account_router
 from app.routes.auth import router as auth_router
 from app.routes.ci import router as ci_router
 from app.routes.config_portability import router as config_router
+from app.routes.dsar import router as dsar_router
 from app.routes.automation import router as automation_router
 from app.routes.evidence import router as evidence_router
 from app.routes.findings import router as findings_router
@@ -109,6 +110,7 @@ app.include_router(webhooks_router)
 app.include_router(workspaces_router)
 app.include_router(account_router)
 app.include_router(config_router)
+app.include_router(dsar_router)
 app.include_router(automation_router)
 app.add_middleware(
     CORSMiddleware,
