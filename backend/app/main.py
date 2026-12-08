@@ -30,6 +30,7 @@ from app.routes.config_portability import router as config_router
 from app.routes.dsar import router as dsar_router
 from app.routes.automation import router as automation_router
 from app.routes.evidence import router as evidence_router
+from app.routes.feature_flags import router as feature_flags_router
 from app.routes.findings import router as findings_router
 from app.routes.governance import router as governance_router
 from app.routes.jobs import router as jobs_router
@@ -109,6 +110,7 @@ app.include_router(notifiers_router)
 app.include_router(observability_router)
 app.include_router(platform_router)
 app.include_router(release_ops_router)
+app.include_router(feature_flags_router)
 app.include_router(records_router)
 app.include_router(roles_router)
 app.include_router(webhook_deliveries_router)
