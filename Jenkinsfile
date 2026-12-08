@@ -42,7 +42,7 @@ pipeline {
           }
           env.GIT_SHA = (isUnix() ? sh(script: 'git rev-parse --short HEAD', returnStdout: true) : bat(script: '@git rev-parse --short HEAD', returnStdout: true)).trim()
           echo "Resolved GIT_SHA=${env.GIT_SHA}"
-          runCmd('git log -1 --pretty=format:%h %s')
+          runCmd('git log -1 --oneline')
         }
       }
     }
