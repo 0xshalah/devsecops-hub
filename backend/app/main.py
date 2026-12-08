@@ -48,6 +48,7 @@ from app.routes.scim import router as scim_router
 from app.routes.services import router as services_router
 from app.routes.service_accounts import router as service_accounts_router
 from app.routes.settings_connectors import router as settings_connectors_router
+from app.routes.webhook_deliveries import router as webhook_deliveries_router
 from app.routes.webhooks import claim_webhook_delivery_db, router as webhooks_router
 from app.routes.workspaces import router as workspaces_router
 from app.models.domain import Workspace
@@ -106,6 +107,7 @@ app.include_router(observability_router)
 app.include_router(platform_router)
 app.include_router(records_router)
 app.include_router(roles_router)
+app.include_router(webhook_deliveries_router)
 app.include_router(webhooks_router)
 app.include_router(workspaces_router)
 app.include_router(account_router)

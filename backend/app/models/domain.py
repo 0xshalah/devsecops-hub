@@ -803,3 +803,33 @@ class BreakGlassGrant(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class WebhookOutboxDelivery(Base):
+    __tablename__ = "webhook_outbox_deliveries"
+    __table_args__ = (
+        Index("idx_webhook_outbox_ws_status", "workspace_id", "status", "next_attempt_at"),
+        Index("idx_webhook_outbox_ws_created", "workspace_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    connector_id: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    direction: Mapped[str] = mapped_column(Text, default="outbound", nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    target_url: Mapped[str] = mapped_column(Text, nullable=False)
+    payload_json: Mapped[dict] = mapped_column(JSONBType, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(Text, default="queued", nullable=False)
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    last_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )

@@ -39,6 +39,7 @@ This inventory maps every persisted table and storage surface in DevSecOps Hub t
 | `service_ci_targets` | Integrations | Internal | Life of parent service/connector (cascade) | Contract performance | `workspace_id` |
 | `ci_build_triggers` | Integrations | Confidential | 90 days operational history | Contract performance | `workspace_id` |
 | `webhook_deliveries` | Integrations | Internal | 1-24 hours replay-dedup TTL (`expires_at`) | Security / Legitimate interest | Global delivery ID |
+| `webhook_outbox_deliveries` | Integrations | Confidential | 30 days delivered/DLQ history; purged on workspace delete | Contract performance | `workspace_id` |
 | `notification_channels` | Notifications | Restricted-Secret | Life of channel + 30 days Trash grace (AES-256-GCM encrypted) | Contract performance | `workspace_id` |
 | `in_app_notifications` | Notifications | Internal | 90 days rolling window | Contract performance | `workspace_id` |
 | `saved_views` | Triage UX | Internal | Life of workspace + 30 days Trash grace | Contract performance | `workspace_id` |
