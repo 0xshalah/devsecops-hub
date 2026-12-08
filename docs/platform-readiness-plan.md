@@ -652,3 +652,13 @@ from `234` to `261` passing tests with `0` failures.
 |---|---|---:|---:|---|---|---|
 | 1 | Observability & incident response | 2/10 | 8/10 | `docs/evidence/waves/O1.md`, `O2.md`, `O3.md`, `O4.md` | `#88`–`#91` SUCCESS | Persistent production Prometheus/Alertmanager & external receiver, Grafana UI screenshot, OTLP cross-process export, second-person runbook walkthrough (BLOCKED: single operator), external synthetic probe |
 | 2 | Backup, DR, migration safety | 2/10 | 8/10 | `docs/evidence/waves/D1.md`, `D2.md`, `D3.md`, `D4.md` | `#92`–`#95` SUCCESS | Continuous WAL/PITR & off-site backup storage, production `.env.prod` sidecar run, full multi-host network failover (BLOCKED: single host), live InsForge bucket (BLOCKED: no `INSFORGE_SERVICE_KEY`), self-service tenant restore UI |
+
+## 23. Wave 2 close-out status (2026-12-08)
+
+All twelve Wave 2 batches (`P1`–`P4`, `I1`–`I4`, `G1`–`G4`) are implemented, applied to local `dsh-pg` with verified rollbacks, evidenced under `docs/evidence/waves/`, and green on Jenkins (`#96`, `#98`–`#108`). Backend suite increased from `261` to `288` passing tests with `0` failures.
+
+| # | Sector | Score before | Score after | Evidence | Jenkins CI | Remaining gaps / BLOCKED |
+|---|---|---:|---:|---|---|---|
+| 3 | Performance & scalability | 4/10 | 8/10 | `docs/evidence/waves/P1.md`, `P2.md`, `P3.md`, `P4.md` | `#96`, `#98`–`#100` SUCCESS | Distributed Redis/Postgres rate-limit backing and multi-replica worker load test (BLOCKED: single host); `aislop` CLI not installed locally (limits enforced manually + `oxlint`/`tsc`) |
+| 4 | Enterprise identity & access | 5/10 | 8/10 | `docs/evidence/waves/I1.md`, `I2.md`, `I3.md`, `I4.md` | `#101`–`#104` SUCCESS | Live external Okta / Entra ID SAML/SCIM push tenant integration (BLOCKED: no paid external IdP); dedicated frontend management pages for custom roles / MFA / SCIM |
+| 5 | Data governance & privacy | 3/10 | 8/10 | `docs/evidence/waves/G1.md`, `G2.md`, `G3.md`, `G4.md` | `#105`–`#108` SUCCESS | Multi-region SaaS customer region selector (BLOCKED: single Postgres cluster); live InsForge `auth.users` hard-delete webhook hook (external to local test environment) |
