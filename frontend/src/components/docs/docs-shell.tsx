@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   IconArrowLeft,
@@ -9,15 +9,18 @@ import {
   IconCheck,
   IconCopy,
   IconExternalLink,
+  IconHash,
   IconMenu2,
   IconShieldLock,
-  IconTerminal2,
-  IconX
+  IconTerminal2
 } from '@tabler/icons-react';
 import { useI18n } from '@/components/i18n/locale-provider';
 import { LocaleToggle } from '@/components/i18n/locale-toggle';
 import { ConnectCodingAgentCard } from '@/components/mcp/connect-coding-agent-card';
 import { DocsMarkdownBlocks } from '@/components/docs/docs-markdown';
+import { DocsMobileDrawer } from '@/components/docs/docs-mobile-drawer';
+import { DocsSearch } from '@/components/docs/docs-search';
+import { DocsToc } from '@/components/docs/docs-toc';
 import {
   buildDocPageMarkdown,
   getDocsPages,
@@ -71,7 +74,11 @@ export function DocsShell({
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [pageCopied, setPageCopied] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
+  function closeMobileNav() {
+    setMobileNavOpen(false);
+  }
   const groupedNav = groupDocsPages(pages);
 
   function handleCopyPage() {
@@ -82,7 +89,7 @@ export function DocsShell({
   }
 
   const sidebarContent = (
-    <div className='space-y-6'>
+    <nav aria-label={t('docs.nav.label')} className='space-y-6'>
       {groupedNav.map((grp) => (
         <div key={grp.group} className='space-y-1.5'>
           <div className='px-2.5 font-mono text-[10px] font-medium tracking-[0.16em] text-zinc-500 uppercase'>
@@ -95,7 +102,7 @@ export function DocsShell({
                 <li key={item.slug}>
                   <Link
                     href={`/docs/${item.slug}`}
-                    onClick={() => setMobileNavOpen(false)}
+                    onClick={closeMobileNav}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
                       'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:outline-none',
@@ -123,7 +130,7 @@ export function DocsShell({
               href='/skill.md'
               target='_blank'
               rel='noopener noreferrer'
-              className='flex items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-amber-200'
+              className='flex items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-amber-200 focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:outline-none'
             >
               <span>/skill.md</span>
               <IconExternalLink className='h-3.5 w-3.5 text-zinc-500' aria-hidden='true' />
@@ -134,7 +141,7 @@ export function DocsShell({
               href='/llms.txt'
               target='_blank'
               rel='noopener noreferrer'
-              className='flex items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-amber-200'
+              className='flex items-center justify-between rounded-lg px-2.5 py-2 font-mono text-xs text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-amber-200 focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:outline-none'
             >
               <span>/llms.txt</span>
               <IconExternalLink className='h-3.5 w-3.5 text-zinc-500' aria-hidden='true' />
@@ -142,7 +149,7 @@ export function DocsShell({
           </li>
         </ul>
       </div>
-    </div>
+    </nav>
   );
 
   return (
@@ -154,34 +161,35 @@ export function DocsShell({
         {t('docs.skipToContent')}
       </a>
 
-      <header className='sticky top-0 z-40 border-b border-white/[0.07] bg-[#07090D]/85 backdrop-blur-xl'>
+      <header className='sticky top-0 z-40 border-b border-white/[0.07] bg-[#07090D]/90 backdrop-blur-xl'>
         <div className='mx-auto flex h-15 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6'>
           <div className='flex min-w-0 items-center gap-2 sm:gap-3'>
             <button
+              ref={menuTriggerRef}
               type='button'
               aria-label={mobileNavOpen ? t('docs.nav.closeMenu') : t('docs.nav.openMenu')}
               aria-expanded={mobileNavOpen}
+              data-testid='docs-mobile-menu-trigger'
               onClick={() => setMobileNavOpen((v) => !v)}
-              className='inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-200 focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:outline-none lg:hidden'
+              className='inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-200 focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:outline-none lg:hidden'
             >
-              {mobileNavOpen ? (
-                <IconX className='h-4 w-4' aria-hidden='true' />
-              ) : (
-                <IconMenu2 className='h-4 w-4' aria-hidden='true' />
-              )}
+              <IconMenu2 className='h-4 w-4' aria-hidden='true' />
             </button>
-            <Link href='/' className='flex min-w-0 items-center gap-2'>
+            <Link
+              href='/'
+              className='flex min-w-0 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:outline-none'
+            >
               <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300/30 bg-amber-300/10 text-amber-200'>
                 <IconShieldLock className='h-4 w-4' aria-hidden='true' />
               </span>
-              <span className='truncate text-sm font-semibold tracking-tight text-zinc-50'>
+              <span className='hidden truncate text-sm font-semibold tracking-tight text-zinc-50 min-[420px]:inline'>
                 DevSecOps Hub
               </span>
             </Link>
             <span className='hidden text-zinc-600 sm:inline'>/</span>
             <Link
               href='/docs'
-              className='hidden items-center gap-1.5 font-mono text-xs text-zinc-400 hover:text-zinc-100 sm:inline-flex'
+              className='hidden items-center gap-1.5 rounded font-mono text-xs text-zinc-400 hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:outline-none sm:inline-flex'
             >
               <IconBook className='h-3.5 w-3.5 text-amber-200/80' aria-hidden='true' />
               <span>{t('docs.brand.docs')}</span>
@@ -189,9 +197,10 @@ export function DocsShell({
           </div>
 
           <div className='flex shrink-0 items-center gap-1.5 sm:gap-2'>
+            <DocsSearch pages={pages} />
             <LocaleToggle
               variant='landing'
-              className='h-8 min-w-[56px] justify-center rounded-lg px-2 text-xs'
+              className='h-8 min-w-[54px] justify-center rounded-lg px-2 text-xs'
             />
             <button
               type='button'
@@ -203,12 +212,12 @@ export function DocsShell({
               {pageCopied ? (
                 <>
                   <IconCheck className='h-3.5 w-3.5 text-emerald-400' aria-hidden='true' />
-                  <span className='hidden sm:inline'>{t('docs.header.copied')}</span>
+                  <span className='hidden md:inline'>{t('docs.header.copied')}</span>
                 </>
               ) : (
                 <>
                   <IconCopy className='h-3.5 w-3.5' aria-hidden='true' />
-                  <span className='hidden sm:inline'>{t('docs.header.copyPage')}</span>
+                  <span className='hidden md:inline'>{t('docs.header.copyPage')}</span>
                 </>
               )}
             </button>
@@ -221,22 +230,20 @@ export function DocsShell({
             </Link>
           </div>
         </div>
-
-        {mobileNavOpen && (
-          <div className='max-h-[75vh] overflow-y-auto border-t border-white/[0.07] bg-[#07090D] px-4 py-5 lg:hidden'>
-            {sidebarContent}
-          </div>
-        )}
       </header>
 
+      <DocsMobileDrawer open={mobileNavOpen} onClose={closeMobileNav} triggerRef={menuTriggerRef}>
+        {sidebarContent}
+      </DocsMobileDrawer>
+
       <div className='mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_220px]'>
-        <aside aria-label={t('docs.nav.label')} className='hidden lg:block'>
+        <aside className='hidden lg:block'>
           <div className='sticky top-22 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2'>
             {sidebarContent}
           </div>
         </aside>
 
-        <main id='docs-main-content' className='min-w-0 space-y-8 pb-16'>
+        <main id='docs-main-content' tabIndex={-1} className='min-w-0 space-y-8 pb-16 outline-none'>
           <div className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/20 bg-amber-300/[0.05] px-4 py-2.5 text-xs text-zinc-200'>
             <div className='flex items-start gap-2 sm:items-center'>
               <IconTerminal2 className='mt-0.5 h-4 w-4 shrink-0 text-amber-200 sm:mt-0' aria-hidden='true' />
@@ -270,6 +277,7 @@ export function DocsShell({
                 {t(GROUP_KEYS[activePage.group])}
               </span>
               <span
+                data-testid='docs-status-badge'
                 className={cn(
                   'rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase',
                   STATUS_BADGE_CLASSES[activePage.status]
@@ -277,7 +285,10 @@ export function DocsShell({
               >
                 {t(STATUS_KEYS[activePage.status])}
               </span>
-              <span className='font-mono text-[10px] text-zinc-400'>
+              <span
+                data-testid='docs-verified-commit'
+                className='font-mono text-[10px] text-zinc-400'
+              >
                 {t('docs.meta.verified')}: {activePage.lastVerifiedCommit}
               </span>
             </div>
@@ -295,6 +306,19 @@ export function DocsShell({
                 {t('docs.meta.audience')}: {activePage.audience}
               </span>
             </div>
+            {activePage.evidence.length > 0 && (
+              <div className='flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[11px] text-zinc-400'>
+                <span>{t('docs.meta.evidence')}:</span>
+                {activePage.evidence.map((ev) => (
+                  <code
+                    key={ev}
+                    className='rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] break-all text-zinc-300'
+                  >
+                    {ev}
+                  </code>
+                ))}
+              </div>
+            )}
           </div>
 
           {activePage.showAgentCard && (
@@ -304,8 +328,15 @@ export function DocsShell({
           <div className='space-y-10'>
             {activePage.subsections.map((sub) => (
               <section key={sub.id} id={sub.id} className='scroll-mt-24 space-y-4'>
-                <h2 className='text-lg font-semibold tracking-tight text-zinc-50 sm:text-xl'>
-                  {sub.heading}
+                <h2 className='group flex items-center gap-2 text-lg font-semibold tracking-tight text-zinc-50 sm:text-xl'>
+                  <span>{sub.heading}</span>
+                  <a
+                    href={`#${sub.id}`}
+                    aria-label={`${t('docs.anchor.copyLink')}: ${sub.heading}`}
+                    className='inline-flex items-center rounded p-1 text-zinc-500 opacity-60 transition-opacity hover:text-amber-200 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-amber-300/80 focus-visible:outline-none group-hover:opacity-100'
+                  >
+                    <IconHash className='h-4 w-4' aria-hidden='true' />
+                  </a>
                 </h2>
                 <DocsMarkdownBlocks
                   subsectionId={sub.id}
@@ -355,25 +386,7 @@ export function DocsShell({
           </div>
         </main>
 
-        <aside aria-label={t('docs.toc.aria')} className='hidden xl:block'>
-          <div className='sticky top-22 space-y-3 border-l border-white/[0.07] pl-4'>
-            <div className='font-mono text-[10px] font-medium tracking-[0.16em] text-zinc-500 uppercase'>
-              {t('docs.toc.title')}
-            </div>
-            <ul className='space-y-2 text-xs'>
-              {activePage.subsections.map((sub) => (
-                <li key={sub.id}>
-                  <a
-                    href={`#${sub.id}`}
-                    className='block text-zinc-400 transition-colors hover:text-amber-200'
-                  >
-                    {sub.heading}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
+        <DocsToc subsections={activePage.subsections} />
       </div>
     </div>
   );
