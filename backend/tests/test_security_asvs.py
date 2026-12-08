@@ -948,7 +948,7 @@ class TestASVSCryptoMaskingAndWebhookReplay:
             content=raw_body,
             headers={
                 **base_headers,
-                "X-DSH-Signature": valid_sig[:-2] + "00",
+                "X-DSH-Signature": valid_sig[:-2] + ("ff" if valid_sig.endswith("00") else "00"),
                 "X-DSH-Timestamp": str(now_ts),
                 "X-DSH-Delivery-Id": "deliv-bad-sig",
             },
