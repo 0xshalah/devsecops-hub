@@ -1,36 +1,39 @@
-# Threat model: the five paths that carry risk
+# Formal STRIDE Threat Model — DevSecOps Hub
 
-This is a working threat model, not a certification. Every row names the control and the test or
-file that proves it.
+This threat model covers the core data flows, trust boundaries, concrete mitigations, automated verification tests, and residual risks of DevSecOps Hub. It is continuously cross-checked in CI by `backend/tests/test_security_docs_mapping.py`.
 
-| Flow | Threat | Control | Evidence |
-|---|---|---|---|
-| Browser session | Stolen cookie or XSS reads a token | HttpOnly cookies, same-site policy, CSP, no token in `localStorage` | `backend/app/core/auth.py`, frontend middleware, `tests/test_security_asvs.py` |
-| API authorization | BOLA/BFLA: object or function access across roles/tenants | `require_permission`, workspace-scoped queries, 404 on cross-tenant lookups | `backend/tests/test_rbac_matrix.py`, `test_tenant_isolation.py` |
-| SARIF ingest | Oversized or forged payload; replay | Size cap, HMAC signature, timestamp window, delivery dedup | `backend/tests/test_ingest_and_workspace_contracts.py`, `test_security_asvs.py` |
-| Connector egress | SSRF to metadata or internal services | URL validation, private-host allowlist, timeouts, no redirects | `backend/app/core/ssrf.py`, `test_connector_security.py` |
-| MCP / agent | Token scope escape, destructive action, data exfiltration | Deny-by-default scopes, approval gate, kill switch, audit | `backend/app/core/rbac.py`, `MCP_ENABLED`, `test_platform_controls.py` |
-| Storage | Object overwrite or cross-tenant key access | Server-side service key, workspace-prefixed keys, checksummed backup | `backend/app/services/storage_service.py`, `scripts/backup_storage.py` |
-| Automation / purge | Irreversible action without dual control | Owner-only purge, legal hold, approval request, audit log | `backend/tests/test_automation.py`, `test_platform_controls.py` |
+## Architecture & Trust Boundaries
 
-## Trust boundaries
+1. **TB-1 (Browser <-> Next.js Edge/BFF)**: HttpOnly `SameSite` session cookies only; browser JavaScript never receives InsForge service keys, JWT secrets, or encrypted connector tokens. Strict CSP and open-redirect sanitization (`sanitizeNextPath`).
+2. **TB-2 (Next.js BFF <-> FastAPI Control Plane)**: Internal network hop; `X-Request-Id` and `traceparent` are observability correlation metadata, never authorization inputs.
+3. **TB-3 (FastAPI <-> PostgreSQL)**: Workspace-scoped queries on every tenant table (verified by `backend/tests/test_tenant_tables.py` and `backend/tests/test_tenant_isolation.py`); migration-managed RLS revokes direct PostgREST/anon client writes.
+4. **TB-4 (FastAPI <-> Private Object Storage)**: Server-side service key only; workspace-prefixed object keys with traversal sanitization (`build_sarif_object_key`) and SHA-256 checksum verification.
+5. **TB-5 (FastAPI <-> External CI / Notifier Endpoints)**: Tenant-encrypted credentials (AES-256-GCM with workspace+connector AAD), SSRF destination validator (`backend/app/core/ssrf.py`) with DNS pinning, permanent metadata CIDR blocking, zero redirect following, and per-provider sliding-window rate limits.
+6. **TB-6 (AI Coding Agents / MCP Clients <-> FastAPI)**: Thin-wrapper `mcp/server.py` forwarding scoped `Bearer dsh_mcp_...` tokens; zero direct database access, kill switch (`MCP_ENABLED`), and risk-acceptance/false-positive segregation of duties.
 
-1. Browser to Next.js: session cookie only; the browser never receives InsForge service keys.
-2. Next.js to FastAPI: same internal network; `X-Request-Id` and `Server-Timing` are observability,
-   not authorization.
-3. FastAPI to Postgres: one role; tenant isolation is enforced in queries, not by database RLS.
-4. FastAPI to InsForge Storage: service key; connector credentials are encrypted at rest.
-5. FastAPI to Jenkins: per-connector token; egress is allowlisted.
+## STRIDE Flow Matrix
 
-## Known residual risks
+| # | Flow | STRIDE Threats | Controls Implemented | Verification Tests |
+|---|---|---|---|---|
+| 1 | Browser auth, MFA & step-up | **S**poofing, **E**levation | Argon2 password hashing (`MIN_PASSWORD_LENGTH=12`), HttpOnly cookies, rotating refresh token reuse detection, RFC 6238 TOTP MFA + single-use recovery codes + step-up header (`X-Step-Up-Required`) on sensitive owner mutations, idle session timeout, device revocation | `test_setup_once_register_disabled_and_httponly_cookie_login`, `test_refresh_rotation_reuse_detection_and_logout`, `test_mfa_enroll_login_challenge_recovery_code_once_and_step_up`, `test_session_device_list_revoke_one_revoke_all_and_idle_timeout` |
+| 2 | API authorization, custom roles & ABAC | **E**levation, **I**nformation disclosure (BOLA/BFLA) | Central `require_permission` / `require_any_permission`, `OWNER_ONLY_PERMISSIONS` ceiling (`403`), ABAC `conditions_json`, workspace-scoped queries returning `404` (never `403`) on cross-tenant IDs, last-owner guard | `test_endpoint_permission_matrix`, `test_custom_role_owner_ceiling_and_explicit_permission_matrix`, `test_cross_tenant_resource_access_returns_404_not_403`, `test_last_owner_guard_blocks_self_demotion_and_removal` |
+| 3 | Enterprise SCIM 2.0 & SSO enforcement | **S**poofing, **E**levation, **R**epudiation | Hashed `dsh_scim_...` bearer tokens scoped to workspace, SCIM user deprovisioning immediately revokes active sessions, `sso_enforced` blocks local password login (`403`), full audit logging | `test_scim_user_and_group_lifecycle_and_deprovision_revokes_sessions`, `test_workspace_sso_enforcement_rejects_local_password_login` |
+| 4 | Service accounts & break-glass | **E**levation, **R**epudiation | Scoped `dsh_sa_...` tokens with expiry and rotation; break-glass owner elevation requires dual-control `ApprovalRequest` approval, time-bounded expiry, and revocable restoration of `previous_role` | `test_service_account_scope_expiry_rotation_and_tenant_isolation`, `test_break_glass_requires_approval_is_audited_and_revocable` |
+| 5 | SARIF & SBOM ingestion | **T**ampering, **D**oS, **R**epudiation | Payload byte caps (`25 MiB`), HMAC-SHA256 webhook verification with timestamp skew window, DB replay deduplication (`409`), scanner name path-traversal validation, 4-tuple idempotent `ScanRun` ingestion | `test_ingest_sarif_enforces_payload_size_limit`, `test_ingest_sarif_rejects_traversal_scanner_names`, `test_ci_webhook_hmac_signature_timestamp_skew_and_replay_protection`, `test_github_and_gitlab_inbound_webhooks_ingest_and_reject_replay` |
+| 6 | Connector egress, secret rotation & webhook DLQ | **S**SRF, **I**nformation disclosure, **D**oS | `validate_connector_url` + `safe_request` (blocks 169.254.169.254, obfuscated IPs, DNS rebinding, 3xx redirects), AES-256-GCM at-rest encryption, dual-secret grace window rotation + instant revocation, webhook outbox retry/DLQ + replay, per-provider rate limit (`429`) | `test_ssrf_blocks_metadata_private_obfuscated_and_non_https`, `test_ssrf_safe_request_blocks_3xx_redirect_to_metadata`, `test_connector_secret_rotation_grace_period_expiry_revocation_and_audit`, `test_webhook_delivery_retries_into_dlq_replays_and_audits`, `test_connector_health_slo_metrics_and_per_provider_rate_limit` |
+| 7 | MCP / AI coding agents | **E**levation, **T**ampering, **I**nformation disclosure | Thin HTTP wrapper (`mcp/server.py`), scoped `dsh_mcp_...` tokens (`mcp:read`, `mcp:trigger`, `mcp:triage_propose`), `risk_accepted`/`false_positive` forbidden for agents, global `MCP_ENABLED` kill switch, cross-tenant `404` | `test_mcp_token_lifecycle_scopes_revocation_and_expiry`, `test_mcp_kill_switch_revokes_token_access`, `test_cross_tenant_mcp_token_and_notifier_return_404` |
+| 8 | Storage, retention, legal hold & DSAR | **I**nformation disclosure, **T**ampering, **R**epudiation | Workspace-prefixed gzipped SARIF keys, `Content-Disposition: attachment` + `X-Content-Type-Options: nosniff`, legal holds override both manual purge and automatic SARIF retention cleanup, DSAR user/tenant export and delete with SHA-256 deletion certificates | `test_sarif_download_sets_safe_headers_and_logs_audit`, `test_cross_tenant_sarif_download_blocked_without_storage_read`, `test_legal_hold_blocks_automatic_sarif_retention_and_trash_auto_purge_until_released`, `test_dsar_export_and_delete_per_user_and_tenant_with_certificate_and_isolation` |
+| 9 | Logging, exports & notifications (PII) | **I**nformation disclosure | Centralized `redact_pii` wired across `JsonLogFormatter`, Markdown/PDF evidence exports (`sanitize_text`), Slack/Discord/WhatsApp notifiers, and in-app notifications; CSV/Markdown formula neutralization | `test_json_log_formatter_redacts_pii_from_logs`, `test_evidence_export_and_notifications_redact_known_pii`, `test_access_log_excludes_sarif_body` |
+| 10 | Release pipeline & runtime flags | **T**ampering, **E**levation | Checksummed idempotent migrations + rollback pairs (`release_migration_gate.py`), CycloneDX 1.5 app SBOM + SLSA v1.0 provenance + Ed25519 signature verification (`verify_release_artifact.py`), staging-before-production promote guard, server-side feature flag `403` enforcement | `test_build_and_verify_release_artifact_and_reject_tamper`, `test_release_migration_gate_passes_clean_repo_and_fails_on_broken_migration`, `test_staging_deploy_promote_guard_one_command_rollback_and_audit`, `test_feature_flag_canary_10_to_100_api_enforcement_and_isolation` |
 
-- No MFA or step-up authentication yet.
-- No SCIM; deprovisioning is removal from the workspace membership table, not an IdP push.
-- Object storage backup has not been exercised against a live bucket.
-- No external pen test or DAST in this environment.
-- Database RLS is not used; a query that forgets `workspace_id` is a bug, not a database error.
+## Known Residual Risks
 
-## Review trigger
+- **External IdP / SaaS OAuth**: Live Okta / Entra ID SAML/SCIM push and live GitHub App / GitLab OAuth cloud flows are not exercised against paid external tenants in this local environment.
+- **Live Object Storage Bucket**: Backup/restore of SARIF object storage is verified against a local stub adapter; live InsForge storage bucket execution requires `INSFORGE_SERVICE_KEY`.
+- **External Penetration Test**: Local automated DAST/fuzz checks cover common web/API attack classes (S3), but an independent third-party penetration test remains open until commissioned.
+- **Application-Enforced Tenant Scoping**: Backend queries connect via one database role and rely on mandatory `workspace_id` predicates (guarded in CI by `test_tenant_tables.py` and `test_tenant_isolation.py`) rather than per-request Postgres `SET LOCAL` RLS sessions.
+- **External OCI Registry Signing**: Artifact provenance is verified locally with Ed25519; keyless Sigstore/Cosign OIDC pushing to an external registry requires external registry credentials.
 
-Revisit after any new route that accepts an ID, any new external connector, or any change to
-`get_context_permissions`.
+## Review Trigger
+
+Re-review and update this document after any new route accepting a resource identifier, any new external integration/connector, any change to `backend/app/core/rbac.py` or `backend/app/core/auth.py`, or any new trust boundary.
