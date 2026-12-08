@@ -567,6 +567,58 @@ async def _resolve_mcp_token_context(request: Request, raw_token: str) -> AuthCo
         )
 
 
+async def _resolve_service_account_context(request: Request, raw_token: str) -> AuthContext:
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.core.database import get_engine
+    from app.models.domain import ServiceAccount, Workspace
+
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now = utcnow()
+    session_factory = async_sessionmaker(get_engine(), expire_on_commit=False)
+    async with session_factory() as db:
+        sa = (
+            await db.execute(select(ServiceAccount).where(ServiceAccount.token_hash == token_hash))
+        ).scalar_one_or_none()
+        if sa is None or sa.revoked_at is not None:
+            raise HTTPException(status_code=401, detail="Invalid or revoked service account token")
+        exp = sa.expires_at if sa.expires_at.tzinfo else sa.expires_at.replace(tzinfo=timezone.utc)
+        if exp <= now:
+            raise HTTPException(status_code=401, detail="Service account token expired")
+        ws_row = await db.get(Workspace, sa.workspace_id)
+        if ws_row is None:
+            raise HTTPException(status_code=401, detail="Workspace not found for service account")
+        sa.last_used_at = now
+        await db.commit()
+        scopes = frozenset(str(s) for s in (sa.scopes_json or []))
+        actor_label = f"service_account:{sa.name}"
+        user = UserRecord(id=sa.id, email=actor_label, full_name=actor_label, password_hash="")
+        ws = WorkspaceRecord(id=ws_row.id, name=ws_row.name, slug=ws_row.slug, mode=ws_row.mode)
+        ua = request.headers.get("user-agent", "service-account")[:256]
+        ip = (request.client.host if request.client else "127.0.0.1")[:64]
+        ses = SessionRecord(
+            id=f"sa_{sa.id[:12]}",
+            user_id=user.id,
+            active_workspace_id=ws.id,
+            refresh_token_hash="",
+            token_family_id="service_account",
+            user_agent=ua,
+            ip_address=ip,
+            expires_at=exp,
+            last_seen_at=now,
+            created_at=now,
+        )
+        return AuthContext(
+            user=user,
+            session=ses,
+            workspace=ws,
+            role="service_account",
+            workspaces=[{"id": ws.id, "name": ws.name, "slug": ws.slug, "mode": ws.mode, "role": "service_account"}],
+            auth_provider="service_account",
+            custom_permissions=scopes,
+        )
+
+
 async def _resolve_active_workspace(request: Request) -> AuthContext:
     bearer = _extract_bearer_token(request)
     if bearer is not None:
@@ -574,6 +626,8 @@ async def _resolve_active_workspace(request: Request) -> AuthContext:
             if not settings.mcp_enabled:
                 raise HTTPException(status_code=403, detail="MCP access is disabled by the operator")
             return await _resolve_mcp_token_context(request, bearer)
+        if bearer.startswith("dsh_sa_"):
+            return await _resolve_service_account_context(request, bearer)
         return await _resolve_insforge_context(request, bearer)
 
     token = request.cookies.get(ACCESS_COOKIE)
@@ -581,8 +635,13 @@ async def _resolve_active_workspace(request: Request) -> AuthContext:
         raise HTTPException(status_code=401, detail="Authentication required")
     claims = decode_access_token(token)
     ses = auth_store.sessions.get(str(claims["sid"]))
-    if ses is None or ses.revoked_at is not None or ses.expires_at <= utcnow():
+    now = utcnow()
+    if ses is None or ses.revoked_at is not None or ses.expires_at <= now:
         raise HTTPException(status_code=401, detail="Session revoked or expired")
+    idle_limit = int(settings.session_idle_timeout_minutes) * 60
+    if idle_limit > 0 and (now - ses.last_seen_at).total_seconds() > idle_limit:
+        ses.revoked_at = now
+        raise HTTPException(status_code=401, detail="Session expired due to inactivity")
     user = auth_store.users.get(str(claims["sub"]))
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="User inactive or missing")
@@ -591,7 +650,7 @@ async def _resolve_active_workspace(request: Request) -> AuthContext:
     ws = auth_store.workspaces.get(ws_id)
     if mem is None or ws is None:
         raise HTTPException(status_code=403, detail="Workspace access revoked")
-    ses.last_seen_at = utcnow()
+    ses.last_seen_at = now
     return AuthContext(user=user, session=ses, workspace=ws, role=mem.role)
 
 
@@ -623,7 +682,11 @@ async def _attach_custom_role(ctx: AuthContext) -> AuthContext:
 async def get_active_workspace(request: Request) -> AuthContext:
     ctx = await _resolve_active_workspace(request)
     ctx = await _attach_custom_role(ctx)
-    actor_type = "mcp" if ctx.auth_provider == "mcp_token" else "human"
+    actor_type = (
+        "mcp"
+        if ctx.auth_provider == "mcp_token"
+        else ("service_account" if ctx.auth_provider == "service_account" else "human")
+    )
     bind_auth(request, ctx.workspace_id, actor_type)
     token_id = ctx.user.id if ctx.auth_provider in ("mcp_token", "service_account") else None
     decision = enforce_api_rate_limit(workspace_id=ctx.workspace_id, token_id=token_id)

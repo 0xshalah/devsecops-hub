@@ -1,8 +1,9 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.config import settings
 from app.core.rbac import Permission, require_permission
 from app.core.auth import (
     AuthContext,
@@ -72,25 +73,64 @@ async def change_password(
     return {"status": "password_updated", "revoked_other_sessions": revoked_others}
 
 
+def _device_label(ua: str) -> str:
+    low = (ua or "").lower()
+    if "chrome" in low or "edg" in low:
+        return "Desktop Browser (Chromium)"
+    if "firefox" in low:
+        return "Desktop Browser (Firefox)"
+    if "safari" in low and "chrome" not in low:
+        return "Browser (Safari)"
+    if "curl" in low or "python" in low or "httpx" in low:
+        return "CLI / API Client"
+    return "Web Client"
+
+
 @router.get("/sessions")
 async def list_sessions(ctx: AuthContext = Depends(require_permission(Permission.PROFILE_SELF))) -> dict[str, Any]:
     now = utcnow()
     items = []
     for ses in auth_store.sessions.values():
         if ses.user_id == ctx.user.id and ses.revoked_at is None and ses.expires_at > now:
+            idle_seconds = max(0, int((now - ses.last_seen_at).total_seconds()))
             items.append(
                 {
                     "id": ses.id,
                     "user_agent": ses.user_agent,
+                    "device_label": _device_label(ses.user_agent),
                     "ip_address": ses.ip_address,
                     "active_workspace_id": ses.active_workspace_id,
                     "last_seen_at": ses.last_seen_at.isoformat(),
+                    "idle_seconds": idle_seconds,
                     "created_at": ses.created_at.isoformat(),
                     "is_current": ses.id == ctx.session.id,
                 }
             )
     items.sort(key=lambda s: (not s["is_current"], s["last_seen_at"]), reverse=False)
-    return {"items": items}
+    return {"items": items, "idle_timeout_minutes": settings.session_idle_timeout_minutes}
+
+
+@router.delete("/sessions")
+async def revoke_all_sessions(
+    keep_current: bool = Query(default=False),
+    ctx: AuthContext = Depends(require_permission(Permission.PROFILE_SELF)),
+) -> dict[str, Any]:
+    now = utcnow()
+    revoked = 0
+    for ses in auth_store.sessions.values():
+        if ses.user_id == ctx.user.id and ses.revoked_at is None:
+            if keep_current and ses.id == ctx.session.id:
+                continue
+            ses.revoked_at = now
+            revoked += 1
+    auth_store.log_audit(
+        workspace_id=ctx.workspace_id,
+        action="sessions_revoked_all",
+        user=ctx.user,
+        target_id=ctx.user.id,
+        metadata={"revoked": revoked, "keep_current": keep_current},
+    )
+    return {"status": "revoked", "revoked_count": revoked, "keep_current": keep_current}
 
 
 @router.delete("/sessions/{session_id}")

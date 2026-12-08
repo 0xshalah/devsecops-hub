@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     allow_self_signup: bool = False
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
+    session_idle_timeout_minutes: int = 480
     login_rate_limit_attempts: int = 5
     login_rate_limit_window_seconds: int = 300
     api_rate_limit_enabled: bool = True

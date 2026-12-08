@@ -45,6 +45,7 @@ from app.routes.roles import router as roles_router
 from app.routes.sbom import router as sbom_router
 from app.routes.scim import router as scim_router
 from app.routes.services import router as services_router
+from app.routes.service_accounts import router as service_accounts_router
 from app.routes.settings_connectors import router as settings_connectors_router
 from app.routes.webhooks import claim_webhook_delivery_db, router as webhooks_router
 from app.routes.workspaces import router as workspaces_router
@@ -92,6 +93,7 @@ app.include_router(jobs_router)
 app.include_router(sbom_router)
 app.include_router(scim_router)
 app.include_router(services_router)
+app.include_router(service_accounts_router)
 app.include_router(attestations_router)
 app.include_router(evidence_router)
 app.include_router(mcp_tokens_router)
