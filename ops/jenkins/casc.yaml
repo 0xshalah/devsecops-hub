@@ -1,0 +1,18 @@
+jenkins:
+  systemMessage: "DevSecOps Hub Local Demo Jenkins (JCasC pre-configured — localhost demo only, never reuse credentials in production)"
+  numExecutors: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER:-admin}"
+          name: "DevSecOps Demo Admin"
+          password: "${JENKINS_ADMIN_PASSWORD:-devsecops-local-demo}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+unclassified:
+  location:
+    url: "${JENKINS_PUBLIC_URL:-http://localhost:8080/}"

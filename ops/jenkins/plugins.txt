@@ -1,0 +1,9 @@
+workflow-aggregator
+git
+junit
+timestamper
+configuration-as-code
+job-dsl
+pipeline-stage-view
+credentials-binding
+ws-cleanup
