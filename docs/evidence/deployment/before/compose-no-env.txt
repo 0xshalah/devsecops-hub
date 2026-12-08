@@ -1,0 +1,11 @@
+﻿=== Baseline docker compose config without .env (exit=1) ===
+docker : env file C:\Users\Administrator\AppData\Local\Temp\dsh_e0_before_9c4cb9b8256743baaf170fe91b16db63\.env not fou
+nd: GetFileAttributesEx C:\Users\Administrator\AppData\Local\Temp\dsh_e0_before_9c4cb9b8256743baaf170fe91b16db63\.env: 
+The system cannot find the file specified.
+At line:6 char:11
++ $cfgOut = docker compose config 2>&1 | Out-String
++           ~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (env file C:\Use...file specified.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
