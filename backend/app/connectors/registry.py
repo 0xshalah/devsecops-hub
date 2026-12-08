@@ -7,6 +7,7 @@ from typing import Any
 from app.connectors.github_actions import GitHubActionsConfig, GitHubActionsConnector
 from app.connectors.gitlab_ci import GitLabCIConfig, GitLabCIConnector, ProviderDomainError, map_http_error
 from app.connectors.jenkins import JenkinsConnector
+from app.connectors.sandbox import SandboxConnector, SandboxConnectorConfig
 from app.core.ssrf import ResolverFn, _default_resolver
 
 CONTRACT_VERSION = "v1"
@@ -50,6 +51,13 @@ def build_provider_adapter(
             base_url=str(config.get("base_url") or ""),
             username=str(config.get("username") or ""),
             api_token=str(config.get("api_token") or config.get("token") or ""),
+        )
+    if key == "sandbox":
+        return SandboxConnector(
+            SandboxConnectorConfig(
+                display_name=str(config.get("display_name") or "Local Sandbox CI"),
+                workspace_id=config.get("workspace_id"),
+            )
         )
     raise ProviderDomainError("unsupported_provider", key or "unknown", f"Unsupported CI provider: {provider}")
 

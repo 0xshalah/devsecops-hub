@@ -111,3 +111,34 @@ def enforce_api_rate_limit(
             },
         )
     return tenant_decision
+
+
+def enforce_provider_rate_limit(
+    *,
+    workspace_id: str,
+    provider: str,
+    limit_override: int | None = None,
+) -> RateLimitDecision | None:
+    if not settings.api_rate_limit_enabled:
+        return None
+    normalized = (provider or "unknown").strip().lower()
+    limit = int(limit_override or settings.provider_rate_limit_requests)
+    window = max(1, int(settings.provider_rate_limit_window_seconds))
+    decision = api_rate_limiter.check(
+        scope="provider",
+        key=f"{workspace_id}:{normalized}",
+        limit=limit,
+        window_seconds=window,
+    )
+    if not decision.allowed:
+        inc_counter("rate_limit_rejections_total", scope="provider", provider=normalized)
+        raise HTTPException(
+            status_code=429,
+            detail=f"Provider '{normalized}' rate limit exceeded",
+            headers={
+                "Retry-After": str(decision.retry_after_seconds),
+                "X-RateLimit-Limit": str(decision.limit),
+                "X-RateLimit-Remaining": "0",
+            },
+        )
+    return decision

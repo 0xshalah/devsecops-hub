@@ -11,7 +11,9 @@ from fastapi import HTTPException
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.connectors.sandbox import SandboxConnector, SandboxConnectorConfig
 from app.core.crypto import mask_secret
+from app.core.rate_limit import enforce_provider_rate_limit
 from app.core.ssrf import SSRFBlockedError, safe_request
 from app.models.domain import CIConnection
 from app.services.audit_service import append_audit_log
@@ -229,24 +231,30 @@ async def test_connector_health(
     timeout_seconds: float = HEALTH_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     row = await get_connector_or_404(db, workspace_id, connector_id)
+    enforce_provider_rate_limit(workspace_id=workspace_id, provider=row.provider)
     ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
     allowlist = list(ws_settings.allow_private_connector_hosts or [])
 
-    try:
-        resp = await safe_request(
-            "GET",
-            row.base_url,
-            allow_private_hosts=allowlist,
-            timeout=timeout_seconds,
-        )
-        if resp.status_code in {401, 403}:
-            health_status, err_msg = "auth_error", f"Authentication failed (HTTP {resp.status_code})"
-        elif 200 <= resp.status_code < 400:
-            health_status, err_msg = "healthy", None
-        else:
-            health_status, err_msg = "degraded", f"Upstream returned HTTP {resp.status_code}"
-    except Exception as exc:
-        health_status, err_msg = sanitize_connector_error(exc)
+    if row.provider == "sandbox":
+        sbx = SandboxConnector(SandboxConnectorConfig(display_name=row.display_name, workspace_id=workspace_id))
+        sbx_res = await sbx.test_connection()
+        health_status, err_msg = str(sbx_res.get("status") or "healthy"), None
+    else:
+        try:
+            resp = await safe_request(
+                "GET",
+                row.base_url,
+                allow_private_hosts=allowlist,
+                timeout=timeout_seconds,
+            )
+            if resp.status_code in {401, 403}:
+                health_status, err_msg = "auth_error", f"Authentication failed (HTTP {resp.status_code})"
+            elif 200 <= resp.status_code < 400:
+                health_status, err_msg = "healthy", None
+            else:
+                health_status, err_msg = "degraded", f"Upstream returned HTTP {resp.status_code}"
+        except Exception as exc:
+            health_status, err_msg = sanitize_connector_error(exc)
 
     now = utcnow()
     row.last_health_status = health_status

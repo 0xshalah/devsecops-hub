@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     api_rate_limit_enabled: bool = True
     tenant_rate_limit_requests: int = 1200
     token_rate_limit_requests: int = 300
+    provider_rate_limit_requests: int = 120
+    provider_rate_limit_window_seconds: int = 60
     api_rate_limit_window_seconds: int = 60
     max_in_flight_requests: int = 256
     allow_private_connector_hosts: str = ""

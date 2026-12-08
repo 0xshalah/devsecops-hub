@@ -84,7 +84,7 @@ class SettingsResetRequest(BaseModel):
 
 class ConnectorCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["jenkins", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy"]
+    provider: Literal["jenkins", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy", "sandbox"]
     name: str = Field(min_length=1, max_length=120)
     base_url: str = Field(min_length=1, max_length=512)
     api_token: str = Field(default="", max_length=512)
@@ -98,7 +98,7 @@ class ConnectorCreateRequest(BaseModel):
 
 class ConnectorProbeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["jenkins", "github_actions", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy"]
+    provider: Literal["jenkins", "github_actions", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy", "sandbox"]
     base_url: str = Field(min_length=1, max_length=512)
     api_token: str = Field(default="", max_length=512)
     connector_id: str | None = Field(default=None, max_length=64)
@@ -209,7 +209,7 @@ async def reset_settings_defaults(
 @router.get("/connectors")
 async def list_connectors(
     health: Literal["healthy", "degraded", "auth_error", "unreachable", "unknown"] | None = Query(default=None),
-    provider: Literal["jenkins", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy"] | None = Query(default=None),
+    provider: Literal["jenkins", "github", "gitlab", "sarif", "sonarqube", "snyk", "trivy", "sandbox"] | None = Query(default=None),
     q: str | None = Query(default=None, max_length=200),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=50, ge=1, le=200),
