@@ -15,51 +15,30 @@ import {
   IconX
 } from '@tabler/icons-react';
 import { ConnectCodingAgentCard } from '@/components/mcp/connect-coding-agent-card';
+import { DocsMarkdownBlocks } from '@/components/docs/docs-markdown';
 import {
   buildDocPageMarkdown,
-  getDocsSections,
-  type DocCodeBlock,
-  type DocSection
+  getDocsPages,
+  groupDocsPages,
+  type DocGroup,
+  type DocPageData,
+  type DocStatus
 } from '@/lib/docs-content';
 import { cn } from '@/lib/utils';
 
-function CodeBlockCard({ block }: { block: DocCodeBlock }) {
-  const [copied, setCopied] = useState(false);
+const GROUP_LABELS: Record<DocGroup, string> = {
+  core: 'Core',
+  platform: 'Platform',
+  operations: 'Operations',
+  capstone: 'Capstone'
+};
 
-  function handleCopy() {
-    void navigator.clipboard.writeText(block.code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-
-  return (
-    <div className='my-4 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B0E14]'>
-      <div className='flex items-center justify-between gap-2 border-b border-white/[0.07] bg-white/[0.02] px-3.5 py-2'>
-        <span className='font-mono text-[11px] text-zinc-400'>{block.label}</span>
-        <button
-          type='button'
-          onClick={handleCopy}
-          className='inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-zinc-300 transition-colors hover:border-amber-300/40 hover:text-amber-200'
-        >
-          {copied ? (
-            <>
-              <IconCheck className='h-3 w-3 text-emerald-400' />
-              <span>Copied!</span>
-            </>
-          ) : (
-            <>
-              <IconCopy className='h-3 w-3' />
-              <span>Copy</span>
-            </>
-          )}
-        </button>
-      </div>
-      <pre className='overflow-x-auto p-4 font-mono text-xs leading-relaxed text-zinc-200'>
-        <code>{block.code}</code>
-      </pre>
-    </div>
-  );
-}
+const STATUS_BADGE_CLASSES: Record<DocStatus, string> = {
+  implemented: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200',
+  local: 'border-sky-400/30 bg-sky-400/10 text-sky-200',
+  partial: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
+  blocked: 'border-rose-400/30 bg-rose-400/10 text-rose-200'
+};
 
 export function DocsShell({
   activeSlug,
@@ -70,34 +49,22 @@ export function DocsShell({
   origin: string;
   isAuthenticated: boolean;
 }) {
-  const sections = getDocsSections(origin);
+  const pages = getDocsPages('en', origin);
   const activeIndex = Math.max(
     0,
-    sections.findIndex((s) => s.slug === activeSlug)
+    pages.findIndex((p) => p.slug === activeSlug)
   );
-  const activeSection: DocSection = sections[activeIndex] ?? sections[0];
-  const prevSection = activeIndex > 0 ? sections[activeIndex - 1] : null;
-  const nextSection = activeIndex < sections.length - 1 ? sections[activeIndex + 1] : null;
+  const activePage: DocPageData = pages[activeIndex] ?? pages[0];
+  const prevPage = activeIndex > 0 ? pages[activeIndex - 1] : null;
+  const nextPage = activeIndex < pages.length - 1 ? pages[activeIndex + 1] : null;
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [pageCopied, setPageCopied] = useState(false);
 
-  const groupOrder = [
-    'Getting Started',
-    'Connect Coding Agent (MCP)',
-    'CI/CD Security Gate',
-    'SBOM & Cosign',
-    'RBAC & Evidence'
-  ];
-  const groupedNav = groupOrder
-    .map((group) => ({
-      group,
-      items: sections.filter((s) => s.group === group)
-    }))
-    .filter((g) => g.items.length > 0);
+  const groupedNav = groupDocsPages(pages);
 
   function handleCopyPage() {
-    const md = buildDocPageMarkdown(activeSection, origin);
+    const md = buildDocPageMarkdown(activePage, origin);
     void navigator.clipboard.writeText(md);
     setPageCopied(true);
     setTimeout(() => setPageCopied(false), 2000);
@@ -108,11 +75,11 @@ export function DocsShell({
       {groupedNav.map((grp) => (
         <div key={grp.group} className='space-y-1.5'>
           <div className='px-2.5 font-mono text-[10px] font-medium tracking-[0.16em] text-zinc-500 uppercase'>
-            {grp.group}
+            {GROUP_LABELS[grp.group]}
           </div>
           <ul className='space-y-0.5'>
             {grp.items.map((item) => {
-              const active = item.slug === activeSection.slug;
+              const active = item.slug === activePage.slug;
               return (
                 <li key={item.slug}>
                   <Link
@@ -120,13 +87,13 @@ export function DocsShell({
                     onClick={() => setMobileNavOpen(false)}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors',
+                      'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors',
                       active
                         ? 'border border-amber-300/25 bg-amber-300/10 text-amber-100'
                         : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                     )}
                   >
-                    <span>{item.shortTitle}</span>
+                    <span className='truncate'>{item.shortTitle}</span>
                   </Link>
                 </li>
               );
@@ -169,24 +136,23 @@ export function DocsShell({
 
   return (
     <div className='min-h-screen bg-[#07090D] text-zinc-100 selection:bg-amber-200/20 selection:text-amber-100'>
-      {/* Sticky Docs Header */}
       <header className='sticky top-0 z-40 border-b border-white/[0.07] bg-[#07090D]/85 backdrop-blur-xl'>
         <div className='mx-auto flex h-15 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6'>
-          <div className='flex items-center gap-3'>
+          <div className='flex min-w-0 items-center gap-3'>
             <button
               type='button'
               aria-label={mobileNavOpen ? 'Close documentation menu' : 'Open documentation menu'}
               aria-expanded={mobileNavOpen}
               onClick={() => setMobileNavOpen((v) => !v)}
-              className='inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-200 lg:hidden'
+              className='inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.03] text-zinc-200 lg:hidden'
             >
               {mobileNavOpen ? <IconX className='h-4 w-4' /> : <IconMenu2 className='h-4 w-4' />}
             </button>
             <Link href='/' className='flex items-center gap-2.5'>
-              <span className='flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300/30 bg-amber-300/10 text-amber-200'>
+              <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300/30 bg-amber-300/10 text-amber-200'>
                 <IconShieldLock className='h-4 w-4' />
               </span>
-              <span className='text-sm font-semibold tracking-tight text-zinc-50'>
+              <span className='truncate text-sm font-semibold tracking-tight text-zinc-50'>
                 DevSecOps Hub
               </span>
             </Link>
@@ -200,27 +166,27 @@ export function DocsShell({
             </Link>
           </div>
 
-          <div className='flex items-center gap-2'>
+          <div className='flex shrink-0 items-center gap-2'>
             <button
               type='button'
               onClick={handleCopyPage}
-              className='inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 py-1.5 font-mono text-xs text-zinc-200 transition-colors hover:border-amber-300/40 hover:text-amber-100'
+              className='inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.03] px-2.5 py-1.5 font-mono text-xs text-zinc-200 transition-colors hover:border-amber-300/40 hover:text-amber-100 sm:px-3'
             >
               {pageCopied ? (
                 <>
                   <IconCheck className='h-3.5 w-3.5 text-emerald-400' />
-                  <span>Copied!</span>
+                  <span className='hidden sm:inline'>Copied!</span>
                 </>
               ) : (
                 <>
                   <IconCopy className='h-3.5 w-3.5' />
-                  <span>Copy page</span>
+                  <span className='hidden sm:inline'>Copy page</span>
                 </>
               )}
             </button>
             <Link
               href={isAuthenticated ? '/dashboard/overview' : '/login'}
-              className='inline-flex items-center gap-1.5 rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-300/20'
+              className='inline-flex items-center gap-1.5 rounded-lg border border-amber-300/30 bg-amber-300/10 px-2.5 py-1.5 text-xs font-medium text-amber-100 transition-colors hover:bg-amber-300/20 sm:px-3'
             >
               <span>{isAuthenticated ? 'Dashboard' : 'Sign In'}</span>
               <IconArrowRight className='h-3.5 w-3.5' />
@@ -228,24 +194,21 @@ export function DocsShell({
           </div>
         </div>
 
-        {/* Mobile Drawer */}
         {mobileNavOpen && (
-          <div className='border-t border-white/[0.07] bg-[#07090D] px-4 py-5 lg:hidden'>
+          <div className='max-h-[75vh] overflow-y-auto border-t border-white/[0.07] bg-[#07090D] px-4 py-5 lg:hidden'>
             {sidebarContent}
           </div>
         )}
       </header>
 
-      {/* 3-Column Documentation Layout */}
-      <div className='mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_210px]'>
-        {/* Left Navigation Sidebar */}
+      <div className='mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_220px]'>
         <aside aria-label='Documentation navigation' className='hidden lg:block'>
-          <div className='sticky top-22'>{sidebarContent}</div>
+          <div className='sticky top-22 max-h-[calc(100vh-6rem)] overflow-y-auto pr-2'>
+            {sidebarContent}
+          </div>
         </aside>
 
-        {/* Center Content */}
-        <main className='min-w-0 space-y-8 pb-16'>
-          {/* Thin Agent-Native Banner */}
+        <main id='docs-main-content' className='min-w-0 space-y-8 pb-16'>
           <div className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/20 bg-amber-300/[0.05] px-4 py-2.5 text-xs text-zinc-200'>
             <div className='flex items-center gap-2'>
               <IconTerminal2 className='h-4 w-4 shrink-0 text-amber-200' />
@@ -273,129 +236,91 @@ export function DocsShell({
             </div>
           </div>
 
-          {/* Section Header */}
-          <div className='space-y-2 border-b border-white/[0.07] pb-6'>
-            <div className='font-mono text-[11px] tracking-[0.18em] text-amber-200/80 uppercase'>
-              {activeSection.group}
+          <div className='space-y-3 border-b border-white/[0.07] pb-6'>
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='font-mono text-[11px] tracking-[0.18em] text-amber-200/80 uppercase'>
+                {GROUP_LABELS[activePage.group]}
+              </span>
+              <span
+                className={cn(
+                  'rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase',
+                  STATUS_BADGE_CLASSES[activePage.status]
+                )}
+              >
+                {activePage.status}
+              </span>
+              <span className='font-mono text-[10px] text-zinc-500'>
+                verified {activePage.lastVerifiedCommit}
+              </span>
             </div>
             <h1 className='text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl'>
-              {activeSection.title}
+              {activePage.title}
             </h1>
             <p className='max-w-3xl text-sm leading-relaxed text-zinc-300'>
-              {activeSection.summary}
+              {activePage.summary}
             </p>
+            <div className='flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-zinc-400'>
+              <span>Owner: {activePage.owner}</span>
+              <span>Audience: {activePage.audience}</span>
+            </div>
           </div>
 
-          {/* Embedded Interactive Coding Agent Card */}
-          {activeSection.showAgentCard && (
+          {activePage.showAgentCard && (
             <ConnectCodingAgentCard origin={origin} variant='obsidian' />
           )}
 
-          {/* Subsections */}
           <div className='space-y-10'>
-            {activeSection.subsections.map((sub) => (
+            {activePage.subsections.map((sub) => (
               <section key={sub.id} id={sub.id} className='scroll-mt-24 space-y-4'>
                 <h2 className='text-lg font-semibold tracking-tight text-zinc-50 sm:text-xl'>
                   {sub.heading}
                 </h2>
-
-                {sub.paragraphs?.map((p) => (
-                  <p key={p} className='text-sm leading-relaxed text-zinc-300'>
-                    {p}
-                  </p>
-                ))}
-
-                {sub.bullets && (
-                  <ul className='space-y-2 pl-5 text-sm leading-relaxed text-zinc-300 list-disc'>
-                    {sub.bullets.map((b) => (
-                      <li key={b}>{b}</li>
-                    ))}
-                  </ul>
-                )}
-
-                {sub.table && (
-                  <div className='overflow-x-auto rounded-xl border border-white/[0.08] bg-[#0B0E14]'>
-                    <table className='w-full text-left text-xs'>
-                      <thead className='border-b border-white/[0.08] bg-white/[0.03] font-mono text-[11px] text-zinc-300 uppercase'>
-                        <tr>
-                          {sub.table.headers.map((h) => (
-                            <th key={h} className='px-3.5 py-2.5 font-medium'>
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className='divide-y divide-white/[0.06] text-zinc-300'>
-                        {sub.table.rows.map((row, idx) => (
-                          <tr key={`${sub.id}-row-${idx}`} className='hover:bg-white/[0.02]'>
-                            {row.map((cell, cIdx) => (
-                              <td
-                                key={`${sub.id}-${idx}-${cIdx}`}
-                                className={cn(
-                                  'px-3.5 py-2.5 align-top leading-relaxed',
-                                  cIdx === 0 && 'font-mono text-amber-200/90'
-                                )}
-                              >
-                                {cell}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {sub.codeBlocks?.map((block) => (
-                  <CodeBlockCard key={block.label} block={block} />
-                ))}
+                <DocsMarkdownBlocks subsectionId={sub.id} blocks={sub.blocks} />
               </section>
             ))}
           </div>
 
-          {/* Prev / Next Navigation */}
           <div className='grid gap-3 border-t border-white/[0.07] pt-6 sm:grid-cols-2'>
-            {prevSection ? (
+            {prevPage ? (
               <Link
-                href={`/docs/${prevSection.slug}`}
+                href={`/docs/${prevPage.slug}`}
                 className='group flex items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 transition-colors hover:border-amber-300/35'
               >
-                <IconArrowLeft className='h-4 w-4 text-zinc-400 group-hover:text-amber-200' />
+                <IconArrowLeft className='h-4 w-4 shrink-0 text-zinc-400 group-hover:text-amber-200' />
                 <div className='min-w-0'>
                   <div className='font-mono text-[10px] text-zinc-500 uppercase'>Previous</div>
                   <div className='truncate text-sm font-medium text-zinc-100'>
-                    {prevSection.shortTitle}
+                    {prevPage.shortTitle}
                   </div>
                 </div>
               </Link>
             ) : (
               <div />
             )}
-            {nextSection && (
+            {nextPage && (
               <Link
-                href={`/docs/${nextSection.slug}`}
+                href={`/docs/${nextPage.slug}`}
                 className='group flex items-center justify-end gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 text-right transition-colors hover:border-amber-300/35'
               >
                 <div className='min-w-0'>
                   <div className='font-mono text-[10px] text-zinc-500 uppercase'>Next</div>
                   <div className='truncate text-sm font-medium text-zinc-100'>
-                    {nextSection.shortTitle}
+                    {nextPage.shortTitle}
                   </div>
                 </div>
-                <IconArrowRight className='h-4 w-4 text-zinc-400 group-hover:text-amber-200' />
+                <IconArrowRight className='h-4 w-4 shrink-0 text-zinc-400 group-hover:text-amber-200' />
               </Link>
             )}
           </div>
         </main>
 
-        {/* Right Panel: On this page TOC */}
         <aside aria-label='On this page' className='hidden xl:block'>
           <div className='sticky top-22 space-y-3 border-l border-white/[0.07] pl-4'>
             <div className='font-mono text-[10px] font-medium tracking-[0.16em] text-zinc-500 uppercase'>
               On this page
             </div>
             <ul className='space-y-2 text-xs'>
-              {activeSection.subsections.map((sub) => (
+              {activePage.subsections.map((sub) => (
                 <li key={sub.id}>
                   <a
                     href={`#${sub.id}`}

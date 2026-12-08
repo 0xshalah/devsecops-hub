@@ -1,15 +1,14 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { DocsShell } from '@/components/docs/docs-shell';
-import { getDocsSections } from '@/lib/docs-content';
+import { getDocManifestSlugs, getDocPage } from '@/lib/docs-content';
 
-// Docs are static content: keep them prerendered even though the global 404 reads the locale cookie.
 export const dynamic = 'force-static';
 
 const DEFAULT_ORIGIN = process.env.NEXT_PUBLIC_APP_URL || 'https://devsecops-hub-beta.vercel.app';
 
 export function generateStaticParams() {
-  return getDocsSections(DEFAULT_ORIGIN).map((section) => ({ slug: section.slug }));
+  return getDocManifestSlugs().map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({
@@ -18,7 +17,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const match = getDocsSections(DEFAULT_ORIGIN).find((s) => s.slug === slug);
+  const match = getDocPage(slug, 'en', DEFAULT_ORIGIN);
   if (!match) {
     return { title: 'Documentation | DevSecOps Hub' };
   }
@@ -34,8 +33,7 @@ export default async function DocsSectionPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const sections = getDocsSections(DEFAULT_ORIGIN);
-  const matched = sections.find((s) => s.slug === slug);
+  const matched = getDocPage(slug, 'en', DEFAULT_ORIGIN);
   if (!matched) {
     notFound();
   }
