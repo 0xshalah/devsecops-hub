@@ -159,3 +159,17 @@ tests:
             exp_annotations:
               summary: "No successful PostgreSQL backup recorded in over 26 hours"
               runbook: "docs/runbooks/backup-restore.md#backup-stale"
+
+  - interval: 1m
+    input_series:
+      - series: 'job_queue_dlq_depth'
+        values: '2x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: DevSecOpsHubJobQueueDLQ
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Background jobs have landed in the dead-letter queue"
+              runbook: "docs/runbooks/performance.md#job-queue-dlq"

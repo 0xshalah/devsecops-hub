@@ -27,3 +27,10 @@ Never run `scripts/seed_100k.sql` directly against the primary `devsecops` datab
 - Automated CI guard: `backend/tests/test_query_budgets.py` executes all 19 list/overview endpoints against small (`2x`) and scaled (`10x`) workspace datasets and asserts both strict per-endpoint SELECT query budgets and exact `O(1)` constant query count (`q_count(10x) == q_count(2x)`).
 - Partial covering indexes in `migrations/20261208090000_query-plan-indexes.sql` eliminate sort / heap-recheck bottlenecks for `findings` (`idx_findings_ws_active_risk_id`), MTTR (`idx_findings_ws_resolved_mttr`), `scan_runs` (`idx_scan_runs_ws_active_started_desc`), and `sbom_documents` (`idx_sbom_documents_ws_active_created_desc`).
 - Re-run `EXPLAIN (ANALYZE, BUFFERS)` whenever adding a new filter or sort key to any list endpoint.
+
+## Job Queue DLQ
+
+- Heavy jobs (`evidence`, `archive`, `digest`, `retest`) are persisted in `background_jobs` (workspace-scoped) and enqueued asynchronously via `POST /api/v1/jobs` or `POST /api/v1/evidence/export/async` returning `202 Accepted`.
+- Workers claim due jobs with `FOR UPDATE SKIP LOCKED` on PostgreSQL via `POST /api/v1/cron/jobs`, `POST /api/v1/jobs/worker/run`, or `python scripts/job_worker.py`.
+- Each job enforces `timeout_seconds` (`asyncio.wait_for`), bounded exponential backoff between retries up to `max_attempts`, and transitions exhausted jobs to `dead_letter` (DLQ).
+- Inspect DLQ entries via `GET /api/v1/jobs?status=dead_letter`, monitor `job_queue_depth{job_type,status}` and `job_queue_dlq_depth` on `/metrics` (alert `DevSecOpsHubJobQueueDLQ`), and replay repaired jobs via `POST /api/v1/jobs/{job_id}/replay`.

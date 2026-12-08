@@ -30,6 +30,7 @@ from app.routes.automation import router as automation_router
 from app.routes.evidence import router as evidence_router
 from app.routes.findings import router as findings_router
 from app.routes.governance import router as governance_router
+from app.routes.jobs import router as jobs_router
 from app.routes.mcp_tokens import router as mcp_tokens_router
 from app.routes.metrics import router as metrics_router
 from app.routes.notifications import router as notifications_router
@@ -47,6 +48,7 @@ from app.routes.workspaces import router as workspaces_router
 from app.models.domain import Workspace
 from app.services.entitlement_service import enforce_finding_quota
 from app.services.ingest_service import ingest_sarif_run
+from app.services.job_queue_service import refresh_queue_metrics
 from app.services.jenkins_health import jenkins_health_loop, probe_interval
 from app.services.retention_service import run_sarif_retention_cleanup
 from app.services.settings_service import get_credential_cipher, get_or_create_workspace_settings
@@ -83,6 +85,7 @@ app.include_router(ci_router)
 app.include_router(findings_router)
 app.include_router(metrics_router)
 app.include_router(governance_router)
+app.include_router(jobs_router)
 app.include_router(sbom_router)
 app.include_router(services_router)
 app.include_router(attestations_router)
@@ -182,6 +185,11 @@ async def metrics_endpoint(request: Request, db: AsyncSession = Depends(get_db))
     db_ok = await check_db_health(db)
     set_gauge("db_up", 1 if db_ok else 0)
     record_pool_gauges(get_engine().pool)
+    if db_ok:
+        try:
+            await refresh_queue_metrics(db)
+        except Exception:
+            logger.debug("Queue metrics refresh skipped during /metrics scrape", exc_info=True)
     if settings.backup_status_file.strip():
         record_backup_gauges(settings.backup_status_file.strip())
     return PlainTextResponse(render_metrics(), media_type="text/plain; version=0.0.4")

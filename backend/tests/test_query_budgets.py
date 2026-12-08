@@ -228,6 +228,7 @@ LIST_ENDPOINT_BUDGETS: list[tuple[str, int]] = [
     ("/api/v1/mcp-tokens", 2),
     ("/api/v1/notifiers", 2),
     ("/api/v1/trash", 11),
+    ("/api/v1/jobs", 2),
 ]
 
 
