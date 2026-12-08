@@ -30,13 +30,13 @@ services:
       - |
         set -euo pipefail
         psql -h db -U postgres -d devsecops_staging -v ON_ERROR_STOP=1 -c "CREATE TABLE IF NOT EXISTS public.staging_schema_migrations (filename text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());"
-        for f in $(ls /migrations/*.sql | sort); do
-          base="$(basename "$f")"
-          applied="$(psql -h db -U postgres -d devsecops_staging -tAc "SELECT 1 FROM public.staging_schema_migrations WHERE filename = '$base'")"
-          if [[ "$applied" != "1" ]]; then
-            echo "Applying migration: $base"
-            psql -h db -U postgres -d devsecops_staging -v ON_ERROR_STOP=1 -f "$f"
-            psql -h db -U postgres -d devsecops_staging -v ON_ERROR_STOP=1 -c "INSERT INTO public.staging_schema_migrations (filename) VALUES ('$base');"
+        for f in $$(ls /migrations/*.sql | sort); do
+          base="$$(basename "$$f")"
+          applied="$$(psql -h db -U postgres -d devsecops_staging -tAc "SELECT 1 FROM public.staging_schema_migrations WHERE filename = '$$base'")"
+          if [[ "$$applied" != "1" ]]; then
+            echo "Applying migration: $$base"
+            psql -h db -U postgres -d devsecops_staging -v ON_ERROR_STOP=1 -f "$$f"
+            psql -h db -U postgres -d devsecops_staging -v ON_ERROR_STOP=1 -c "INSERT INTO public.staging_schema_migrations (filename) VALUES ('$$base');"
           fi
         done
         echo "staging_migrations_complete"
