@@ -21,3 +21,9 @@ bash scripts/perf_100k_bench.sh
 ```
 
 Never run `scripts/seed_100k.sql` directly against the primary `devsecops` database.
+
+## Query-Plan & N+1 Guard (P2)
+
+- Automated CI guard: `backend/tests/test_query_budgets.py` executes all 19 list/overview endpoints against small (`2x`) and scaled (`10x`) workspace datasets and asserts both strict per-endpoint SELECT query budgets and exact `O(1)` constant query count (`q_count(10x) == q_count(2x)`).
+- Partial covering indexes in `migrations/20261208090000_query-plan-indexes.sql` eliminate sort / heap-recheck bottlenecks for `findings` (`idx_findings_ws_active_risk_id`), MTTR (`idx_findings_ws_resolved_mttr`), `scan_runs` (`idx_scan_runs_ws_active_started_desc`), and `sbom_documents` (`idx_sbom_documents_ws_active_created_desc`).
+- Re-run `EXPLAIN (ANALYZE, BUFFERS)` whenever adding a new filter or sort key to any list endpoint.

@@ -114,6 +114,7 @@ async def _query_mttr(
                 percentile_cont(0.9) WITHIN GROUP (ORDER BY GREATEST(0.0, EXTRACT(EPOCH FROM (resolved_at - first_seen_at)) / 86400.0)) AS p90_d
             FROM public.findings
             WHERE workspace_id = CAST(:wid AS uuid)
+              AND deleted_at IS NULL
               AND triage_status = 'resolved'
               AND resolved_at IS NOT NULL
               AND resolved_at >= :start AND resolved_at <= :now
@@ -142,6 +143,7 @@ async def _query_mttr(
                 percentile_cont(0.9) WITHIN GROUP (ORDER BY GREATEST(0.0, EXTRACT(EPOCH FROM (resolved_at - first_seen_at)) / 86400.0)) AS p90_d
             FROM public.findings
             WHERE workspace_id = CAST(:wid AS uuid)
+              AND deleted_at IS NULL
               AND triage_status = 'resolved'
               AND in_kev = true
               AND resolved_at IS NOT NULL
