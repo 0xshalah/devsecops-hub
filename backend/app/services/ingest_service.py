@@ -13,6 +13,7 @@ from app.parsers.sarif import parse_sarif
 from app.services.audit_service import append_audit_log
 from app.services.automation_service import apply_auto_triage
 from app.services.in_app_notification_service import emit_workspace_notification
+from app.services.realtime_service import emit_many, emit_realtime_event
 from app.services.policy_gate import evaluate_policy_gate
 from app.services.rbvm import compute_risk_score
 from app.services.settings_service import get_or_create_workspace_settings, utcnow
@@ -347,7 +348,14 @@ async def ingest_sarif_run(
         # Read back persisted status so PolicyGate respects active false_positive / risk_accepted
         persisted = (
             await db.execute(
-                select(Finding.triage_status, Finding.risk_accepted_until, Finding.first_seen_at).where(
+                select(
+                    Finding.id,
+                    Finding.severity,
+                    Finding.sla_due_at,
+                    Finding.triage_status,
+                    Finding.risk_accepted_until,
+                    Finding.first_seen_at,
+                ).where(
                     Finding.workspace_id == workspace_id,
                     Finding.service_id == service.id,
                     Finding.fingerprint == item.fingerprint,
@@ -360,6 +368,7 @@ async def ingest_sarif_run(
             first_seen = first_seen.replace(tzinfo=timezone.utc)
         enriched_for_gate.append(
             {
+                "id": persisted.id,
                 "fingerprint": item.fingerprint,
                 "tool": item.tool,
                 "category": item.category,
@@ -367,6 +376,7 @@ async def ingest_sarif_run(
                 "title": item.title,
                 "file_path": item.file_path,
                 "start_line": item.start_line,
+                "severity": persisted.severity,
                 "cve_id": cve_upper,
                 "cwe_id": item.cwe_id,
                 "owasp_category": item.owasp_category,
@@ -377,6 +387,7 @@ async def ingest_sarif_run(
                 "priority_band": risk.priority_band,
                 "status": persisted.triage_status,
                 "triage_expires_at": persisted.risk_accepted_until,
+                "sla_due_at": persisted.sla_due_at,
                 "is_new": first_seen >= now - timedelta(seconds=30),
             }
         )
@@ -498,6 +509,76 @@ async def ingest_sarif_run(
         actor_email=actor_email,
         metadata=audit_meta,
     )
+    run_payload = {
+        "id": scan_run.id,
+        "service_id": service.id,
+        "service_name": service.name,
+        "ci_build_id": scan_run.ci_build_id,
+        "scanner_name": norm_scanner,
+        "external_run_id": norm_ext_run_id,
+        "git_sha": norm_sha,
+        "branch": branch,
+        "status": scan_run.status,
+        "gate_decision": gate.decision,
+        "findings_count": len(enriched_for_gate),
+        "sarif_archive_status": scan_run.sarif_archive_status,
+    }
+    rt_events: list[dict[str, Any]] = [
+        {
+            "workspace_id": workspace_id,
+            "event_type": "scan_run.created",
+            "resource_type": "scan_run",
+            "resource_id": scan_run.id,
+            "payload": run_payload,
+        },
+        {
+            "workspace_id": workspace_id,
+            "event_type": "scan_run.completed",
+            "resource_type": "scan_run",
+            "resource_id": scan_run.id,
+            "payload": run_payload,
+        },
+    ]
+    for item in enriched_for_gate[:50]:
+        sla_due = item.get("sla_due_at")
+        if isinstance(sla_due, datetime) and sla_due.tzinfo is None:
+            sla_due = sla_due.replace(tzinfo=timezone.utc)
+        sla_overdue = bool(
+            isinstance(sla_due, datetime) and item.get("status") in {"open", "in_progress"} and sla_due < now
+        )
+        rt_events.append(
+            {
+                "workspace_id": workspace_id,
+                "event_type": "finding.created" if item.get("is_new") else "finding.updated",
+                "resource_type": "finding",
+                "resource_id": item["id"],
+                "payload": {
+                    "id": item["id"],
+                    "service_id": service.id,
+                    "severity": item["severity"],
+                    "status": item["status"],
+                    "risk_score": round(float(item["composite_risk_score"]), 2),
+                    "is_kev": bool(item.get("is_kev")),
+                    "sla_overdue": sla_overdue,
+                },
+            }
+        )
+    rt_events.append(
+        {
+            "workspace_id": workspace_id,
+            "event_type": "overview.changed",
+            "resource_type": "overview",
+            "resource_id": scan_run.id,
+            "payload": {
+                "reason": "scan_completed",
+                "service_id": service.id,
+                "scan_run_id": scan_run.id,
+                "findings_count": len(enriched_for_gate),
+                "gate_decision": gate.decision,
+            },
+        }
+    )
+    await emit_many(db, rt_events)
     await db.commit()
 
     kev_count = sum(1 for f in enriched_for_gate if f.get("is_kev"))
@@ -700,6 +781,26 @@ async def trigger_scan_run(
         actor_id=actor_id,
         actor_email=actor_email,
         metadata={"service_id": svc.id, "branch": branch},
+    )
+    await emit_realtime_event(
+        db,
+        workspace_id=workspace_id,
+        event_type="scan_run.created",
+        resource_type="scan_run",
+        resource_id=run.id,
+        payload={
+            "id": run.id,
+            "service_id": svc.id,
+            "service_name": svc.name,
+            "scanner_name": run.scanner_name,
+            "external_run_id": run.external_run_id,
+            "git_sha": "",
+            "branch": branch,
+            "status": run.status,
+            "gate_decision": None,
+            "findings_count": 0,
+            "sarif_archive_status": "pending",
+        },
     )
     await db.commit()
     return {

@@ -13,6 +13,7 @@ from app.core.pii_redaction import redact_pii
 from app.models.domain import WorkspaceMembership
 from app.models.notification import InAppNotification
 from app.services.audit_service import append_audit_log
+from app.services.realtime_service import emit_realtime_event
 
 logger = logging.getLogger(__name__)
 
@@ -154,6 +155,24 @@ async def emit_workspace_notification(
                     )
                 )
             await db.flush()
+            if created_ids:
+                await emit_realtime_event(
+                    db,
+                    workspace_id=workspace_id,
+                    event_type="notification.created",
+                    resource_type="notification",
+                    resource_id=created_ids[0],
+                    payload={
+                        "id": created_ids[0],
+                        "event_type": event_type,
+                        "severity": severity,
+                        "title": safe_title,
+                        "body": safe_body,
+                        "action_url": safe_url,
+                        "recipient_count": len(created_ids),
+                        "created_at": now.isoformat(),
+                    },
+                )
         if commit:
             await db.commit()
     except Exception as exc:

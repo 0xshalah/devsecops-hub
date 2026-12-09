@@ -13,6 +13,7 @@ from app.core.rbac import Permission, require_permission
 from app.models.domain import Finding, ScanRun, Service
 from app.services.audit_service import append_audit_log
 from app.services.entitlement_service import enforce_service_quota
+from app.services.realtime_service import emit_many
 from app.services.records_service import archive_records, deletion_impact
 from app.services.settings_service import utcnow
 
@@ -199,6 +200,25 @@ async def create_service(
         actor_email=ctx.user.email,
         metadata={"name": svc.name, "slug": target_slug, "exposure_tier": svc.exposure},
     )
+    await emit_many(
+        db,
+        [
+            {
+                "workspace_id": ctx.workspace_id,
+                "event_type": "service.created",
+                "resource_type": "service",
+                "resource_id": svc.id,
+                "payload": {"id": svc.id, "name": svc.name, "exposure_tier": svc.exposure},
+            },
+            {
+                "workspace_id": ctx.workspace_id,
+                "event_type": "overview.changed",
+                "resource_type": "overview",
+                "resource_id": svc.id,
+                "payload": {"reason": "service_created", "service_id": svc.id},
+            },
+        ],
+    )
     await db.commit()
     await db.refresh(svc)
     return _serialize_service(svc)
@@ -260,6 +280,25 @@ async def update_service(
         actor_email=ctx.user.email,
         metadata={"fields": sorted(updates.keys()), "exposure_tier": svc.exposure},
     )
+    await emit_many(
+        db,
+        [
+            {
+                "workspace_id": ctx.workspace_id,
+                "event_type": "service.updated",
+                "resource_type": "service",
+                "resource_id": svc.id,
+                "payload": {"id": svc.id, "name": svc.name, "exposure_tier": svc.exposure},
+            },
+            {
+                "workspace_id": ctx.workspace_id,
+                "event_type": "overview.changed",
+                "resource_type": "overview",
+                "resource_id": svc.id,
+                "payload": {"reason": "service_updated", "service_id": svc.id},
+            },
+        ],
+    )
     await db.commit()
     await db.refresh(svc)
     return _serialize_service(svc)
@@ -310,4 +349,25 @@ async def archive_service(
     )
     if result["count"] == 0 and service_id in result["missing"]:
         raise HTTPException(status_code=404, detail="Service not found")
+    if result["count"] > 0:
+        await emit_many(
+            db,
+            [
+                {
+                    "workspace_id": ctx.workspace_id,
+                    "event_type": "service.updated",
+                    "resource_type": "service",
+                    "resource_id": service_id,
+                    "payload": {"id": service_id, "archived": True},
+                },
+                {
+                    "workspace_id": ctx.workspace_id,
+                    "event_type": "overview.changed",
+                    "resource_type": "overview",
+                    "resource_id": service_id,
+                    "payload": {"reason": "service_archived", "service_id": service_id},
+                },
+            ],
+        )
+        await db.commit()
     return {"status": "archived", "service_id": service_id, **result}

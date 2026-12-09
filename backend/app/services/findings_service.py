@@ -8,6 +8,7 @@ from sqlalchemy.orm import load_only
 
 from app.models.domain import Finding, Service
 from app.services.audit_service import append_audit_log, list_audit_logs
+from app.services.realtime_service import emit_many
 from app.services.rbvm import EXPOSURE_WEIGHTS
 from app.services.settings_service import get_or_create_workspace_settings, utcnow
 
@@ -380,6 +381,51 @@ async def triage_finding_db(
             "expires_at": rec.risk_accepted_until.isoformat() if rec.risk_accepted_until else None,
             "assigned_to": rec.assigned_to,
         },
+    )
+    sla_due = rec.sla_due_at
+    if sla_due is not None and sla_due.tzinfo is None:
+        sla_due = sla_due.replace(tzinfo=timezone.utc)
+    sla_overdue = bool(sla_due is not None and new_status in {"open", "in_progress"} and sla_due < now)
+    finding_payload = {
+        "id": rec.id,
+        "service_id": rec.service_id,
+        "severity": rec.severity,
+        "status": new_status,
+        "old_status": old_status,
+        "risk_score": round(float(rec.risk_score or 0.0), 2),
+        "is_kev": bool(rec.in_kev),
+        "sla_overdue": sla_overdue,
+    }
+    await emit_many(
+        db,
+        [
+            {
+                "workspace_id": workspace_id,
+                "event_type": "finding.triaged",
+                "resource_type": "finding",
+                "resource_id": rec.id,
+                "payload": finding_payload,
+            },
+            {
+                "workspace_id": workspace_id,
+                "event_type": "finding.updated",
+                "resource_type": "finding",
+                "resource_id": rec.id,
+                "payload": finding_payload,
+            },
+            {
+                "workspace_id": workspace_id,
+                "event_type": "overview.changed",
+                "resource_type": "overview",
+                "resource_id": rec.id,
+                "payload": {
+                    "reason": "finding_triaged",
+                    "service_id": rec.service_id,
+                    "finding_id": rec.id,
+                    "status": new_status,
+                },
+            },
+        ],
     )
     await db.commit()
     await db.refresh(rec)
