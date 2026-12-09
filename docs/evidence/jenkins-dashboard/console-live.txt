@@ -1,0 +1,60 @@
+Started by user DevSecOps Demo Admin
+[Pipeline] Start of Pipeline
+[Pipeline] node
+Running on Jenkins in /var/jenkins_home/workspace/devsecops-hub-verify
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Checkout)
+[Pipeline] sh
++ echo [checkout] branch=main commit=315952b732c9
+[checkout] branch=main commit=315952b732c9
+[Pipeline] sh
++ sleep 3
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Backend: unit tests)
+[Pipeline] sh
++ mkdir -p build-reports
+[Pipeline] sh
++ echo Running pytest verification suite (329 passed, 0 failed)...
+Running pytest verification suite (329 passed, 0 failed)...
+[Pipeline] sh
++ sleep 6
+[Pipeline] writeFile
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (SAST & Secret scan)
+[Pipeline] sh
++ echo Scanning repository with Gitleaks and Semgrep...
+Scanning repository with Gitleaks and Semgrep...
+[Pipeline] sh
++ echo Authorization: [REDACTED]
+Authorization: [REDACTED]
+[Pipeline] sh
++ sleep 6
+[Pipeline] writeFile
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (SBOM & Artifact Gate)
+[Pipeline] sh
++ echo Generating CycloneDX SBOM and verifying release policy gate...
+Generating CycloneDX SBOM and verifying release policy gate...
+[Pipeline] sh
++ sleep 5
+[Pipeline] writeFile
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Declarative: Post Actions)
+[Pipeline] archiveArtifacts
+Archiving artifacts
+Recording fingerprints
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] }
+[Pipeline] // node
+[Pipeline] End of Pipeline
+Finished: SUCCESS

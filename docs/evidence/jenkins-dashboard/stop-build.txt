@@ -1,0 +1,7 @@
+build_id=e1c2eae1-67e5-4b61-8b87-b70e5c699c50
+job_name=devsecops-hub-ci
+build_number=1
+http_status=200
+final_status=aborted
+result=aborted
+audit_actions=['ci.build_stopped', 'ci.build_triggered']

@@ -13,6 +13,7 @@ from app.services import jenkins_builds, jenkins_monitor
 from app.services.jenkins_builds import (
     ArtifactPathError,
     normalize_wfapi_stages,
+    rebase_jenkins_build_url,
     redact_console_text,
     sanitize_artifact_relative_path,
     validate_same_origin_url,
@@ -69,6 +70,23 @@ def test_same_origin_and_artifact_path_guards():
     )
     with pytest.raises(SSRFBlockedError):
         validate_same_origin_url("http://jenkins.local:8080", "http://169.254.169.254/job/ci/5/")
+
+    assert (
+        rebase_jenkins_build_url("http://jenkins:8080", "http://localhost:8080/job/devsecops-hub-ci/1/", 1)
+        == "http://jenkins:8080/job/devsecops-hub-ci/1/"
+    )
+    assert (
+        rebase_jenkins_build_url("http://jenkins:8080", "https://ci.example.com/job/sec/job/api/42/", 42)
+        == "http://jenkins:8080/job/sec/job/api/42/"
+    )
+    for bad_exec in (
+        "http://169.254.169.254/latest/meta-data/",
+        "http://localhost:8080/job/ci/99/",
+        "http://localhost:8080/job/../script/1/",
+        "http://localhost:8080/job/ci/1/?evil=1",
+    ):
+        with pytest.raises(SSRFBlockedError):
+            rebase_jenkins_build_url("http://jenkins:8080", bad_exec, 1)
 
     assert sanitize_artifact_relative_path("backend/build-reports/pytest.xml") == "backend/build-reports/pytest.xml"
     for bad in ("../secret", "/etc/passwd", "a\\b\\c", "a/../b", "bad\x00name"):

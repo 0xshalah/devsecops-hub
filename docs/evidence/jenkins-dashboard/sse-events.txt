@@ -1,0 +1,60 @@
+event: snapshot
+data: {"build":{"id":"4bfb63a5-f490-4f21-bc46-233616b16743","workspace_id":"6150f2e8-742b-452e-9100-f347d7abae02","service_id":"469874e0-1a8b-4cec-bc2f-97b38d673a9f","connector_id":"0e8c890d-8fc5-44fe-a763-c52dfeaa55f4","trigger_id":"67cb3acb-d230-451d-aa47-c651ec6cdcf0","job_name":"devsecops-hub-verify","branch":null,"commit_sha":null,"queue_id":"1","queue_reason":"Queued on Jenkins controller","build_number":null,"status":"queued","result":null,"duration_ms":null,"estimated_duration_ms":null,"queue_duration_ms":null,"started_at":null,"completed_at":null,"stages":[],"stage_updated_at":null,"wfapi_available":null,"log_bytes":0,"log_truncated":false,"last_polled_at":null,"last_error_sanitized":null,"triggered_by_email":"examiner@devsecops-hub.org","created_at":"2026-12-09T13:29:26.363399+00:00","updated_at":"2026-12-09T13:29:26.363403+00:00"},"stages":[],"artifacts":[],"log_bytes":0}
+
+event: stage
+data: {"stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"running","start_time_ms":1796822974192,"duration_ms":81,"pause_duration_ms":0,"error_message":null}],"wfapi_available":true}
+
+id: 2
+event: log
+data: {"seq":2,"start":616,"text":"[Pipeline] node\r\nRunning on Jenkins in /var/jenkins_home/workspace/devsecops-hub-verify\r\n[Pipeline] {\r\n[Pipeline] stage\r\n[Pipeline] { (Checkout)\r\n[Pipeline] sh\r\n","next_start":2481}
+
+event: stage
+data: {"stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"running","start_time_ms":1796822974192,"duration_ms":2473,"pause_duration_ms":0,"error_message":null}],"wfapi_available":true}
+
+id: 3
+event: log
+data: {"seq":3,"start":2481,"text":"+ echo [checkout] branch=main commit=315952b732c9\r\n[checkout] branch=main commit=315952b732c9\r\n[Pipeline] sh\r\n+ sleep 3\r\n","next_start":2881}
+
+event: stage
+data: {"stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"success","start_time_ms":1796822974192,"duration_ms":4045,"pause_duration_ms":0,"error_message":null},{"id":"12","order":2,"name":"Backend: unit tests","parent_name":null,"status":"running","start_time_ms":1796822978310,"duration_ms":709,"pause_duration_ms":0,"error_message":null}],"wfapi_available":true}
+
+id: 4
+event: log
+data: {"seq":4,"start":2881,"text":"[Pipeline] }\r\n[Pipeline] // stage\r\n[Pipeline] stage\r\n[Pipeline] { (Backend: unit tests)\r\n[Pipeline] sh\r\n+ mkdir -p build-reports\r\n[Pipeline] sh\r\n+ echo Running pytest verification suite (329 passed, 0 failed)...\r\nRunning pytest verification suite (329 passed, 0 failed)...\r\n[Pipeline] sh\r\n","next_start":5149}
+
+event: stage
+data: {"stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"success","start_time_ms":1796822974192,"duration_ms":4045,"pause_duration_ms":0,"error_message":null},{"id":"12","order":2,"name":"Backend: unit tests","parent_name":null,"status":"running","start_time_ms":1796822978310,"duration_ms":5087,"pause_duration_ms":0,"error_message":null}],"wfapi_available":true}
+
+event: stage
+data: {"stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"success","start_time_ms":1796822974192,"duration_ms":4045,"pause_duration_ms":0,"error_message":null},{"id":"12","order":2,"name":"Backend: unit tests","parent_name":null,"status":"success","start_time_ms":1796822978310,"duration_ms":7636,"pause_duration_ms":0,"error_message":null},{"id":"20","order":3,"name":"SAST & Secret scan","parent_name":null,"status":"running","start_time_ms":1796822986032,"duration_ms":1715,"pause_duration_ms":0,"error_message":null}],"wfapi_available":true}
+
+id: 6
+event: log
+data: {"seq":6,"start":5159,"text":"[Pipeline] writeFile\r\n[Pipeline] }\r\n[Pipeline] // stage\r\n[Pipeline] stage\r\n[Pipeline] { (SAST & Secret scan)\r\n[Pipeline] sh\r\n+ echo Scanning repository with Gitleaks and Semgrep...\r\nScanning repository with Gitleaks and Semgrep...\r\n[Pipeline] sh\r\n+ echo Authorization: [REDACTED]\r\nAuthorization: [REDACTED]\r\n[Pipeline] sh\r\n+ sleep 6\r\n","next_start":7826}
+
+event: stage
+data: {"stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"success","start_time_ms":1796822974192,"duration_ms":4045,"pause_duration_ms":0,"error_message":null},{"id":"12","order":2,"name":"Backend: unit tests","parent_name":null,"status":"success","start_time_ms":1796822978310,"duration_ms":7636,"pause_duration_ms":0,"error_message":null},{"id":"20","order":3,"name":"SAST & Secret scan","parent_name":null,"status":"running","start_time_ms":1796822986032,"duration_ms":6060,"pause_duration_ms":0,"error_message":null}],"wfapi_available":true}
+
+event: stage
+data: {"stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"success","start_time_ms":1796822974192,"duration_ms":4045,"pause_duration_ms":0,"error_message":null},{"id":"12","order":2,"name":"Backend: unit tests","parent_name":null,"status":"success","start_time_ms":1796822978310,"duration_ms":7636,"pause_duration_ms":0,"error_message":null},{"id":"20","order":3,"name":"SAST & Secret scan","parent_name":null,"status":"success","start_time_ms":1796822986032,"duration_ms":7650,"pause_duration_ms":0,"error_message":null},{"id":"28","order":4,"name":"SBOM & Artifact Gate","parent_name":null,"status":"running","start_time_ms":1796822993739,"duration_ms":2709,"pause_duration_ms":0,"error_message":null}],"wfapi_available":true}
+
+id: 8
+event: log
+data: {"seq":8,"start":10095,"text":"+ sleep 5\r\n","next_start":10105}
+
+event: status
+data: {"id":"4bfb63a5-f490-4f21-bc46-233616b16743","workspace_id":"6150f2e8-742b-452e-9100-f347d7abae02","service_id":"469874e0-1a8b-4cec-bc2f-97b38d673a9f","connector_id":"0e8c890d-8fc5-44fe-a763-c52dfeaa55f4","trigger_id":"67cb3acb-d230-451d-aa47-c651ec6cdcf0","job_name":"devsecops-hub-verify","branch":null,"commit_sha":null,"queue_id":"1","queue_reason":null,"build_number":1,"status":"success","result":"success","duration_ms":28622,"estimated_duration_ms":28622,"queue_duration_ms":5765,"started_at":"2026-12-09T13:29:31.570000+00:00","completed_at":"2026-12-09T13:30:00.724378+00:00","stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"success","start_time_ms":1796822974192,"duration_ms":4045,"pause_duration_ms":0,"error_message":null},{"id":"12","order":2,"name":"Backend: unit tests","parent_name":null,"status":"success","start_time_ms":1796822978310,"duration_ms":7636,"pause_duration_ms":0,"error_message":null},{"id":"20","order":3,"name":"SAST & Secret scan","parent_name":null,"status":"success","start_time_ms":1796822986032,"duration_ms":7650,"pause_duration_ms":0,"error_message":null},{"id":"28","order":4,"name":"SBOM & Artifact Gate","parent_name":null,"status":"success","start_time_ms":1796822993739,"duration_ms":5945,"pause_duration_ms":0,"error_message":null},{"id":"35","order":5,"name":"Declarative: Post Actions","parent_name":null,"status":"success","start_time_ms":1796822999811,"duration_ms":249,"pause_duration_ms":0,"error_message":null}],"stage_updated_at":"2026-12-09T13:30:00.825330+00:00","wfapi_available":true,"log_bytes":13539,"log_truncated":false,"last_polled_at":"2026-12-09T13:30:00.595542+00:00","last_error_sanitized":null,"triggered_by_email":"examiner@devsecops-hub.org","created_at":"2026-12-09T13:29:26.363399+00:00","updated_at":"2026-12-09T13:30:00.940189+00:00"}
+
+event: stage
+data: {"stages":[{"id":"6","order":1,"name":"Checkout","parent_name":null,"status":"success","start_time_ms":1796822974192,"duration_ms":4045,"pause_duration_ms":0,"error_message":null},{"id":"12","order":2,"name":"Backend: unit tests","parent_name":null,"status":"success","start_time_ms":1796822978310,"duration_ms":7636,"pause_duration_ms":0,"error_message":null},{"id":"20","order":3,"name":"SAST & Secret scan","parent_name":null,"status":"success","start_time_ms":1796822986032,"duration_ms":7650,"pause_duration_ms":0,"error_message":null},{"id":"28","order":4,"name":"SBOM & Artifact Gate","parent_name":null,"status":"success","start_time_ms":1796822993739,"duration_ms":5945,"pause_duration_ms":0,"error_message":null},{"id":"35","order":5,"name":"Declarative: Post Actions","parent_name":null,"status":"success","start_time_ms":1796822999811,"duration_ms":249,"pause_duration_ms":0,"error_message":null}],"wfapi_available":true}
+
+id: 9
+event: log
+data: {"seq":9,"start":10105,"text":"[Pipeline] writeFile\r\n[Pipeline] }\r\n[Pipeline] // stage\r\n[Pipeline] stage\r\n[Pipeline] { (Declarative: Post Actions)\r\n[Pipeline] archiveArtifacts\r\nArchiving artifacts\r\nRecording fingerprints\r\n[Pipeline] }\r\n[Pipeline] // stage\r\n[Pipeline] }\r\n[Pipeline] // node\r\n[Pipeline] End of Pipeline\r\nFinished: SUCCESS\r\n","next_start":13539}
+
+event: artifact
+data: {"artifacts":[{"id":"bc5942cd-8b05-44c7-9792-031135a6e8c0","build_id":"4bfb63a5-f490-4f21-bc46-233616b16743","file_name":"pytest.xml","relative_path":"build-reports/pytest.xml","size_bytes":null,"content_type":"text/xml","created_at":"2026-12-09T13:30:00.936909+00:00"},{"id":"cafdd768-0031-45e7-abda-c4121e6a558e","build_id":"4bfb63a5-f490-4f21-bc46-233616b16743","file_name":"sbom.cdx.json","relative_path":"build-reports/sbom.cdx.json","size_bytes":null,"content_type":"application/json","created_at":"2026-12-09T13:30:00.936995+00:00"},{"id":"866c7d37-232e-482b-9aea-c7e28bc5249a","build_id":"4bfb63a5-f490-4f21-bc46-233616b16743","file_name":"semgrep.sarif","relative_path":"build-reports/semgrep.sarif","size_bytes":null,"content_type":"application/octet-stream","created_at":"2026-12-09T13:30:00.937031+00:00"}]}
+
+event: done
+data: {"status":"success","result":"success"}
+

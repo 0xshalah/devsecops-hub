@@ -19,6 +19,7 @@ from app.services.connectors_service import (
 
 _CONSOLE_NOTE_RE = re.compile(r"\x1b\[8mha:[^\x1b]*\x1b\[0m")
 _QUEUE_ID_RE = re.compile(r"/queue/item/(\d+)")
+_JENKINS_BUILD_PATH_RE = re.compile(r"^(/job/[A-Za-z0-9._~%+-]+)+/(\d+)/?$")
 _REDACT_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?i)(Authorization\s*:\s*)(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+"), r"\1[REDACTED]"),
     (re.compile(r"(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}"), r"\1[REDACTED]"),
@@ -78,6 +79,27 @@ def validate_same_origin_url(base_url: str, candidate_url: str) -> str:
     ):
         raise SSRFBlockedError("Jenkins executable/queue URL left connector origin")
     return resolved
+
+
+def rebase_jenkins_build_url(base_url: str, executable_url: str, build_number: int) -> str:
+    """Rebase a Jenkins executable.url onto connector base_url after strictly validating its /job/.../<n>/ path.
+
+    Jenkins populates executable.url from its public JCasC jenkinsLocationConfiguration.url
+    (e.g. http://localhost:8080/job/ci/1/), which often differs from the backend's internal
+    connector base_url (e.g. http://jenkins:8080 in Docker/K8s). We never connect to the host
+    inside executable.url; we validate the Jenkins build path strictly and bind it to base_url.
+    """
+    raw = (executable_url or "").strip()
+    if not raw or "\\" in raw or "%2e" in raw.lower():
+        raise SSRFBlockedError("Invalid Jenkins executable URL")
+    parsed = urlparse(urljoin(base_url.rstrip("/") + "/", raw))
+    if parsed.query or parsed.fragment:
+        raise SSRFBlockedError("Unexpected query or fragment in Jenkins executable URL")
+    match = _JENKINS_BUILD_PATH_RE.fullmatch(parsed.path or "")
+    if not match or ".." in parsed.path or int(match.group(2)) != int(build_number):
+        raise SSRFBlockedError("Jenkins executable URL path failed strict build validation")
+    normalized_path = parsed.path if parsed.path.endswith("/") else f"{parsed.path}/"
+    return validate_same_origin_url(base_url, f"{base_url.rstrip('/')}{normalized_path}")
 
 
 def redact_console_text(text: str, extra_secrets: list[str] | None = None) -> str:
@@ -227,12 +249,13 @@ async def resolve_queue_item(
 
     exe = data.get("executable")
     if isinstance(exe, dict) and exe.get("number") and exe.get("url"):
-        build_url = validate_same_origin_url(connector.base_url, str(exe["url"]))
+        build_number = int(exe["number"])
+        build_url = rebase_jenkins_build_url(connector.base_url, str(exe["url"]), build_number)
         q_since = _ms_to_dt(data.get("inQueueSince"))
         queue_ms = int((datetime.now(timezone.utc) - q_since).total_seconds() * 1000) if q_since else None
         return {
             "state": "started",
-            "build_number": int(exe["number"]),
+            "build_number": build_number,
             "build_url": build_url,
             "queue_duration_ms": max(0, queue_ms) if queue_ms is not None else None,
             "reason": None,

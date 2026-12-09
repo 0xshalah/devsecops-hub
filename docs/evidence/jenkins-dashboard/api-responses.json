@@ -1,0 +1,546 @@
+{
+  "list": {
+    "items": [
+      {
+        "id": "9cd0f094-629c-4a7e-9bdd-89c85cfbc8f7",
+        "workspace_id": "6150f2e8-742b-452e-9100-f347d7abae02",
+        "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+        "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+        "trigger_id": "a9a96ddc-3d44-4151-85a3-3cc0da5e803f",
+        "job_name": "devsecops-hub-fail-demo",
+        "branch": null,
+        "commit_sha": null,
+        "queue_id": "5",
+        "queue_reason": null,
+        "build_number": 1,
+        "status": "failure",
+        "result": "failure",
+        "duration_ms": 1428,
+        "estimated_duration_ms": 1428,
+        "queue_duration_ms": 9270,
+        "started_at": "2026-12-09T13:31:11.589000+00:00",
+        "completed_at": "2026-12-09T13:31:14.663015+00:00",
+        "stages": [
+          {
+            "id": "6",
+            "name": "Checkout",
+            "order": 1,
+            "status": "success",
+            "duration_ms": 403,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796823071984,
+            "pause_duration_ms": 0
+          },
+          {
+            "id": "11",
+            "name": "Secret scan",
+            "order": 2,
+            "status": "failure",
+            "duration_ms": 408,
+            "parent_name": null,
+            "error_message": "script returned exit code 1",
+            "start_time_ms": 1796823072442,
+            "pause_duration_ms": 0
+          }
+        ],
+        "stage_updated_at": "2026-12-09T13:31:14.761607+00:00",
+        "wfapi_available": true,
+        "log_bytes": 5707,
+        "log_truncated": false,
+        "last_polled_at": "2026-12-09T13:31:14.544322+00:00",
+        "last_error_sanitized": null,
+        "triggered_by_email": "examiner@devsecops-hub.org",
+        "created_at": "2026-12-09T13:31:03.316762+00:00",
+        "updated_at": "2026-12-09T13:31:14.862850+00:00",
+        "service_name": "devsecops-hub"
+      },
+      {
+        "id": "e1c2eae1-67e5-4b61-8b87-b70e5c699c50",
+        "workspace_id": "6150f2e8-742b-452e-9100-f347d7abae02",
+        "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+        "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+        "trigger_id": "48e6bfbf-c445-4df3-8526-6221f9a119c7",
+        "job_name": "devsecops-hub-ci",
+        "branch": "main",
+        "commit_sha": "315952b732c958d1f537437e23440bd2949b915a",
+        "queue_id": "3",
+        "queue_reason": null,
+        "build_number": 1,
+        "status": "aborted",
+        "result": "aborted",
+        "duration_ms": null,
+        "estimated_duration_ms": null,
+        "queue_duration_ms": 10867,
+        "started_at": "2026-12-09T13:30:21.574000+00:00",
+        "completed_at": "2026-12-09T13:30:56.181771+00:00",
+        "stages": [
+          {
+            "id": "6",
+            "name": "Declarative: Checkout SCM",
+            "order": 1,
+            "status": "success",
+            "duration_ms": 12685,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796823036335,
+            "pause_duration_ms": 0
+          },
+          {
+            "id": "19",
+            "name": "Checkout",
+            "order": 2,
+            "status": "success",
+            "duration_ms": 1159,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796823049462,
+            "pause_duration_ms": 0
+          },
+          {
+            "id": "33",
+            "name": "Docker: info",
+            "order": 3,
+            "status": "success",
+            "duration_ms": 665,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796823050709,
+            "pause_duration_ms": 0
+          },
+          {
+            "id": "43",
+            "name": "Backend: install",
+            "order": 4,
+            "status": "running",
+            "duration_ms": 4714,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796823051486,
+            "pause_duration_ms": 0
+          }
+        ],
+        "stage_updated_at": "2026-12-09T13:30:56.203387+00:00",
+        "wfapi_available": true,
+        "log_bytes": 18544,
+        "log_truncated": false,
+        "last_polled_at": "2026-12-09T13:30:55.999876+00:00",
+        "last_error_sanitized": null,
+        "triggered_by_email": "examiner@devsecops-hub.org",
+        "created_at": "2026-12-09T13:30:12.459201+00:00",
+        "updated_at": "2026-12-09T13:30:56.306787+00:00",
+        "service_name": "devsecops-hub"
+      },
+      {
+        "id": "4bfb63a5-f490-4f21-bc46-233616b16743",
+        "workspace_id": "6150f2e8-742b-452e-9100-f347d7abae02",
+        "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+        "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+        "trigger_id": "67cb3acb-d230-451d-aa47-c651ec6cdcf0",
+        "job_name": "devsecops-hub-verify",
+        "branch": null,
+        "commit_sha": null,
+        "queue_id": "1",
+        "queue_reason": null,
+        "build_number": 1,
+        "status": "success",
+        "result": "success",
+        "duration_ms": 28622,
+        "estimated_duration_ms": 28622,
+        "queue_duration_ms": 5765,
+        "started_at": "2026-12-09T13:29:31.570000+00:00",
+        "completed_at": "2026-12-09T13:30:00.724378+00:00",
+        "stages": [
+          {
+            "id": "6",
+            "name": "Checkout",
+            "order": 1,
+            "status": "success",
+            "duration_ms": 4045,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796822974192,
+            "pause_duration_ms": 0
+          },
+          {
+            "id": "12",
+            "name": "Backend: unit tests",
+            "order": 2,
+            "status": "success",
+            "duration_ms": 7636,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796822978310,
+            "pause_duration_ms": 0
+          },
+          {
+            "id": "20",
+            "name": "SAST & Secret scan",
+            "order": 3,
+            "status": "success",
+            "duration_ms": 7650,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796822986032,
+            "pause_duration_ms": 0
+          },
+          {
+            "id": "28",
+            "name": "SBOM & Artifact Gate",
+            "order": 4,
+            "status": "success",
+            "duration_ms": 5945,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796822993739,
+            "pause_duration_ms": 0
+          },
+          {
+            "id": "35",
+            "name": "Declarative: Post Actions",
+            "order": 5,
+            "status": "success",
+            "duration_ms": 249,
+            "parent_name": null,
+            "error_message": null,
+            "start_time_ms": 1796822999811,
+            "pause_duration_ms": 0
+          }
+        ],
+        "stage_updated_at": "2026-12-09T13:30:00.825330+00:00",
+        "wfapi_available": true,
+        "log_bytes": 13539,
+        "log_truncated": false,
+        "last_polled_at": "2026-12-09T13:30:00.595542+00:00",
+        "last_error_sanitized": null,
+        "triggered_by_email": "examiner@devsecops-hub.org",
+        "created_at": "2026-12-09T13:29:26.363399+00:00",
+        "updated_at": "2026-12-09T13:30:00.940189+00:00",
+        "service_name": "devsecops-hub"
+      }
+    ],
+    "total": 3,
+    "page": 1,
+    "page_size": 20
+  },
+  "build_success": {
+    "id": "4bfb63a5-f490-4f21-bc46-233616b16743",
+    "workspace_id": "6150f2e8-742b-452e-9100-f347d7abae02",
+    "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+    "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+    "trigger_id": "67cb3acb-d230-451d-aa47-c651ec6cdcf0",
+    "job_name": "devsecops-hub-verify",
+    "branch": null,
+    "commit_sha": null,
+    "queue_id": "1",
+    "queue_reason": null,
+    "build_number": 1,
+    "status": "success",
+    "result": "success",
+    "duration_ms": 28622,
+    "estimated_duration_ms": 28622,
+    "queue_duration_ms": 5765,
+    "started_at": "2026-12-09T13:29:31.570000+00:00",
+    "completed_at": "2026-12-09T13:30:00.724378+00:00",
+    "stages": [
+      {
+        "id": "6",
+        "name": "Checkout",
+        "order": 1,
+        "status": "success",
+        "duration_ms": 4045,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796822974192,
+        "pause_duration_ms": 0
+      },
+      {
+        "id": "12",
+        "name": "Backend: unit tests",
+        "order": 2,
+        "status": "success",
+        "duration_ms": 7636,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796822978310,
+        "pause_duration_ms": 0
+      },
+      {
+        "id": "20",
+        "name": "SAST & Secret scan",
+        "order": 3,
+        "status": "success",
+        "duration_ms": 7650,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796822986032,
+        "pause_duration_ms": 0
+      },
+      {
+        "id": "28",
+        "name": "SBOM & Artifact Gate",
+        "order": 4,
+        "status": "success",
+        "duration_ms": 5945,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796822993739,
+        "pause_duration_ms": 0
+      },
+      {
+        "id": "35",
+        "name": "Declarative: Post Actions",
+        "order": 5,
+        "status": "success",
+        "duration_ms": 249,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796822999811,
+        "pause_duration_ms": 0
+      }
+    ],
+    "stage_updated_at": "2026-12-09T13:30:00.825330+00:00",
+    "wfapi_available": true,
+    "log_bytes": 13539,
+    "log_truncated": false,
+    "last_polled_at": "2026-12-09T13:30:00.595542+00:00",
+    "last_error_sanitized": null,
+    "triggered_by_email": "examiner@devsecops-hub.org",
+    "created_at": "2026-12-09T13:29:26.363399+00:00",
+    "updated_at": "2026-12-09T13:30:00.940189+00:00",
+    "service_name": "devsecops-hub",
+    "artifacts": [
+      {
+        "id": "bc5942cd-8b05-44c7-9792-031135a6e8c0",
+        "build_id": "4bfb63a5-f490-4f21-bc46-233616b16743",
+        "file_name": "pytest.xml",
+        "relative_path": "build-reports/pytest.xml",
+        "size_bytes": null,
+        "content_type": "text/xml",
+        "created_at": "2026-12-09T13:30:00.936909+00:00"
+      },
+      {
+        "id": "cafdd768-0031-45e7-abda-c4121e6a558e",
+        "build_id": "4bfb63a5-f490-4f21-bc46-233616b16743",
+        "file_name": "sbom.cdx.json",
+        "relative_path": "build-reports/sbom.cdx.json",
+        "size_bytes": null,
+        "content_type": "application/json",
+        "created_at": "2026-12-09T13:30:00.936995+00:00"
+      },
+      {
+        "id": "866c7d37-232e-482b-9aea-c7e28bc5249a",
+        "build_id": "4bfb63a5-f490-4f21-bc46-233616b16743",
+        "file_name": "semgrep.sarif",
+        "relative_path": "build-reports/semgrep.sarif",
+        "size_bytes": null,
+        "content_type": "application/octet-stream",
+        "created_at": "2026-12-09T13:30:00.937031+00:00"
+      }
+    ],
+    "linked_scan_runs": [
+      {
+        "id": "cba8c1a9-460f-48a4-8cc9-0317591ce789",
+        "scanner_name": "semgrep",
+        "external_run_id": "1",
+        "status": "completed",
+        "gate_decision": "PASS",
+        "findings_count": 0,
+        "created_at": "2026-12-09T13:30:01.822437+00:00"
+      }
+    ],
+    "audit_events": [
+      {
+        "id": "35eb3b1b-a918-49af-8f71-601cdb2a4c6a",
+        "action": "ci.build_triggered",
+        "actor_email": "examiner@devsecops-hub.org",
+        "metadata": {
+          "status": "queued",
+          "build_id": "4bfb63a5-f490-4f21-bc46-233616b16743",
+          "job_name": "devsecops-hub-verify",
+          "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+          "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+          "attempt_count": 1
+        },
+        "created_at": "2026-12-09T13:29:26.365900+00:00"
+      }
+    ]
+  },
+  "build_aborted": {
+    "id": "e1c2eae1-67e5-4b61-8b87-b70e5c699c50",
+    "workspace_id": "6150f2e8-742b-452e-9100-f347d7abae02",
+    "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+    "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+    "trigger_id": "48e6bfbf-c445-4df3-8526-6221f9a119c7",
+    "job_name": "devsecops-hub-ci",
+    "branch": "main",
+    "commit_sha": "315952b732c958d1f537437e23440bd2949b915a",
+    "queue_id": "3",
+    "queue_reason": null,
+    "build_number": 1,
+    "status": "aborted",
+    "result": "aborted",
+    "duration_ms": null,
+    "estimated_duration_ms": null,
+    "queue_duration_ms": 10867,
+    "started_at": "2026-12-09T13:30:21.574000+00:00",
+    "completed_at": "2026-12-09T13:30:56.181771+00:00",
+    "stages": [
+      {
+        "id": "6",
+        "name": "Declarative: Checkout SCM",
+        "order": 1,
+        "status": "success",
+        "duration_ms": 12685,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796823036335,
+        "pause_duration_ms": 0
+      },
+      {
+        "id": "19",
+        "name": "Checkout",
+        "order": 2,
+        "status": "success",
+        "duration_ms": 1159,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796823049462,
+        "pause_duration_ms": 0
+      },
+      {
+        "id": "33",
+        "name": "Docker: info",
+        "order": 3,
+        "status": "success",
+        "duration_ms": 665,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796823050709,
+        "pause_duration_ms": 0
+      },
+      {
+        "id": "43",
+        "name": "Backend: install",
+        "order": 4,
+        "status": "running",
+        "duration_ms": 4714,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796823051486,
+        "pause_duration_ms": 0
+      }
+    ],
+    "stage_updated_at": "2026-12-09T13:30:56.203387+00:00",
+    "wfapi_available": true,
+    "log_bytes": 18544,
+    "log_truncated": false,
+    "last_polled_at": "2026-12-09T13:30:55.999876+00:00",
+    "last_error_sanitized": null,
+    "triggered_by_email": "examiner@devsecops-hub.org",
+    "created_at": "2026-12-09T13:30:12.459201+00:00",
+    "updated_at": "2026-12-09T13:30:56.306787+00:00",
+    "service_name": "devsecops-hub",
+    "artifacts": [],
+    "linked_scan_runs": [],
+    "audit_events": [
+      {
+        "id": "c1a66226-9730-4d1f-9b1f-9daede76aea8",
+        "action": "ci.build_stopped",
+        "actor_email": "examiner@devsecops-hub.org",
+        "metadata": {
+          "reason": "Examiner live stop verification",
+          "job_name": "devsecops-hub-ci",
+          "build_number": 1
+        },
+        "created_at": "2026-12-09T13:30:56.181892+00:00"
+      },
+      {
+        "id": "a82ad057-8e44-4d83-8f0c-e5aa1906540a",
+        "action": "ci.build_triggered",
+        "actor_email": "examiner@devsecops-hub.org",
+        "metadata": {
+          "status": "queued",
+          "build_id": "e1c2eae1-67e5-4b61-8b87-b70e5c699c50",
+          "job_name": "devsecops-hub-ci",
+          "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+          "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+          "attempt_count": 1
+        },
+        "created_at": "2026-12-09T13:30:12.460205+00:00"
+      }
+    ]
+  },
+  "build_failed": {
+    "id": "9cd0f094-629c-4a7e-9bdd-89c85cfbc8f7",
+    "workspace_id": "6150f2e8-742b-452e-9100-f347d7abae02",
+    "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+    "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+    "trigger_id": "a9a96ddc-3d44-4151-85a3-3cc0da5e803f",
+    "job_name": "devsecops-hub-fail-demo",
+    "branch": null,
+    "commit_sha": null,
+    "queue_id": "5",
+    "queue_reason": null,
+    "build_number": 1,
+    "status": "failure",
+    "result": "failure",
+    "duration_ms": 1428,
+    "estimated_duration_ms": 1428,
+    "queue_duration_ms": 9270,
+    "started_at": "2026-12-09T13:31:11.589000+00:00",
+    "completed_at": "2026-12-09T13:31:14.663015+00:00",
+    "stages": [
+      {
+        "id": "6",
+        "name": "Checkout",
+        "order": 1,
+        "status": "success",
+        "duration_ms": 403,
+        "parent_name": null,
+        "error_message": null,
+        "start_time_ms": 1796823071984,
+        "pause_duration_ms": 0
+      },
+      {
+        "id": "11",
+        "name": "Secret scan",
+        "order": 2,
+        "status": "failure",
+        "duration_ms": 408,
+        "parent_name": null,
+        "error_message": "script returned exit code 1",
+        "start_time_ms": 1796823072442,
+        "pause_duration_ms": 0
+      }
+    ],
+    "stage_updated_at": "2026-12-09T13:31:14.761607+00:00",
+    "wfapi_available": true,
+    "log_bytes": 5707,
+    "log_truncated": false,
+    "last_polled_at": "2026-12-09T13:31:14.544322+00:00",
+    "last_error_sanitized": null,
+    "triggered_by_email": "examiner@devsecops-hub.org",
+    "created_at": "2026-12-09T13:31:03.316762+00:00",
+    "updated_at": "2026-12-09T13:31:14.862850+00:00",
+    "service_name": "devsecops-hub",
+    "artifacts": [],
+    "linked_scan_runs": [],
+    "audit_events": [
+      {
+        "id": "5fc67906-e36d-438d-b82b-9bb70347e530",
+        "action": "ci.build_triggered",
+        "actor_email": "examiner@devsecops-hub.org",
+        "metadata": {
+          "status": "queued",
+          "build_id": "9cd0f094-629c-4a7e-9bdd-89c85cfbc8f7",
+          "job_name": "devsecops-hub-fail-demo",
+          "service_id": "469874e0-1a8b-4cec-bc2f-97b38d673a9f",
+          "connector_id": "0e8c890d-8fc5-44fe-a763-c52dfeaa55f4",
+          "attempt_count": 1
+        },
+        "created_at": "2026-12-09T13:31:03.317874+00:00"
+      }
+    ]
+  }
+}
