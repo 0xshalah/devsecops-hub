@@ -47,7 +47,7 @@ Configure these under **GitHub Repository -> Settings -> Secrets and variables -
 | **Secret** | `DEVSECOPS_INGEST_KEY` | `devsecops-gate.yml` | Scoped CI ingestion Bearer token or MCP token (`dsh_mcp_...`) |
 | **Variable** | `DEVSECOPS_CI_CONNECTION_ID` | `devsecops-gate.yml` | Optional CI connector UUID for correlating scan runs |
 | **Secret** | `DEVSECOPS_WEBHOOK_SECRET` | `devsecops-gate.yml` | Workspace HMAC-SHA256 signing secret for `X-DSH-Signature` anti-replay verification |
-| **Secret** | `NEXT_PUBLIC_INSFORGE_URL` | `ci.yml` (optional live build) | InsForge project base URL (`https://u5svqww4.ap-southeast.insforge.app`) |
+| **Secret** | `NEXT_PUBLIC_INSFORGE_URL` | `ci.yml` (optional live build) | Optional InsForge project base URL (`https://<your-insforge-project>.insforge.app`) |
 | **Secret** | `NEXT_PUBLIC_INSFORGE_ANON_KEY` | `ci.yml` (optional live build) | InsForge public anon key |
 
 > Note: `.github/workflows/ci.yml` runs `pytest -m security -v`, `pytest -v`, `oxlint`, and `tsc --noEmit` automatically with isolated in-memory test credentialsâ€”no production secrets are required for PR checks.
@@ -58,7 +58,7 @@ Configure these under **GitHub Repository -> Settings -> Secrets and variables -
 
 1. **Create a GitHub OAuth App** (GitHub -> Settings -> Developer settings -> OAuth Apps -> New OAuth App):
    - **Homepage URL**: `https://<frontend-domain>.vercel.app` (or `https://secops.example.com`)
-   - **Authorization callback URL**: `https://u5svqww4.ap-southeast.insforge.app/api/auth/oauth/github/callback`
+   - **Authorization callback URL**: `https://<your-insforge-project>.insforge.app/api/auth/oauth/github/callback`
 2. **Register in InsForge Dashboard**:
    - Open **Authentication -> Providers -> GitHub**, paste the GitHub **Client ID** and **Client Secret**, and enable the provider.
    - Add `https://<frontend-domain>.vercel.app/auth/callback` (and your custom domain `/auth/callback` if any) to **Allowed Redirect URLs**.
@@ -88,7 +88,7 @@ Use the **2 Vercel Projects from 1 GitHub Monorepo** pattern (most stable, indep
 | `ALLOW_SELF_SIGNUP` | `false` |
 | `DATABASE_URL` | `postgresql+asyncpg://postgres:<password>@<host>:5432/postgres` |
 | `DATABASE_SSL_MODE` | `require` |
-| `INSFORGE_URL` | `https://u5svqww4.ap-southeast.insforge.app` |
+| `INSFORGE_URL` | `https://<your-insforge-project>.insforge.app` (optional) |
 | `INSFORGE_ANON_KEY` | `<your-insforge-anon-key>` |
 | `INSFORGE_SERVICE_KEY` | `<your-insforge-service-role-key>` |
 | `INSFORGE_JWT_SECRET` | `<your-insforge-jwt-secret>` (if HS256) |
@@ -106,7 +106,7 @@ Use the **2 Vercel Projects from 1 GitHub Monorepo** pattern (most stable, indep
 | Variable | Recommended Value / Example |
 | --- | --- |
 | `BACKEND_INTERNAL_URL` | `https://<api-project>.vercel.app` |
-| `NEXT_PUBLIC_INSFORGE_URL` | `https://u5svqww4.ap-southeast.insforge.app` |
+| `NEXT_PUBLIC_INSFORGE_URL` | `https://<your-insforge-project>.insforge.app` (optional) |
 | `NEXT_PUBLIC_INSFORGE_ANON_KEY` | `<your-insforge-anon-key>` |
 | `NEXT_PUBLIC_ENABLE_GITHUB_SSO` | `true` |
 | `NEXT_PUBLIC_OIDC_PROVIDER_ID` | *(optional Enterprise OIDC provider slug)* |

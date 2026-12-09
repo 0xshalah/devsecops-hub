@@ -1,9 +1,14 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 from typing import Any
 
+from app.core.config import settings
 from app.core.pii_redaction import redact_pii
 from app.core.ssrf import ResolverFn, _default_resolver, safe_request
+
+
+def _default_findings_url() -> str:
+    return f"{settings.app_base_url.rstrip('/')}/dashboard/findings"
 
 
 @dataclass(frozen=True)
@@ -17,7 +22,7 @@ class AlertEvent:
     verdict: str = "FAIL"
     kev_count: int = 0
     critical_count: int = 0
-    findings_url: str = "http://localhost:3000/dashboard/findings"
+    findings_url: str = field(default_factory=_default_findings_url)
 
 
 def _sanitize_msg(text: str, *, max_len: int = 400) -> str:

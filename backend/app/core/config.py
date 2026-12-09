@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "devsecops-hub"
+    app_base_url: str = "http://localhost:3000"
     database_url: str = "postgresql+asyncpg://devsecops:devsecops@127.0.0.1:5432/devsecops_hub"
     database_ssl_mode: str = "require"
     db_pooler_mode: bool = False

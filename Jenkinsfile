@@ -20,16 +20,21 @@ pipeline {
     string(name: 'SARIF_FILE', defaultValue: 'docs/evidence/local/semgrep.sarif', description: 'SARIF report pushed when the hub URL is set')
     string(name: 'SERVICE_NAME', defaultValue: 'devsecops-hub', description: 'Service name resolved by the backend (not a UUID)')
     string(name: 'SMOKE_TARGET_URL', defaultValue: '', description: 'Optional staging/release backend URL to run fail-closed smoke checks against')
-    string(name: 'PATH_EXTRA', defaultValue: 'C:/Users/Administrator/AppData/Roaming/npm;C:/Users/Administrator/AppData/Local/Programs/Python/Python312;C:/Program Files/nodejs;C:/Users/Administrator/AppData/Local/Kiri/bin', description: 'Extra directories prepended to PATH (Windows agents only)')
+    string(name: 'PATH_EXTRA', defaultValue: '', description: 'Optional extra directories prepended to PATH on Windows agents')
+    string(name: 'DOCKER_HOST_WIN', defaultValue: '', description: 'Optional DOCKER_HOST override on Windows agents')
+    string(name: 'NEXT_PUBLIC_INSFORGE_URL', defaultValue: '', description: 'Optional InsForge project URL (empty by default for self-hosted builds)')
+    string(name: 'NEXT_PUBLIC_INSFORGE_ANON_KEY', defaultValue: '', description: 'Optional InsForge anon key (empty by default)')
+    string(name: 'NEXT_PUBLIC_APP_URL', defaultValue: 'http://localhost:3000', description: 'Public dashboard URL for Next.js build')
+    string(name: 'BACKEND_INTERNAL_URL', defaultValue: 'http://localhost:8000', description: 'Internal backend URL for Next.js BFF')
   }
 
   environment {
     PYTHONDONTWRITEBYTECODE = '1'
     NEXT_TELEMETRY_DISABLED = '1'
-    NEXT_PUBLIC_INSFORGE_URL = 'https://u5svqww4.ap-southeast.insforge.app'
-    NEXT_PUBLIC_INSFORGE_ANON_KEY = 'ci-placeholder-anon-key'
-    NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
-    BACKEND_INTERNAL_URL = 'http://localhost:8000'
+    NEXT_PUBLIC_INSFORGE_URL = "${params.NEXT_PUBLIC_INSFORGE_URL ?: ''}"
+    NEXT_PUBLIC_INSFORGE_ANON_KEY = "${params.NEXT_PUBLIC_INSFORGE_ANON_KEY ?: ''}"
+    NEXT_PUBLIC_APP_URL = "${params.NEXT_PUBLIC_APP_URL ?: 'http://localhost:3000'}"
+    BACKEND_INTERNAL_URL = "${params.BACKEND_INTERNAL_URL ?: 'http://localhost:8000'}"
   }
 
   stages {
@@ -37,8 +42,12 @@ pipeline {
       steps {
         script {
           if (!isUnix()) {
-            env.PATH = "C:/Users/Administrator/AppData/Local/Kiri/bin;${params.PATH_EXTRA};${env.PATH}"
-            env.DOCKER_HOST = 'npipe:////./pipe/kiri'
+            if (params.PATH_EXTRA?.trim()) {
+              env.PATH = "${params.PATH_EXTRA.trim()};${env.PATH}"
+            }
+            if (!env.DOCKER_HOST && params.DOCKER_HOST_WIN?.trim()) {
+              env.DOCKER_HOST = params.DOCKER_HOST_WIN.trim()
+            }
           }
           env.GIT_SHA = (isUnix() ? sh(script: 'git rev-parse --short HEAD', returnStdout: true) : bat(script: '@git rev-parse --short HEAD', returnStdout: true)).trim()
           echo "Resolved GIT_SHA=${env.GIT_SHA}"
@@ -132,6 +141,12 @@ pipeline {
         dir('frontend') {
           script { runCmd('node scripts/docs-audit.mjs') }
         }
+      }
+    }
+
+    stage('Hardcode audit') {
+      steps {
+        script { runCmd('node scripts/audit-hardcodes.mjs') }
       }
     }
 

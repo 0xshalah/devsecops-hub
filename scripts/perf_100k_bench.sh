@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PY="${PYTHON_BIN:-C:/Users/Administrator/Projects/devsecops-hub-dev/venv/Scripts/python.exe}"
+PY="${PYTHON_BIN:-python3}"
 CONTAINER="${PERF_DOCKER_CONTAINER:-dsh-pg}"
 PGUSER="${PGUSER:-postgres}"
 SOURCE_DB="${PERF_SOURCE_DB:-devsecops}"
