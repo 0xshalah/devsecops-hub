@@ -1,6 +1,7 @@
 aiosqlite==0.21.0
 alembic==1.14.1
 asyncpg==0.30.0
+boto3==1.44.21
 pwdlib[argon2]==0.2.1
 cryptography==50.0.2
 email-validator==2.3.0

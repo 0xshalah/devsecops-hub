@@ -456,6 +456,8 @@ async def download_scan_run_sarif(
             key=run.sarif_storage_key,
         )
     except StorageError as exc:
+        if "not found" in str(exc).lower() or "404" in str(exc):
+            raise HTTPException(status_code=404, detail="SARIF archive not found or pruned") from exc
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     append_audit_log(

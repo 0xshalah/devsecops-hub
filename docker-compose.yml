@@ -84,6 +84,7 @@ services:
       ALLOW_PRIVATE_CONNECTOR_HOSTS: jenkins,localhost,127.0.0.1
       JENKINS_HEALTH_PROBE_SECONDS: "0"
       STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      STORAGE_LOCAL_PATH: /var/lib/devsecops-hub/storage
       LOCAL_STORAGE_DIR: /var/lib/devsecops-hub/storage
       DEMO_JENKINS_URL: http://jenkins:8080
       DEMO_JENKINS_CREDENTIALS: ${JENKINS_ADMIN_USER:-admin}:${JENKINS_ADMIN_PASSWORD:-devsecops-local-demo}

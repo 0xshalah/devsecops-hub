@@ -54,6 +54,10 @@ services:
       DATABASE_SSL_MODE: disable
       COOKIE_SECURE: "false"
       JENKINS_HEALTH_PROBE_SECONDS: "0"
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      STORAGE_LOCAL_PATH: /var/lib/devsecops-hub/storage
+    volumes:
+      - staging_sarif_storage:/var/lib/devsecops-hub/storage
     ports:
       - "8010:8000"
     depends_on:
@@ -97,3 +101,4 @@ networks:
 
 volumes:
   staging_pgdata:
+  staging_sarif_storage:

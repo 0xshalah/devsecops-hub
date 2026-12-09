@@ -66,7 +66,7 @@ from app.services.jenkins_monitor import jenkins_build_monitor_loop
 from app.services.realtime_hub import realtime_hub
 from app.services.retention_service import run_sarif_retention_cleanup
 from app.services.settings_service import get_credential_cipher, get_or_create_workspace_settings
-from app.services.storage_service import SarifPayloadTooLargeError
+from app.services.storage_service import SarifPayloadTooLargeError, validate_storage_provider
 
 logger = logging.getLogger(__name__)
 configure_access_logging()
@@ -78,6 +78,7 @@ _APP_STARTED_AT = time.time()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    validate_storage_provider()
     health_task: asyncio.Task[None] | None = None
     build_monitor_task: asyncio.Task[None] | None = None
     realtime_task: asyncio.Task[None] | None = None

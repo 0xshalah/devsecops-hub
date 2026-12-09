@@ -41,8 +41,15 @@ class Settings(BaseSettings):
     insforge_jwt_secret: str = ""
     insforge_jwt_audience: str = ""
     insforge_storage_bucket: str = "sarif-archives"
-    storage_provider: str = "auto"  # "auto" | "local" | "insforge"
+    storage_provider: str = "auto"  # "auto" | "local" | "s3" | "insforge"
+    storage_local_path: str = ""
     local_storage_dir: str = ""
+    s3_endpoint_url: str = ""
+    s3_region: str = ""
+    s3_bucket: str = "sarif-archives"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_use_path_style: bool = False
     demo_jenkins_url: str = ""
     demo_jenkins_credentials: str = ""
     demo_jenkins_job: str = "devsecops-hub-ci"
@@ -88,6 +95,10 @@ class Settings(BaseSettings):
     @property
     def is_serverless(self) -> bool:
         return self.serverless_mode or os.getenv("VERCEL") == "1"
+
+    @property
+    def resolved_storage_local_path(self) -> str:
+        return self.storage_local_path.strip() or self.local_storage_dir.strip()
 
     @property
     def is_cookie_secure(self) -> bool:
