@@ -1,4 +1,4 @@
-﻿=== Baseline docker compose config without .env (exit=1) ===
+=== Baseline docker compose config without .env (exit=1) ===
 docker : env file <TEMP_DIR>/dsh_e0_before/.env not found: GetFileAttributesEx <TEMP_DIR>/dsh_e0_before/.env:
 The system cannot find the file specified.
 At line:6 char:11
