@@ -6,7 +6,7 @@ This document describes the automated DevSecOps CI/CD pipeline implemented in `J
 
 ```mermaid
 flowchart LR
-    A["Commit / Push"] --> B["Unit & ASVS Tests<br/>(pytest 302 passed, tsc, lint, i18n)"]
+    A["Commit / Push"] --> B["Unit & ASVS Tests<br/>(pytest 305 passed, tsc, lint, i18n)"]
     B --> C["SAST / SCA / Secret Scan<br/>(secret_scan.mjs, Semgrep 1.187.0, pip-audit, bun audit)"]
     C --> D["Container Image Build<br/>(devsecops-hub-backend:&lt;sha&gt;, frontend:&lt;sha&gt;)"]
     D --> E["Container Scan & SBOM<br/>(Trivy 0.58.1 SARIF + CycloneDX 1.6)"]
@@ -21,7 +21,7 @@ flowchart LR
 | Stage | Tool / Script | Failure Policy | Archived / Stored Evidence |
 |---|---|---|---|
 | **Checkout & Docker Probe** | `git rev-parse --short HEAD`, `docker info` | Fail-closed if Docker daemon unreachable | Jenkins console log |
-| **Backend Tests** | `pytest -q --junitxml=...` (302 tests, ASVS + STRIDE mapping) | Fail on any test failure | `backend/build-reports/pytest.xml` |
+| **Backend Tests** | `pytest -q --junitxml=...` (305 tests, ASVS + STRIDE mapping) | Fail on any test failure | `backend/build-reports/pytest.xml` |
 | **Frontend Checks** | `bun install --frozen-lockfile`, `typecheck`, `lint`, `build`, `i18n-audit.mjs` | Fail on error or blocking i18n issue | Jenkins console log |
 | **Secret Scan** | `node scripts/secret_scan.mjs` | Fail-closed (exit 1 on high-confidence pattern match) | Jenkins red/green console logs |
 | **SAST** | `semgrep/semgrep:latest` (`1.187.0`, `--config auto --error`) | Fail-closed on any blocking finding | `backend/build-reports/semgrep.sarif` |
