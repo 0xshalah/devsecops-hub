@@ -1,0 +1,20 @@
+ > git.exe config core.sparsecheckout # timeout=10
+ > git.exe checkout -f 2664cd618a9c945914d6bbafc02c69b77281e47f # timeout=10
+Commit message: "fix(deploy): add zero-InsForge native auth/storage, LAN HTTP cookies, SSRF-safe Jenkins 303, auth health probes, and IPv4 Docker builds"
+ > git.exe rev-list --no-walk 8950b728a3ecd4e170b7d8f0ee34344711895e9a # timeout=10
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] timestamps
+[Pipeline] {
+[Pipeline] timeout
+[2026-12-09T09:19:53.536Z] Timeout set to expire in 25 min
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Checkout)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix

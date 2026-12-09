@@ -1,0 +1,13 @@
+{
+  "_class": "hudson.model.Queue$BlockedItem",
+  "id": 901,
+  "blocked": true,
+  "buildable": false,
+  "cancelled": false,
+  "inQueueSince": 1765270000000,
+  "why": "Build #140 is already in progress (ETA: 4 min 12 sec)",
+  "task": {
+    "name": "devsecops-hub-ci",
+    "url": "http://jenkins.local:8080/job/devsecops-hub-ci/"
+  }
+}

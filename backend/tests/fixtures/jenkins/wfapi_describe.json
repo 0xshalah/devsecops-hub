@@ -1,0 +1,72 @@
+{
+  "id": "140",
+  "name": "#140",
+  "status": "SUCCESS",
+  "startTimeMillis": 1796807989129,
+  "endTimeMillis": 1796808744031,
+  "durationMillis": 754902,
+  "queueDurationMillis": 4120,
+  "pauseDurationMillis": 0,
+  "stages": [
+    {
+      "id": "6",
+      "name": "Checkout",
+      "status": "SUCCESS",
+      "startTimeMillis": 1765270001000,
+      "durationMillis": 3200,
+      "pauseDurationMillis": 0
+    },
+    {
+      "id": "12",
+      "name": "Backend: ASVS + unit tests",
+      "status": "SUCCESS",
+      "startTimeMillis": 1765270004200,
+      "durationMillis": 135400,
+      "pauseDurationMillis": 0
+    },
+    {
+      "id": "18",
+      "name": "Security Scanners",
+      "status": "SUCCESS",
+      "startTimeMillis": 1765270139600,
+      "durationMillis": 92000,
+      "pauseDurationMillis": 0,
+      "stageFlowNodes": [
+        {
+          "id": "19",
+          "name": "SAST: Semgrep",
+          "status": "SUCCESS",
+          "startTimeMillis": 1765270139600,
+          "durationMillis": 41000
+        },
+        {
+          "id": "20",
+          "name": "Container: Trivy scan & SBOM",
+          "status": "SUCCESS",
+          "startTimeMillis": 1765270180600,
+          "durationMillis": 51000
+        }
+      ]
+    },
+    {
+      "id": "25",
+      "name": "Release: smoke test (when target set)",
+      "status": "NOT_EXECUTED",
+      "startTimeMillis": 1765270231600,
+      "durationMillis": 15,
+      "pauseDurationMillis": 0
+    },
+    {
+      "id": "31",
+      "name": "Secret scan",
+      "status": "FAILED",
+      "startTimeMillis": 1765270232000,
+      "durationMillis": 1200,
+      "pauseDurationMillis": 0,
+      "error": {
+        "message": "script returned exit code 1",
+        "type": "hudson.AbortException"
+      }
+    }
+  ]
+}

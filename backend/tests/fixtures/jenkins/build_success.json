@@ -1,0 +1,118 @@
+{
+  "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+  "actions": [
+    {
+      "_class": "hudson.model.ParametersAction"
+    },
+    {
+      "_class": "hudson.model.CauseAction",
+      "causes": [
+        {
+          "_class": "hudson.model.Cause$UserIdCause",
+          "shortDescription": "Started by user admin",
+          "userId": "admin"
+        }
+      ]
+    },
+    {
+      "_class": "org.jenkinsci.plugins.workflow.libs.LibrariesAction"
+    },
+    {},
+    {
+      "_class": "hudson.plugins.git.util.BuildData",
+      "lastBuiltRevision": {
+        "SHA1": "2664cd618a9c945914d6bbafc02c69b77281e47f",
+        "branch": [
+          {
+            "name": "refs/remotes/origin/main"
+          }
+        ]
+      }
+    },
+    {},
+    {
+      "_class": "org.jenkinsci.plugins.workflow.cps.EnvActionImpl"
+    },
+    {
+      "_class": "hudson.tasks.junit.TestResultAction"
+    },
+    {},
+    {},
+    {},
+    {},
+    {
+      "_class": "org.jenkinsci.plugins.displayurlapi.actions.RunDisplayAction"
+    },
+    {
+      "_class": "org.jenkinsci.plugins.pipeline.modeldefinition.actions.RestartDeclarativePipelineAction"
+    },
+    {},
+    {
+      "_class": "org.jenkinsci.plugins.workflow.job.views.FlowGraphAction"
+    },
+    {},
+    {}
+  ],
+  "artifacts": [
+    {
+      "fileName": "bun-audit.json",
+      "relativePath": "backend/build-reports/bun-audit.json"
+    },
+    {
+      "fileName": "pip-audit.json",
+      "relativePath": "backend/build-reports/pip-audit.json"
+    },
+    {
+      "fileName": "pytest.xml",
+      "relativePath": "backend/build-reports/pytest.xml"
+    },
+    {
+      "fileName": "app-sbom.cdx.json",
+      "relativePath": "backend/build-reports/release-artifact/app-sbom.cdx.json"
+    },
+    {
+      "fileName": "provenance.json",
+      "relativePath": "backend/build-reports/release-artifact/provenance.json"
+    },
+    {
+      "fileName": "provenance.sig",
+      "relativePath": "backend/build-reports/release-artifact/provenance.sig"
+    },
+    {
+      "fileName": "release-manifest.json",
+      "relativePath": "backend/build-reports/release-artifact/release-manifest.json"
+    },
+    {
+      "fileName": "signing-public.pem",
+      "relativePath": "backend/build-reports/release-artifact/signing-public.pem"
+    },
+    {
+      "fileName": "sca-node.sarif",
+      "relativePath": "backend/build-reports/sca-node.sarif"
+    },
+    {
+      "fileName": "sca-python.sarif",
+      "relativePath": "backend/build-reports/sca-python.sarif"
+    },
+    {
+      "fileName": "semgrep.sarif",
+      "relativePath": "backend/build-reports/semgrep.sarif"
+    },
+    {
+      "fileName": "trivy-sbom.json",
+      "relativePath": "backend/build-reports/trivy-sbom.json"
+    },
+    {
+      "fileName": "trivy.sarif",
+      "relativePath": "backend/build-reports/trivy.sarif"
+    }
+  ],
+  "building": false,
+  "duration": 754902,
+  "estimatedDuration": 754902,
+  "number": 140,
+  "queueId": 11,
+  "result": "SUCCESS",
+  "timestamp": 1796807989129,
+  "url": "http://jenkins.local:8080/job/devsecops-hub-ci/140/"
+}
