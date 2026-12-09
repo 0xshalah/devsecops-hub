@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    FetchedValue,
     Float,
     ForeignKey,
     Index,
@@ -978,6 +979,46 @@ class FeatureFlag(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+
+class RealtimeEvent(Base):
+    __tablename__ = "realtime_events"
+    __table_args__ = (
+        Index("idx_realtime_events_ws_seq", "workspace_id", "sequence"),
+        Index("idx_realtime_events_expiry", "expires_at"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    sequence: Mapped[int] = mapped_column(
+        BigInteger, unique=True, nullable=False, server_default=FetchedValue()
+    )
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    resource_type: Mapped[str] = mapped_column(Text, nullable=False)
+    resource_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload: Mapped[dict] = mapped_column(JSONBType, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RealtimeEventCursor(Base):
+    __tablename__ = "realtime_event_cursors"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "user_id", name="uq_realtime_event_cursors_ws_user"),
+        Index("idx_realtime_event_cursors_ws", "workspace_id"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    last_sequence: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )

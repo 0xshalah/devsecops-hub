@@ -40,6 +40,7 @@ from app.routes.mcp_tokens import router as mcp_tokens_router
 from app.routes.mfa import router as mfa_router
 from app.routes.metrics import router as metrics_router
 from app.routes.notifications import router as notifications_router
+from app.routes.realtime import router as realtime_router
 from app.routes.views import router as views_router
 from app.routes.notifiers import router as notifiers_router
 from app.routes.observability import router as observability_router
@@ -62,6 +63,7 @@ from app.services.ingest_service import ingest_sarif_run
 from app.services.job_queue_service import refresh_queue_metrics
 from app.services.jenkins_health import jenkins_health_loop, probe_interval
 from app.services.jenkins_monitor import jenkins_build_monitor_loop
+from app.services.realtime_hub import realtime_hub
 from app.services.retention_service import run_sarif_retention_cleanup
 from app.services.settings_service import get_credential_cipher, get_or_create_workspace_settings
 from app.services.storage_service import SarifPayloadTooLargeError
@@ -78,12 +80,15 @@ _APP_STARTED_AT = time.time()
 async def lifespan(_app: FastAPI):
     health_task: asyncio.Task[None] | None = None
     build_monitor_task: asyncio.Task[None] | None = None
+    realtime_task: asyncio.Task[None] | None = None
     if probe_interval() > 0:
         health_task = asyncio.create_task(jenkins_health_loop(probe_interval()))
     if settings.ci_build_poll_interval_seconds > 0 and not os.getenv("PYTEST_CURRENT_TEST"):
         build_monitor_task = asyncio.create_task(jenkins_build_monitor_loop())
+    if not os.getenv("PYTEST_CURRENT_TEST"):
+        realtime_task = asyncio.create_task(realtime_hub.run_listener_loop())
     yield
-    for task in (health_task, build_monitor_task):
+    for task in (health_task, build_monitor_task, realtime_task):
         if task is not None:
             task.cancel()
             try:
@@ -113,6 +118,7 @@ app.include_router(evidence_router)
 app.include_router(mcp_tokens_router)
 app.include_router(mfa_router)
 app.include_router(notifications_router)
+app.include_router(realtime_router)
 app.include_router(views_router)
 app.include_router(notifiers_router)
 app.include_router(observability_router)

@@ -54,6 +54,8 @@ This inventory maps every persisted table and storage surface in DevSecOps Hub t
 | `background_jobs` | Platform Core | Confidential | 30 days succeeded/DLQ artifacts; purged on workspace delete | Contract performance | `workspace_id` |
 | `deployment_records` | Release Engineering | Internal | 365 days deployment and rollback audit history | Legal obligation / Security | `workspace_id` |
 | `feature_flags` | Release Engineering | Internal | Life of workspace | Contract performance | `workspace_id` |
+| `realtime_events` | Self-Hosted Realtime | Internal | Configurable `REALTIME_EVENT_RETENTION_HOURS` (default 7 days; periodic cleanup purges expired rows) | Contract performance | `workspace_id` + RLS |
+| `realtime_event_cursors` | Self-Hosted Realtime | Internal | Life of workspace; deleted upon workspace removal | Contract performance | `workspace_id` + RLS |
 | `threat_intel_cache` | Threat Intel | Public | Refreshed daily (24 hours TTL; EPSS / CISA KEV public feeds) | Legitimate interest | Global reference |
 | `auth.users` | InsForge Auth | Restricted-PII | Life of user account; purged upon DSAR/account deletion completion | Contract performance | External auth schema |
 | `realtime.*` | InsForge Realtime | Internal | Transient pub/sub state (< 24 hours) | Contract performance | External realtime schema |

@@ -73,6 +73,12 @@ class Settings(BaseSettings):
     ci_build_max_log_bytes: int = 2 * 1024 * 1024
     ci_build_max_artifact_bytes: int = 50 * 1024 * 1024
     ci_build_max_sse_per_workspace: int = 20
+    realtime_event_retention_hours: int = 168
+    realtime_max_sse_per_workspace: int = 100
+    realtime_max_sse_per_user: int = 60
+    realtime_subscriber_queue_size: int = 200
+    realtime_heartbeat_seconds: float = 15.0
+    realtime_db_poll_seconds: float = 1.0
     epss_api_url: str = "https://api.first.org/data/v1/epss"
     cisa_kev_url: str = (
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
