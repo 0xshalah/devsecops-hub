@@ -2,6 +2,7 @@ from dataclasses import dataclass
 import gzip
 import hashlib
 import json
+from pathlib import Path
 import re
 from typing import Any
 
@@ -157,6 +158,55 @@ class InsforgeStorageAdapter:
             raise StorageError("Storage endpoint unreachable") from exc
 
 
+class LocalFilesystemStorageAdapter:
+    """Self-hosted filesystem adapter for SARIF/SBOM archives without external BaaS."""
+
+    def __init__(
+        self,
+        *,
+        root_dir: str | None = None,
+        bucket: str | None = None,
+    ) -> None:
+        raw_root = (root_dir if root_dir is not None else settings.local_storage_dir).strip()
+        self.root = Path(raw_root or "/tmp/devsecops-hub-storage").resolve()
+        self.bucket = (bucket or settings.insforge_storage_bucket or "sarif-archives").strip()
+
+    @property
+    def is_configured(self) -> bool:
+        return True
+
+    def _safe_path(self, bucket: str, key: str) -> Path:
+        clean_bucket = _clean_segment(bucket, "sarif-archives")
+        parts = [_clean_segment(seg, "seg") for seg in key.replace("\\", "/").split("/") if seg and seg not in {".", ".."}]
+        if not parts:
+            raise StorageError("Invalid storage object key")
+        target = (self.root / clean_bucket / Path(*parts)).resolve()
+        try:
+            target.relative_to(self.root)
+        except ValueError as exc:
+            raise StorageError("Storage path traversal rejected") from exc
+        return target
+
+    async def upload_bytes(
+        self, *, bucket: str, key: str, data: bytes, content_type: str = "application/gzip"
+    ) -> None:
+        _ = content_type
+        target = self._safe_path(bucket, key)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+    async def download_bytes(self, *, bucket: str, key: str) -> bytes:
+        target = self._safe_path(bucket, key)
+        if not target.is_file():
+            raise StorageError("Storage object not found (HTTP 404)")
+        return target.read_bytes()
+
+    async def delete_object(self, *, bucket: str, key: str) -> None:
+        target = self._safe_path(bucket, key)
+        if target.is_file():
+            target.unlink()
+
+
 _storage_adapter_override: Any | None = None
 
 
@@ -168,7 +218,17 @@ def set_storage_adapter_override(adapter: Any | None) -> None:
 def get_storage_adapter() -> Any:
     if _storage_adapter_override is not None:
         return _storage_adapter_override
-    return InsforgeStorageAdapter()
+    provider = (settings.storage_provider or "auto").strip().lower()
+    if provider == "local":
+        return LocalFilesystemStorageAdapter()
+    if provider == "insforge":
+        return InsforgeStorageAdapter()
+    insforge_adapter = InsforgeStorageAdapter()
+    if insforge_adapter.is_configured:
+        return insforge_adapter
+    if settings.local_storage_dir.strip():
+        return LocalFilesystemStorageAdapter()
+    return insforge_adapter
 
 
 async def archive_sarif_for_run(

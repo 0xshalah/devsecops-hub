@@ -16,7 +16,11 @@ from app.core.config import settings
 from app.core.metrics import inc_counter
 from app.core.ssrf import safe_request
 from app.models.domain import CIConnection
-from app.services.connectors_service import _private_http_allowed
+from app.services.connectors_service import (
+    _private_http_allowed,
+    build_jenkins_auth_headers,
+    resolve_effective_allowlist,
+)
 from app.services.settings_service import get_or_create_workspace_settings, sanitize_connector_error, utcnow
 
 logger = logging.getLogger(__name__)
@@ -31,14 +35,17 @@ async def probe_jenkins_connector(
     timeout_seconds: float = PROBE_TIMEOUT_SECONDS,
 ) -> str:
     ws_settings = await get_or_create_workspace_settings(db, row.workspace_id, commit=False)
-    allowlist = list(ws_settings.allow_private_connector_hosts or [])
-    allow_http = _private_http_allowed(row.base_url, allowlist)
+    allowlist = resolve_effective_allowlist(ws_settings.allow_private_connector_hosts)
+    probe_url = f"{row.base_url.rstrip('/')}/api/json?tree=mode"
+    allow_http = _private_http_allowed(probe_url, allowlist)
+    headers = build_jenkins_auth_headers(row)
     try:
         resp = await safe_request(
             "GET",
-            row.base_url,
+            probe_url,
             allow_private_hosts=allowlist,
             allow_http=allow_http,
+            headers=headers or None,
             timeout=timeout_seconds,
         )
         if resp.status_code in {401, 403}:

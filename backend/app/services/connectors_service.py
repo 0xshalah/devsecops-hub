@@ -12,9 +12,10 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.connectors.sandbox import SandboxConnector, SandboxConnectorConfig
+from app.core.config import settings
 from app.core.crypto import mask_secret
 from app.core.rate_limit import enforce_provider_rate_limit
-from app.core.ssrf import SSRFBlockedError, safe_request
+from app.core.ssrf import SSRFBlockedError, safe_request, validate_jenkins_queue_redirect
 from app.models.domain import CIConnection
 from app.services.audit_service import append_audit_log
 from app.services.settings_service import (
@@ -26,6 +27,32 @@ from app.services.settings_service import (
     sanitize_connector_error,
     utcnow,
 )
+
+
+def resolve_effective_allowlist(ws_hosts: list[str] | None) -> list[str]:
+    """Merge workspace private connector allowlist with host-level ALLOW_PRIVATE_CONNECTOR_HOSTS."""
+    merged: list[str] = []
+    seen: set[str] = set()
+    for raw in [*(ws_hosts or []), *settings.private_connector_allowlist]:
+        item = str(raw or "").strip()
+        key = item.lower()
+        if item and key not in seen:
+            seen.add(key)
+            merged.append(item)
+    return merged
+
+
+def build_jenkins_auth_headers(row: CIConnection) -> dict[str, str]:
+    """Return Basic auth headers for a stored Jenkins connector, or empty dict if unparseable."""
+    if row.provider != "jenkins" or not row.credentials_ciphertext:
+        return {}
+    try:
+        secret = _decrypt_connector_secret(row)
+        user, token = parse_jenkins_credentials(secret)
+    except Exception:  # noqa: BLE001 - best-effort header construction for probes
+        return {}
+    basic = base64.b64encode(f"{user}:{token}".encode("utf-8")).decode("ascii")
+    return {"Authorization": f"Basic {basic}"}
 
 
 def _mask_connector_token(row: CIConnection) -> str:
@@ -233,18 +260,27 @@ async def test_connector_health(
     row = await get_connector_or_404(db, workspace_id, connector_id)
     enforce_provider_rate_limit(workspace_id=workspace_id, provider=row.provider)
     ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
-    allowlist = list(ws_settings.allow_private_connector_hosts or [])
+    allowlist = resolve_effective_allowlist(ws_settings.allow_private_connector_hosts)
 
     if row.provider == "sandbox":
         sbx = SandboxConnector(SandboxConnectorConfig(display_name=row.display_name, workspace_id=workspace_id))
         sbx_res = await sbx.test_connection()
         health_status, err_msg = str(sbx_res.get("status") or "healthy"), None
     else:
+        probe_url = (
+            f"{row.base_url.rstrip('/')}/api/json?tree=mode"
+            if row.provider == "jenkins"
+            else row.base_url
+        )
+        allow_http = _private_http_allowed(probe_url, allowlist)
+        probe_headers = build_jenkins_auth_headers(row) if row.provider == "jenkins" else {}
         try:
             resp = await safe_request(
                 "GET",
-                row.base_url,
+                probe_url,
                 allow_private_hosts=allowlist,
+                allow_http=allow_http,
+                headers=probe_headers or None,
                 timeout=timeout_seconds,
             )
             if resp.status_code in {401, 403}:
@@ -305,7 +341,7 @@ async def probe_connector_config(
             secret = ""
 
     ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
-    allowlist = list(ws_settings.allow_private_connector_hosts or [])
+    allowlist = resolve_effective_allowlist(ws_settings.allow_private_connector_hosts)
     base = (base_url or "").rstrip("/")
     if not base:
         raise HTTPException(status_code=400, detail="Connector URL is required")
@@ -578,6 +614,7 @@ async def _post_jenkins_build(
             build_url,
             allow_private_hosts=allowlist,
             allow_http=allow_http,
+            allow_3xx_response=True,
             timeout=timeout_seconds,
             headers=auth_headers,
             client=client,
@@ -588,6 +625,7 @@ async def _post_jenkins_build(
                 f"{base_url}{job_path}/buildWithParameters",
                 allow_private_hosts=allowlist,
                 allow_http=allow_http,
+                allow_3xx_response=True,
                 timeout=timeout_seconds,
                 headers=auth_headers,
                 client=client,
@@ -676,6 +714,22 @@ async def attempt_jenkins_trigger(
     if 200 <= status_code < 300:
         queue_url = resp.headers.get("Location") or resp.headers.get("location")
         return AttemptResult(status="queued", http_status=status_code, queue_url=queue_url)
+    if status_code in {302, 303}:
+        raw_location = resp.headers.get("Location") or resp.headers.get("location")
+        validated_queue = validate_jenkins_queue_redirect(base_url, raw_location)
+        if validated_queue is not None:
+            return AttemptResult(status="queued", http_status=status_code, queue_url=validated_queue)
+        return AttemptResult(
+            status="blocked",
+            http_status=status_code,
+            error="Jenkins redirect blocked by the SSRF policy",
+        )
+    if 300 <= status_code < 400:
+        return AttemptResult(
+            status="blocked",
+            http_status=status_code,
+            error="Jenkins redirect blocked by the SSRF policy",
+        )
     if status_code in {401, 403}:
         return AttemptResult(
             status="failed",
@@ -719,7 +773,7 @@ async def trigger_connector_build(
         raise HTTPException(status_code=400, detail="A Jenkins job name is required")
 
     ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
-    allowlist = list(ws_settings.allow_private_connector_hosts or [])
+    allowlist = resolve_effective_allowlist(ws_settings.allow_private_connector_hosts)
     result = await attempt_jenkins_trigger(
         row,
         requested,

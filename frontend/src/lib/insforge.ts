@@ -1,23 +1,26 @@
 import { createBrowserClient } from '@insforge/sdk/ssr';
 
-const baseUrl = process.env.NEXT_PUBLIC_INSFORGE_URL;
-const anonKey = process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY;
+const baseUrl = (process.env.NEXT_PUBLIC_INSFORGE_URL ?? '').trim();
+const anonKey = (process.env.NEXT_PUBLIC_INSFORGE_ANON_KEY ?? '').trim();
 
-if (!baseUrl) {
-  throw new Error('Missing NEXT_PUBLIC_INSFORGE_URL environment variable');
-}
+const hasRealInsforgeConfig =
+  Boolean(baseUrl && anonKey) &&
+  !baseUrl.toLowerCase().includes('placeholder') &&
+  !baseUrl.toLowerCase().endsWith('.invalid') &&
+  !anonKey.toLowerCase().startsWith('placeholder') &&
+  !anonKey.toLowerCase().startsWith('ci-placeholder');
 
-if (!anonKey) {
-  throw new Error('Missing NEXT_PUBLIC_INSFORGE_ANON_KEY environment variable');
-}
+export const isInsforgeBrowserEnabled = hasRealInsforgeConfig;
 
 /**
- * Browser-side InsForge client strictly scoped for SSR session introspection
- * and future read-only Realtime subscriptions. All mutations and sensitive reads
- * MUST go through the FastAPI Security Control Plane via /api/backend/*.
+ * Optional browser-side InsForge client strictly scoped for SSR session introspection
+ * and read-only Realtime subscriptions when InsForge is configured. Returns null in
+ * zero-BaaS / self-hosted native mode so all flows stay functional without InsForge.
  */
-export const insforge = createBrowserClient({
-  baseUrl,
-  anonKey,
-  refreshUrl: '/api/auth/refresh'
-});
+export const insforge = hasRealInsforgeConfig
+  ? createBrowserClient({
+      baseUrl,
+      anonKey,
+      refreshUrl: '/api/auth/refresh'
+    })
+  : null;

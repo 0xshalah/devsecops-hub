@@ -83,7 +83,14 @@ services:
       CREDENTIALS_ENCRYPTION_KEY: ${CREDENTIALS_ENCRYPTION_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
       ALLOW_PRIVATE_CONNECTOR_HOSTS: jenkins,localhost,127.0.0.1
       JENKINS_HEALTH_PROBE_SECONDS: "0"
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      LOCAL_STORAGE_DIR: /var/lib/devsecops-hub/storage
+      DEMO_JENKINS_URL: http://jenkins:8080
+      DEMO_JENKINS_CREDENTIALS: ${JENKINS_ADMIN_USER:-admin}:${JENKINS_ADMIN_PASSWORD:-devsecops-local-demo}
+      DEMO_JENKINS_JOB: devsecops-hub-ci
       MCP_ENABLED: "true"
+    volumes:
+      - sarif_storage:/var/lib/devsecops-hub/storage
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -114,6 +121,8 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      AUTH_MODE: ${AUTH_MODE:-native}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       FASTAPI_BACKEND_URL: http://backend:8000
       BACKEND_INTERNAL_URL: http://backend:8000
       NEXT_PUBLIC_APP_URL: http://localhost:${FRONTEND_PORT:-3000}
@@ -249,6 +258,7 @@ networks:
 
 volumes:
   pgdata:
+  sarif_storage:
   jenkins_home:
   prometheus_data:
   grafana_data:

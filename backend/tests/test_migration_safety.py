@@ -26,8 +26,11 @@ def _strip_sql_comments(sql: str) -> str:
 
 
 def test_migration_checksums_match_all_sql_files():
-    manifest = MIGRATIONS_DIR / "checksums.json"
-    assert manifest.is_file(), "migrations/checksums.json is missing"
+    manifest = ROOT_DIR / "ops" / "migrations-checksums.json"
+    assert manifest.is_file(), "ops/migrations-checksums.json is missing"
+    assert not (MIGRATIONS_DIR / "checksums.json").exists(), (
+        "migrations/ must only contain SQL files (keep checksums in ops/migrations-checksums.json)"
+    )
     recorded = json.loads(manifest.read_text(encoding="utf-8"))
     sql_files = sorted(p for p in MIGRATIONS_DIR.glob("*.sql") if p.is_file())
     actual = {p.name: _normalized_sha256(p) for p in sql_files}

@@ -2,7 +2,11 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createAuthActions } from '@insforge/sdk/ssr';
 import { sanitizeNextPath } from '@/lib/auth-client';
-import { getInsforgeConfig } from '@/lib/insforge-server';
+import {
+  getInsforgeConfig,
+  getInsforgeCookieOptions,
+  isCookieSecure
+} from '@/lib/insforge-server';
 
 const OAUTH_STATE_COOKIE = 'dsh_oauth_state';
 const OAUTH_VERIFIER_COOKIE = 'dsh_oauth_verifier';
@@ -41,7 +45,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       baseUrl,
       anonKey,
       requestCookies: request.cookies,
-      responseCookies: probeResponse.cookies
+      responseCookies: probeResponse.cookies,
+      options: getInsforgeCookieOptions()
     });
 
     const { data, error } = await auth.signInWithOAuth(provider, {
@@ -56,7 +61,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const redirectResponse = NextResponse.redirect(data.url);
     const cookieOpts = {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isCookieSecure(),
       sameSite: 'lax' as const,
       path: '/auth/callback',
       maxAge: 600

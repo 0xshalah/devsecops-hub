@@ -15,7 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.domain import CIBuildTrigger, CIConnection, ServiceCITarget
 from app.services.audit_service import append_audit_log
-from app.services.connectors_service import AttemptResult, attempt_jenkins_trigger
+from app.services.connectors_service import (
+    AttemptResult,
+    attempt_jenkins_trigger,
+    resolve_effective_allowlist,
+)
 from app.services.settings_service import get_or_create_workspace_settings, utcnow
 
 HEALTH_STALE_SECONDS = 300
@@ -248,7 +252,7 @@ async def trigger_jenkins(
     )
     eligible = [target for target in targets if target.eligible]
     ws_settings = await get_or_create_workspace_settings(db, workspace_id, commit=False)
-    allowlist = list(ws_settings.allow_private_connector_hosts or [])
+    allowlist = resolve_effective_allowlist(ws_settings.allow_private_connector_hosts)
 
     attempts: list[dict[str, Any]] = []
     status = "failed"

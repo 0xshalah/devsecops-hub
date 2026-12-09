@@ -26,7 +26,14 @@ Optional profiles:
 - `--profile mcp`: Streamable HTTP MCP server (`:8001`)
 - `--profile dast`: One-shot OWASP ZAP baseline against `http://frontend:3000/status`
 
-> **Security boundary:** Never expose `docker-compose.yml` to the public internet. Its local demo defaults (`COOKIE_SECURE=false`, localhost demo password, `/var/run/docker.sock` mounted into demo Jenkins) are isolated from `compose.prod.yml` and verified by `backend/tests/test_deploy_guardrails.py`. For immutable tagged staging drills without Jenkins, copy `.env.staging.example` to `.env.staging` and use `compose.staging.yml`.
+> **Security boundary:** Never expose `docker-compose.yml` to the public internet. Its local demo defaults (`AUTH_MODE=native`, `STORAGE_PROVIDER=local`, `COOKIE_SECURE=false`, auto-seeded `Local Demo Jenkins`, localhost demo password, `/var/run/docker.sock` mounted into demo Jenkins) are isolated from `compose.prod.yml` and verified by `backend/tests/test_deploy_guardrails.py`. For immutable tagged staging drills without Jenkins, copy `.env.staging.example` to `.env.staging` and use `compose.staging.yml`.
+
+### Host Prerequisites & Troubleshooting (Ubuntu / LAN HTTP / IPv4-Only)
+
+- **Zero-InsForge default:** `docker-compose.yml` runs in `AUTH_MODE=native` with `STORAGE_PROVIDER=local`, so `/setup`, `/login`, `/dashboard/*`, SARIF archiving, and the auto-seeded `Local Demo Jenkins` connector work without any external InsForge cloud or local InsForge server. To connect an external InsForge instance, set `AUTH_MODE=insforge`, `NEXT_PUBLIC_INSFORGE_URL`, and `NEXT_PUBLIC_INSFORGE_ANON_KEY`.
+- **LAN HTTP access (`http://<LAN-IP>:3000`):** `COOKIE_SECURE=false` is enabled on both `backend` and `frontend` in `docker-compose.yml` so browsers accept session cookies on non-localhost HTTP LAN IPs during evaluation. For encrypted LAN or internet deployments, serve behind HTTPS (Caddy or `mkcert`) with `COOKIE_SECURE=true`.
+- **Minimum disk space:** Reserve at least **15 GB free disk space** before running the full all-in-one build (`db`, `backend`, `frontend`, `jenkins`, and BuildKit layers).
+- **IPv4-only Linux hosts (`network is unreachable` on IPv6 AAAA records):** `backend/Dockerfile` and `ops/jenkins/Dockerfile` force IPv4 for `apt-get` and `jenkins-plugin-cli`. If `docker pull` itself still attempts unreachable IPv6 addresses on an Ubuntu host, add `precedence ::ffff:0:0/96  100` to `/etc/gai.conf`, set `{"ipv6": false}` in `/etc/docker/daemon.json`, and run `sudo systemctl restart docker`.
 
 ---
 

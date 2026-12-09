@@ -6,6 +6,15 @@ import {
   refreshAuth,
   setAuthCookies
 } from '@insforge/sdk/ssr';
+import {
+  extractSetCookieHeaders,
+  getInsforgeCookieOptions,
+  isInsforgeEnabled,
+  NATIVE_ACCESS_COOKIE,
+  NATIVE_ACTIVE_WS_COOKIE,
+  NATIVE_REFRESH_COOKIE,
+  parseSetCookieHeader
+} from '@/lib/cookie-config';
 import { getInsforgeConfig } from '@/lib/insforge-server';
 
 const UPSTREAM_TIMEOUT_MS = 25_000;
@@ -119,16 +128,39 @@ async function proxyRequest(
   const cookieStore = await cookies();
   let accessToken = cookieStore.get(DEFAULT_ACCESS_TOKEN_COOKIE)?.value ?? null;
   let refreshedTokens: { accessToken: string; refreshToken?: string | null } | null = null;
+  let nativeAccess = cookieStore.get(NATIVE_ACCESS_COOKIE)?.value ?? null;
+  const nativeRefresh = cookieStore.get(NATIVE_REFRESH_COOKIE)?.value ?? null;
+  const mirroredNativeCookies: string[] = [];
 
-  if (!accessToken && cookieStore.get(DEFAULT_REFRESH_TOKEN_COOKIE)?.value) {
+  if (!accessToken && isInsforgeEnabled() && cookieStore.get(DEFAULT_REFRESH_TOKEN_COOKIE)?.value) {
     const { baseUrl, anonKey } = getInsforgeConfig();
-    const refreshed = await refreshAuth({ baseUrl, anonKey, cookies: cookieStore });
-    if (refreshed.accessToken) {
+    const refreshed = await refreshAuth({
+      baseUrl,
+      anonKey,
+      cookies: cookieStore,
+      options: getInsforgeCookieOptions()
+    }).catch(() => null);
+    if (refreshed?.accessToken) {
       accessToken = refreshed.accessToken;
       refreshedTokens = {
         accessToken: refreshed.accessToken,
         refreshToken: refreshed.refreshToken
       };
+    }
+  } else if (!accessToken && !nativeAccess && nativeRefresh) {
+    const refreshRes = await fetch(`${backendBase}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { cookie: `${NATIVE_REFRESH_COOKIE}=${nativeRefresh}` },
+      cache: 'no-store'
+    }).catch(() => null);
+    if (refreshRes?.ok) {
+      for (const raw of extractSetCookieHeaders(refreshRes.headers)) {
+        mirroredNativeCookies.push(raw);
+        const parsed = parseSetCookieHeader(raw);
+        if (parsed?.name === NATIVE_ACCESS_COOKIE && parsed.value) {
+          nativeAccess = parsed.value;
+        }
+      }
     }
   }
 
@@ -143,16 +175,28 @@ async function proxyRequest(
   }
 
   const workspaceHeader = request.headers.get('x-workspace-id');
+  const activeWsCookie = cookieStore.get(NATIVE_ACTIVE_WS_COOKIE)?.value;
   if (workspaceHeader) {
     headers.set('x-workspace-id', workspaceHeader);
-  } else {
-    const activeWsCookie = cookieStore.get('dsh_active_workspace')?.value;
-    if (activeWsCookie) {
-      headers.set('x-workspace-id', activeWsCookie);
-    }
+  } else if (activeWsCookie) {
+    headers.set('x-workspace-id', activeWsCookie);
   }
   if (accessToken) {
     headers.set('authorization', `Bearer ${accessToken}`);
+  } else {
+    const forwardedCookies: string[] = [];
+    if (nativeAccess) {
+      forwardedCookies.push(`${NATIVE_ACCESS_COOKIE}=${nativeAccess}`);
+    }
+    if (nativeRefresh) {
+      forwardedCookies.push(`${NATIVE_REFRESH_COOKIE}=${nativeRefresh}`);
+    }
+    if (activeWsCookie) {
+      forwardedCookies.push(`${NATIVE_ACTIVE_WS_COOKIE}=${activeWsCookie}`);
+    }
+    if (forwardedCookies.length > 0) {
+      headers.set('cookie', forwardedCookies.join('; '));
+    }
   }
 
   const method = request.method.toUpperCase();
@@ -191,9 +235,23 @@ async function proxyRequest(
   if (upstreamRequestId) {
     response.headers.set('x-request-id', upstreamRequestId);
   }
-  const upstreamSetCookie = upstream.headers.get('set-cookie');
-  if (upstreamSetCookie) {
-    response.headers.append('set-cookie', upstreamSetCookie);
+  const upstreamSetCookies = [
+    ...mirroredNativeCookies,
+    ...extractSetCookieHeaders(upstream.headers)
+  ];
+  for (const raw of upstreamSetCookies) {
+    const parsed = parseSetCookieHeader(raw);
+    if (parsed) {
+      response.cookies.set(parsed.name, parsed.value, {
+        httpOnly: parsed.httpOnly,
+        secure: parsed.secure,
+        sameSite: parsed.sameSite,
+        path: parsed.path,
+        maxAge: parsed.maxAge
+      });
+    } else {
+      response.headers.append('set-cookie', raw);
+    }
   }
   const upstreamRegion = upstream.headers.get('x-backend-region') || process.env.VERCEL_REGION;
   if (upstreamRegion) {
@@ -208,7 +266,9 @@ async function proxyRequest(
   response.headers.set('Cache-Control', 'private, no-store');
 
   if (refreshedTokens) {
-    setAuthCookies(response.cookies, refreshedTokens);
+    setAuthCookies(response.cookies, refreshedTokens, {
+      options: getInsforgeCookieOptions()
+    });
   }
 
   return response;

@@ -23,11 +23,21 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.database import get_db, get_session_factory, is_postgres_configured
+from app.core.database import get_db, get_session_factory, is_postgres_configured, load_insforge_user_context
 from app.core.rbac import Permission, get_context_permissions, require_permission
 from app.models.domain import WorkspaceSettings
 from app.services.audit_service import append_audit_log
 from app.services.mfa_service import get_enabled_mfa_factor, issue_mfa_challenge_token
+from app.services.native_pg_auth import (
+    build_pg_auth_context,
+    decode_pg_refresh_token,
+    issue_pg_refresh_token,
+    maybe_seed_demo_jenkins_connector,
+    pg_authenticate_password,
+    pg_needs_setup,
+    pg_register_user,
+    pg_setup_owner,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -89,15 +99,36 @@ def _serialize_me(ctx: AuthContext) -> dict[str, Any]:
 
 
 @router.get("/bootstrap-status")
-async def bootstrap_status() -> dict[str, bool]:
+async def bootstrap_status(db: AsyncSession = Depends(get_db)) -> dict[str, bool]:
+    needs_setup = await pg_needs_setup(db) if is_postgres_configured() else (len(auth_store.users) == 0)
     return {
-        "needs_setup": len(auth_store.users) == 0,
+        "needs_setup": needs_setup,
         "allow_self_signup": settings.allow_self_signup,
     }
 
 
 @router.post("/setup", status_code=201)
-async def setup_owner(req: SetupRequest, request: Request, response: Response) -> dict[str, Any]:
+async def setup_owner(
+    req: SetupRequest,
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    ua, ip = _client_meta(request)
+    if is_postgres_configured():
+        ctx, access, raw_refresh = await pg_setup_owner(
+            db,
+            email=str(req.email),
+            full_name=req.full_name,
+            password=req.password,
+            workspace_name=req.workspace_name,
+            mode=req.mode,
+            user_agent=ua,
+            ip_address=ip,
+        )
+        set_auth_cookies(response, access, raw_refresh)
+        return _serialize_me(ctx)
+
     if len(auth_store.users) > 0:
         raise HTTPException(status_code=403, detail="Workspace already initialized")
     try:
@@ -107,7 +138,6 @@ async def setup_owner(req: SetupRequest, request: Request, response: Response) -
 
     ws = auth_store.create_workspace(name=req.workspace_name, mode=req.mode, workspace_id="ws_default")
     auth_store.add_membership(user.id, ws.id, "owner")
-    ua, ip = _client_meta(request)
     ses, raw_refresh = auth_store.create_session(user_id=user.id, workspace_id=ws.id, user_agent=ua, ip_address=ip)
     access = issue_access_token(user.id, ses.id, ws.id, "owner")
     set_auth_cookies(response, access, raw_refresh)
@@ -116,9 +146,28 @@ async def setup_owner(req: SetupRequest, request: Request, response: Response) -
 
 
 @router.post("/register", status_code=201)
-async def register_user(req: RegisterRequest, request: Request, response: Response) -> dict[str, Any]:
+async def register_user(
+    req: RegisterRequest,
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
     if not settings.allow_self_signup:
         raise HTTPException(status_code=403, detail="Self-signup is disabled on this workspace")
+    ua, ip = _client_meta(request)
+    if is_postgres_configured():
+        ctx, access, raw_refresh = await pg_register_user(
+            db,
+            email=str(req.email),
+            full_name=req.full_name,
+            password=req.password,
+            workspace_name=req.workspace_name,
+            user_agent=ua,
+            ip_address=ip,
+        )
+        set_auth_cookies(response, access, raw_refresh)
+        return _serialize_me(ctx)
+
     try:
         user = auth_store.create_user(email=str(req.email), full_name=req.full_name, password=req.password)
     except ValueError as exc:
@@ -126,7 +175,6 @@ async def register_user(req: RegisterRequest, request: Request, response: Respon
 
     ws = auth_store.create_workspace(name=req.workspace_name, mode="personal")
     auth_store.add_membership(user.id, ws.id, "owner")
-    ua, ip = _client_meta(request)
     ses, raw_refresh = auth_store.create_session(user_id=user.id, workspace_id=ws.id, user_agent=ua, ip_address=ip)
     access = issue_access_token(user.id, ses.id, ws.id, "owner")
     set_auth_cookies(response, access, raw_refresh)
@@ -144,6 +192,43 @@ async def login(
     ua, ip = _client_meta(request)
     norm_email = str(req.email).strip().lower()
     auth_store.check_login_rate_limit(ip, norm_email)
+
+    if is_postgres_configured():
+        try:
+            ctx, access, raw_refresh = await pg_authenticate_password(
+                db,
+                email=norm_email,
+                password=req.password,
+                user_agent=ua,
+                ip_address=ip,
+            )
+        except HTTPException:
+            auth_store.record_login_failure(ip, norm_email)
+            raise
+        ws_settings = await db.get(WorkspaceSettings, ctx.workspace_id)
+        if ws_settings is not None and ws_settings.sso_enforced:
+            append_audit_log(
+                db,
+                workspace_id=ctx.workspace_id,
+                action="auth.password_login_blocked_sso",
+                resource_type="workspace_settings",
+                resource_id=ctx.workspace_id,
+                actor_id=ctx.user.id,
+                actor_email=ctx.user.email,
+                metadata={"sso_provider": ws_settings.sso_provider, "ip": ip},
+            )
+            await db.commit()
+            raise HTTPException(
+                status_code=403,
+                detail="Workspace enforces SSO; local password login is disabled",
+            )
+        auth_store.clear_login_failures(ip, norm_email)
+        mfa_factor = await get_enabled_mfa_factor(db, workspace_id=ctx.workspace_id, user_id=ctx.user.id)
+        if mfa_factor is not None:
+            challenge = issue_mfa_challenge_token(user_id=ctx.user.id, workspace_id=ctx.workspace_id)
+            return {"mfa_required": True, "challenge_token": challenge, "workspace_id": ctx.workspace_id}
+        set_auth_cookies(response, access, raw_refresh)
+        return _serialize_me(ctx)
 
     uid = auth_store.users_by_email.get(norm_email)
     user = auth_store.users.get(uid) if uid else None
@@ -194,6 +279,23 @@ async def refresh_session(request: Request, response: Response) -> dict[str, Any
     raw_refresh = request.cookies.get(REFRESH_COOKIE)
     if not raw_refresh:
         raise HTTPException(status_code=401, detail="Missing refresh cookie")
+    if is_postgres_configured():
+        try:
+            claims = decode_pg_refresh_token(raw_refresh)
+        except HTTPException:
+            clear_auth_cookies(response)
+            raise
+        pg_ctx = await load_insforge_user_context(
+            user_id=str(claims["sub"]),
+            requested_workspace_id=str(claims.get("ws") or "") or None,
+        )
+        ua, ip = _client_meta(request)
+        sid = f"pg_{str(claims.get('jti') or 'ref')[:16]}"
+        ctx = build_pg_auth_context(pg_ctx, session_id=sid, user_agent=ua, ip_address=ip)
+        access = issue_access_token(ctx.user.id, sid, ctx.workspace.id, ctx.role)
+        new_refresh = issue_pg_refresh_token(ctx.user.id, ctx.workspace.id, ctx.role)
+        set_auth_cookies(response, access, new_refresh)
+        return {"status": "refreshed", "workspace_id": ctx.workspace.id, "role": ctx.role}
     r_hash = hash_refresh_token(raw_refresh)
     sid = auth_store.sessions_by_hash.get(r_hash)
     ses = auth_store.sessions.get(sid) if sid else None
@@ -294,6 +396,7 @@ async def ensure_workspace(
                         "meta": json.dumps({"flow": auth_flow[:32], "provider": ctx.auth_provider}),
                     },
                 )
+                await maybe_seed_demo_jenkins_connector(db, ctx.workspace_id)
                 await db.commit()
             except Exception as exc:
                 await db.rollback()
@@ -313,7 +416,7 @@ async def ensure_workspace(
 async def switch_workspace(
     req: SwitchWorkspaceRequest, response: Response, ctx: AuthContext = Depends(require_permission(Permission.AUTH_SESSION))
 ) -> dict[str, Any]:
-    if ctx.auth_provider == "insforge":
+    if ctx.auth_provider in {"insforge", "local_pg"}:
         available = ctx.workspaces or []
         target = next((w for w in available if w["id"] == req.workspace_id), None)
         if target is None:
@@ -332,7 +435,7 @@ async def switch_workspace(
                 workspace=new_ws,
                 role=target["role"],
                 workspaces=available,
-                auth_provider="insforge",
+                auth_provider=ctx.auth_provider,
             )
         )
 

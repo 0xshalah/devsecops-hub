@@ -13,8 +13,8 @@ FROM jenkins/jenkins:lts-jdk21
 USER root
 
 # Base system libraries needed by Python 3.12, psycopg/cryptography wheels, Git, and CLI tools
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
+RUN apt-get -o Acquire::ForceIPv4=true update \
+    && apt-get -o Acquire::ForceIPv4=true install -y --no-install-recommends \
        bash \
        build-essential \
        ca-certificates \
@@ -72,7 +72,7 @@ RUN python3 --version \
 
 # Install exact required Jenkins plugins at build time (zero setup wizard)
 COPY plugins.txt /usr/share/jenkins/ref/plugins.txt
-RUN jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
+RUN JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true" jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
 
 # Copy JCasC config and idempotent pipeline seed script
 COPY casc.yaml /usr/share/jenkins/ref/casc.yaml

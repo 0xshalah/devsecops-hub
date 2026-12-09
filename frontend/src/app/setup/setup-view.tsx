@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LocaleToggle } from '@/components/i18n/locale-toggle';
 import { useI18n } from '@/components/i18n/locale-provider';
 import { AuthShell } from '@/components/landing/auth-shell';
@@ -21,7 +20,6 @@ const MODE_LABEL_KEYS: Record<(typeof DEPLOYMENT_MODES)[number], DictKey> = {
 };
 
 export function SetupView() {
-  const router = useRouter();
   const { t } = useI18n();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -63,7 +61,7 @@ export function SetupView() {
       setSubmitting(false);
       return;
     }
-    router.replace('/dashboard/overview');
+    window.location.assign('/dashboard/overview');
   }
 
   return (

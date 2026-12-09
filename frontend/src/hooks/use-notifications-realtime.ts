@@ -37,6 +37,21 @@ export function useNotificationsRealtime({
     let active = true;
     let subscribed = false;
 
+    const handleVisibility = () => {
+      if (active && document.visibilityState === 'visible') {
+        onResyncRef.current?.();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    if (!insforge) {
+      return () => {
+        active = false;
+        document.removeEventListener('visibilitychange', handleVisibility);
+      };
+    }
+
     const rt = insforge.realtime as unknown as {
       connect: () => Promise<void>;
       subscribe: (ch: string) => Promise<{ ok?: boolean } | void>;
@@ -62,14 +77,6 @@ export function useNotificationsRealtime({
         onResyncRef.current?.();
       }
     };
-
-    const handleVisibility = () => {
-      if (active && document.visibilityState === 'visible') {
-        onResyncRef.current?.();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibility);
 
     void (async () => {
       try {

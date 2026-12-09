@@ -24,7 +24,7 @@ Every PostgreSQL schema change in DevSecOps Hub must preserve backward compatibi
 - **Switch Reads (Release N+1)**: Read the new schema only after backfill parity is verified.
 - **Contract (Release N+2)**: Drop obsolete columns only after older app versions can no longer be rolled back.
 - Ship a paired rollback script at `migrations/rollback/<YYYYMMDDHHMMSS>_<slug>.down.sql` starting with `-- rollback-for: <file>.sql` and explicit data-loss notes.
-- Update and verify `migrations/checksums.json`, then run transactional dry-runs (`up` and `down-up`).
+- Update and verify `ops/migrations-checksums.json`, then run transactional dry-runs (`up` and `down-up`).
 
 ```bash title="Update checksums, run release migration gate, and execute transactional dry-run"
 python scripts/migration_checksums.py --update
@@ -58,4 +58,4 @@ Before executing any `.down.sql` script on a live database:
 - `scripts/migration_checksums.py --verify` exits `0` with CRLF-normalized SHA-256 parity across Windows and Linux CI.
 - `scripts/migration_dry_run.sh` prints `dry_run_ok mode=down-up` and `dry_run_ok mode=up`.
 - Related docs: [Release Runbook](/docs/runbooks-release), [Backup & Restore Runbook](/docs/runbooks-backup-restore), and [Data Governance](/docs/data-governance).
-- Source verification: `docs/runbooks/migration-policy.md`, `scripts/migration_dry_run.sh`, and `migrations/checksums.json`.
+- Source verification: `docs/runbooks/migration-policy.md`, `scripts/migration_dry_run.sh`, and `ops/migrations-checksums.json`.

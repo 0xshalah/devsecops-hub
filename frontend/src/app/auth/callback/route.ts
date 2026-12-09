@@ -6,7 +6,11 @@ import {
   DEFAULT_ACCESS_TOKEN_COOKIE
 } from '@insforge/sdk/ssr';
 import { sanitizeNextPath } from '@/lib/auth-client';
-import { getInsforgeConfig } from '@/lib/insforge-server';
+import {
+  getInsforgeConfig,
+  getInsforgeCookieOptions,
+  isCookieSecure
+} from '@/lib/insforge-server';
 
 const OAUTH_STATE_COOKIE = 'dsh_oauth_state';
 const OAUTH_VERIFIER_COOKIE = 'dsh_oauth_verifier';
@@ -32,7 +36,7 @@ function resolveBackendBase(request: NextRequest): string {
 function clearOAuthTempCookies(response: NextResponse): void {
   const clearOpts = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isCookieSecure(),
     sameSite: 'lax' as const,
     path: '/auth/callback',
     maxAge: 0
@@ -57,7 +61,7 @@ function redirectWithError(request: NextRequest, code: string, clearSession = fa
   const response = NextResponse.redirect(url);
   clearOAuthTempCookies(response);
   if (clearSession) {
-    clearAuthCookies(response.cookies);
+    clearAuthCookies(response.cookies, { options: getInsforgeCookieOptions() });
   }
   return response;
 }
@@ -89,7 +93,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       baseUrl,
       anonKey,
       requestCookies: request.cookies,
-      responseCookies: successResponse.cookies
+      responseCookies: successResponse.cookies,
+      options: getInsforgeCookieOptions()
     });
 
     const { error } = await auth.exchangeOAuthCode(code, codeVerifier);

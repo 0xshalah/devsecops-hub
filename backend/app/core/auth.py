@@ -142,7 +142,7 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str |
             httponly=True,
             secure=settings.is_cookie_secure,
             samesite="lax",
-            path="/api/v1/auth",
+            path="/",
             max_age=settings.refresh_token_expire_days * 86400,
         )
 
@@ -161,6 +161,7 @@ def set_active_workspace_cookie(response: Response, workspace_id: str) -> None:
 
 def clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(key=ACCESS_COOKIE, path="/")
+    response.delete_cookie(key=REFRESH_COOKIE, path="/")
     response.delete_cookie(key=REFRESH_COOKIE, path="/api/v1/auth")
     response.delete_cookie(key=ACTIVE_WORKSPACE_COOKIE, path="/")
 
@@ -634,7 +635,24 @@ async def _resolve_active_workspace(request: Request) -> AuthContext:
     if not token:
         raise HTTPException(status_code=401, detail="Authentication required")
     claims = decode_access_token(token)
-    ses = auth_store.sessions.get(str(claims["sid"]))
+    sid = str(claims["sid"])
+    if sid.startswith("pg_") and is_postgres_configured():
+        from app.services.native_pg_auth import build_pg_auth_context
+
+        requested_ws = (
+            request.headers.get("x-workspace-id")
+            or request.cookies.get(ACTIVE_WORKSPACE_COOKIE)
+            or str(claims.get("ws") or "")
+            or None
+        )
+        pg_ctx = await load_insforge_user_context(
+            user_id=str(claims["sub"]),
+            requested_workspace_id=requested_ws,
+        )
+        ua = request.headers.get("user-agent", "browser")
+        ip = request.client.host if request.client else "127.0.0.1"
+        return build_pg_auth_context(pg_ctx, session_id=sid, user_agent=ua, ip_address=ip)
+    ses = auth_store.sessions.get(sid)
     now = utcnow()
     if ses is None or ses.revoked_at is not None or ses.expires_at <= now:
         raise HTTPException(status_code=401, detail="Session revoked or expired")

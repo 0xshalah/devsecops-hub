@@ -25,7 +25,7 @@ MANIFEST_INPUTS = (
     "compose.prod.yml",
     "backend/requirements.txt",
     "frontend/package.json",
-    "migrations/checksums.json",
+    "ops/migrations-checksums.json",
 )
 _REQ_RE = re.compile(r"^([A-Za-z0-9_.-]+)(?:\[[^\]]+\])?\s*==\s*([^\s;#]+)")
 

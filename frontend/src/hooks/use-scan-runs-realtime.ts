@@ -40,7 +40,7 @@ export function useScanRunsRealtime({ workspaceId, onEvent }: UseScanRunsRealtim
   }, []);
 
   useEffect(() => {
-    if (!workspaceId) return;
+    if (!workspaceId || !insforge) return;
 
     const channel = `scan_runs:${workspaceId}`;
     let active = true;

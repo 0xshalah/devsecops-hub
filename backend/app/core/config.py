@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     insforge_jwt_secret: str = ""
     insforge_jwt_audience: str = ""
     insforge_storage_bucket: str = "sarif-archives"
+    storage_provider: str = "auto"  # "auto" | "local" | "insforge"
+    local_storage_dir: str = ""
+    demo_jenkins_url: str = ""
+    demo_jenkins_credentials: str = ""
+    demo_jenkins_job: str = "devsecops-hub-ci"
     max_sarif_upload_bytes: int = 25 * 1024 * 1024
     max_sbom_upload_bytes: int = 25 * 1024 * 1024
 

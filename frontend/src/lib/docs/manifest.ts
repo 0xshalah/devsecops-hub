@@ -290,7 +290,7 @@ export const DOCS_MANIFEST: readonly DocManifestEntry[] = [
     status: 'implemented',
     enSource: 'docs/public/en/runbooks-migration-policy.md',
     idSource: 'docs/public/id/runbooks-migration-policy.md',
-    evidence: ['docs/runbooks/migration-policy.md', 'scripts/migration_dry_run.sh', 'migrations/checksums.json'],
+    evidence: ['docs/runbooks/migration-policy.md', 'scripts/migration_dry_run.sh', 'ops/migrations-checksums.json'],
     lastVerifiedCommit: '510f572'
   },
 

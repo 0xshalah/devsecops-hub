@@ -24,7 +24,7 @@ Setiap perubahan skema PostgreSQL di DevSecOps Hub wajib menjaga kompatibilitas 
 - **Alihkan Bacaan (Rilis N+1)**: Baca skema baru hanya setelah paritas backfill terverifikasi.
 - **Contract (Rilis N+2)**: Hapus kolom usang hanya setelah versi aplikasi lama tidak lagi mungkin di-rollback.
 - Sertakan skrip rollback pasangan di `migrations/rollback/<YYYYMMDDHHMMSS>_<slug>.down.sql` yang diawali `-- rollback-for: <file>.sql` beserta catatan kehilangan data eksplisit.
-- Perbarui dan verifikasi `migrations/checksums.json`, lalu jalankan dry-run transaksional (`up` dan `down-up`).
+- Perbarui dan verifikasi `ops/migrations-checksums.json`, lalu jalankan dry-run transaksional (`up` dan `down-up`).
 
 ```bash title="Perbarui checksum, jalankan gerbang migrasi rilis, dan uji dry-run transaksional"
 python scripts/migration_checksums.py --update
@@ -58,4 +58,4 @@ Sebelum menjalankan berkas `.down.sql` pada basis data aktif:
 - `scripts/migration_checksums.py --verify` keluar `0` dengan paritas SHA-256 ternormalisasi CRLF antara Windows dan Linux CI.
 - `scripts/migration_dry_run.sh` mencetak `dry_run_ok mode=down-up` dan `dry_run_ok mode=up`.
 - Dokumentasi terkait: [Runbook Rilis](/docs/runbooks-release), [Runbook Cadangan & Pemulihan](/docs/runbooks-backup-restore), dan [Tata Kelola Data](/docs/data-governance).
-- Verifikasi sumber: `docs/runbooks/migration-policy.md`, `scripts/migration_dry_run.sh`, dan `migrations/checksums.json`.
+- Verifikasi sumber: `docs/runbooks/migration-policy.md`, `scripts/migration_dry_run.sh`, dan `ops/migrations-checksums.json`.

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { IconBrandGithub, IconKey } from '@tabler/icons-react';
 import { signInAction } from '@/app/actions/auth';
 import { LocaleToggle } from '@/components/i18n/locale-toggle';
@@ -25,7 +25,6 @@ const OAUTH_ERROR_KEYS: Record<string, DictKey> = {
 };
 
 export function LoginView() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useI18n();
   const [email, setEmail] = useState('');
@@ -58,8 +57,7 @@ export function LoginView() {
       return;
     }
 
-    router.replace(safeNext);
-    router.refresh();
+    window.location.assign(safeNext);
   }
 
   const hasAnySso = ENABLE_GITHUB_SSO || Boolean(OIDC_PROVIDER_ID);

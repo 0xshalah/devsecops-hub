@@ -4,7 +4,7 @@ import ipaddress
 import re
 import socket
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -189,12 +189,36 @@ def validate_connector_url(
     )
 
 
+def validate_jenkins_queue_redirect(base_url: str, location: str | None) -> str | None:
+    """Allow a Jenkins 302/303 Location only when it stays on the exact same origin and targets /queue/item/."""
+    raw = (location or "").strip()
+    if not raw:
+        return None
+    base = urlparse(base_url)
+    resolved = urljoin(base_url.rstrip("/") + "/", raw)
+    target = urlparse(resolved)
+    if not base.hostname or not target.hostname:
+        return None
+    base_port = base.port or (443 if base.scheme == "https" else 80)
+    target_port = target.port or (443 if target.scheme == "https" else 80)
+    if (
+        target.scheme.lower() != base.scheme.lower()
+        or target.hostname.lower() != base.hostname.lower()
+        or target_port != base_port
+    ):
+        return None
+    if not target.path.startswith("/queue/item/"):
+        return None
+    return resolved
+
+
 async def safe_request(
     method: str,
     url: str,
     *,
     allow_private_hosts: list[str] | None = None,
     allow_http: bool = False,
+    allow_3xx_response: bool = False,
     timeout: float = 15.0,
     headers: dict[str, str] | None = None,
     resolver: ResolverFn = _default_resolver,
@@ -221,6 +245,6 @@ async def safe_request(
                     method, target.pinned_url, headers=req_headers, extensions=extensions, **kwargs
                 )
         span_attrs["http.status_code"] = resp.status_code
-        if 300 <= resp.status_code < 400:
+        if 300 <= resp.status_code < 400 and not allow_3xx_response:
             raise SSRFBlockedError(f"Redirect blocked by SSRF policy (HTTP {resp.status_code})")
         return resp

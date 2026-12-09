@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { type AuthActionResult, signUpAction } from '@/app/actions/auth';
 import { LocaleToggle } from '@/components/i18n/locale-toggle';
 import { useI18n } from '@/components/i18n/locale-provider';
@@ -14,7 +13,6 @@ import { Label } from '@/components/ui/label';
 const ALLOW_SELF_SIGNUP = process.env.NEXT_PUBLIC_ALLOW_SELF_SIGNUP === 'true';
 
 export function RegisterView() {
-  const router = useRouter();
   const { t } = useI18n();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -49,8 +47,7 @@ export function RegisterView() {
       return;
     }
 
-    router.replace('/dashboard/overview');
-    router.refresh();
+    window.location.assign('/dashboard/overview');
   }
 
   return (
