@@ -269,3 +269,51 @@ async def test_sarif_ingest_links_matching_ci_build_and_leaves_unmatched_unlinke
         by_ext = {r["external_run_id"]: r for r in scan_runs.json()["items"]}
         assert by_ext["42"]["ci_build_id"] == seeded["build_id"]
         assert by_ext["9999"]["ci_build_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_artifact_size_cap_failed_stop_and_mcp_token_rejection(owner_cookies, monkeypatch):
+    seeded = await _seed_build_fixture(status="running")
+    bid = seeded["build_id"]
+    aid = seeded["artifact_id"]
+
+    async def fake_too_large(*args, **kwargs):  # noqa: ANN002, ANN003
+        raise ci_builds_route.ArtifactTooLargeError("Artifact exceeds maximum allowed download size")
+        yield b""  # pragma: no cover
+
+    monkeypatch.setattr(ci_builds_route, "stream_artifact_bytes", fake_too_large)
+    async with _client(owner_cookies) as client:
+        res_413 = await client.get(f"/api/v1/ci/builds/{bid}/artifacts/{aid}")
+        assert res_413.status_code == 413
+
+    async def fake_stop_fail(*args, **kwargs):  # noqa: ANN002, ANN003
+        return 500
+
+    monkeypatch.setattr(ci_builds_route, "stop_build", fake_stop_fail)
+    async with _client(owner_cookies) as client:
+        res_502 = await client.post(f"/api/v1/ci/builds/{bid}/stop", json={"reason": "test fail"})
+        assert res_502.status_code == 502
+
+    # Human dashboard still works when MCP_ENABLED=False
+    monkeypatch.setattr(settings, "mcp_enabled", False)
+    async with _client(owner_cookies) as client:
+        ok_human = await client.get("/api/v1/ci/builds")
+        assert ok_human.status_code == 200
+    monkeypatch.setattr(settings, "mcp_enabled", True)
+
+    # MCP token cannot call dashboard build endpoints (403)
+    async with _client(owner_cookies) as client:
+        tok_res = await client.post(
+            "/api/v1/mcp-tokens",
+            json={"name": "b5-mcp", "scopes": ["mcp:read", "mcp:trigger"]},
+        )
+        assert tok_res.status_code == 201, tok_res.text
+        raw_tok = tok_res.json()["token"]
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {raw_tok}"},
+    ) as mcp_client:
+        denied = await mcp_client.get("/api/v1/ci/builds")
+        assert denied.status_code == 403

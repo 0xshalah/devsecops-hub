@@ -274,3 +274,68 @@ async def test_monitor_restart_resumes_active_build_from_db(monkeypatch):
     async with db() as session:
         row = await session.get(CIBuild, build_id)
         assert row is not None and row.status == "success" and row.result == "success"
+
+
+@pytest.mark.asyncio
+async def test_stop_build_and_cancel_queue_send_csrf_crumb_and_handle_missing_build(monkeypatch):
+    conn_id = make_id("jk-crumb-stop")
+    build_id = make_id("build-missing")
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        conn = await seed_connector(
+            session,
+            DEFAULT_TEST_WS_ID,
+            connector_id=conn_id,
+            provider="jenkins",
+            name="Crumb Jenkins",
+            base_url="http://jenkins.local:8080",
+            api_token="admin:crumb-token",
+        )
+        session.add(
+            CIBuild(
+                id=build_id,
+                workspace_id=DEFAULT_TEST_WS_ID,
+                connector_id=conn_id,
+                job_name="devsecops-hub-ci",
+                build_number=88,
+                build_url="http://jenkins.local:8080/job/devsecops-hub-ci/88/",
+                status="running",
+            )
+        )
+        await session.commit()
+
+    monkeypatch.setattr(settings, "allow_private_connector_hosts", "jenkins.local")
+    seen_posts: list[dict] = []
+
+    async def fake_crumb(*args, **kwargs):  # noqa: ANN002, ANN003
+        return ("Jenkins-Crumb", "crumb-xyz-123")
+
+    async def fake_post(method, url, **kwargs):  # noqa: ANN001, ANN003
+        seen_posts.append({"method": method, "url": url, "headers": kwargs.get("headers") or {}})
+        return _resp(302)
+
+    monkeypatch.setattr(jenkins_builds, "_fetch_jenkins_crumb", fake_crumb)
+    monkeypatch.setattr(jenkins_builds, "safe_request", fake_post)
+
+    st_stop = await jenkins_builds.stop_build(
+        conn, "http://jenkins.local:8080/job/devsecops-hub-ci/88/", allowlist=["jenkins.local"]
+    )
+    st_cancel = await jenkins_builds.cancel_queue_item(conn, "555", allowlist=["jenkins.local"])
+    assert st_stop == 302
+    assert st_cancel == 302
+    assert seen_posts[0]["url"].endswith("/88/stop")
+    assert seen_posts[0]["headers"]["Jenkins-Crumb"] == "crumb-xyz-123"
+    assert seen_posts[1]["url"].endswith("/queue/cancelItem?id=555")
+    assert seen_posts[1]["headers"]["Jenkins-Crumb"] == "crumb-xyz-123"
+
+    # Disappeared build (HTTP 404) transitions cleanly to status='unknown'
+    async def fake_404(method, url, **kwargs):  # noqa: ANN001, ANN003
+        return _resp(404)
+
+    monkeypatch.setattr(jenkins_builds, "safe_request", fake_404)
+    async with db() as session:
+        await jenkins_monitor.poll_single_build(session, build_id, worker_id="w-miss")
+        row = await session.get(CIBuild, build_id)
+        assert row is not None and row.status == "unknown"
+        assert row.completed_at is not None
+        assert "no longer exists" in (row.last_error_sanitized or "").lower()
