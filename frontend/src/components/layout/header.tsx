@@ -19,6 +19,7 @@ import { Breadcrumbs } from '../breadcrumbs';
 import SearchInput from '../search-input';
 import { ThemeModeToggle } from '../themes/theme-mode-toggle';
 import { Separator } from '../ui/separator';
+import { ConnectionStatusChip } from '../realtime/connection-status-chip';
 import { NotificationBell } from './notification-bell';
 import { SidebarToggle } from './sidebar-toggle';
 
@@ -38,6 +39,7 @@ export default function Header() {
       </div>
 
       <div className='flex shrink-0 items-center gap-1'>
+        <ConnectionStatusChip />
         <SearchInput />
         <LocaleToggle />
         <DropdownMenu>

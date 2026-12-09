@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table';
+import { RealtimePageBadge } from '@/components/realtime/connection-status-chip';
 import { type ScanRunRealtimePayload, useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
 import { apiFetch } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
@@ -251,14 +252,25 @@ export default function ScanRunsPage() {
         const patched: ScanRunItem = {
           id: payload.id,
           service_id: payload.service_id,
-          service_name: existingIndex >= 0 ? prev[existingIndex].service_name : payload.service_id.slice(0, 8),
+          service_name:
+            payload.service_name ??
+            (existingIndex >= 0 ? prev[existingIndex].service_name : payload.service_id.slice(0, 8)),
+          ci_build_id:
+            payload.ci_build_id !== undefined
+              ? payload.ci_build_id
+              : existingIndex >= 0
+                ? prev[existingIndex].ci_build_id
+                : null,
           scanner_name: payload.scanner_name,
           external_run_id: payload.external_run_id,
-          branch: existingIndex >= 0 ? prev[existingIndex].branch : 'main',
+          branch: payload.branch ?? (existingIndex >= 0 ? prev[existingIndex].branch : 'main'),
           git_sha: payload.git_sha,
           status: payload.status,
           gate_decision: payload.policy_verdict,
-          findings_count: payload.findings_summary?.total ?? (existingIndex >= 0 ? prev[existingIndex].findings_count : 0),
+          findings_count:
+            payload.findings_count ??
+            payload.findings_summary?.total ??
+            (existingIndex >= 0 ? prev[existingIndex].findings_count : 0),
           sarif_archive_status: payload.sarif_archive_status,
           started_at: payload.created_at ?? (existingIndex >= 0 ? prev[existingIndex].started_at : null)
         };
@@ -408,22 +420,8 @@ export default function ScanRunsPage() {
             <p className='text-muted-foreground text-sm'>{t('pagesB.scanRuns.description')}</p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
-            <Badge
-              variant='outline'
-              className={
-                rtStatus === 'live'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-              }
-            >
-              <span
-                className={`mr-1.5 inline-block size-2 rounded-full ${
-                  rtStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
-                }`}
-              />
-              {rtStatus === 'live' ? t('pagesB.common.live') : t('pagesB.common.reconnecting')}
-            </Badge>
-            {rtStatus !== 'live' && (
+            <RealtimePageBadge status={rtStatus} />
+            {rtStatus !== 'live' && rtStatus !== 'polling' && (
               <Button size='sm' variant='outline' onClick={reconnect}>
                 {t('pagesB.common.reconnect')}
               </Button>

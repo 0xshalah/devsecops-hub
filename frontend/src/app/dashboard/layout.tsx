@@ -2,6 +2,7 @@ import KBar from '@/components/kbar';
 import { DisplayPreferencesMount } from '@/components/display-preferences-mount';
 import { LocaleProvider } from '@/components/i18n/locale-provider';
 import { PermissionsProvider } from '@/lib/permissions';
+import { RealtimeProvider } from '@/components/realtime/realtime-provider';
 import AppSidebar from '@/components/layout/app-sidebar';
 import Header from '@/components/layout/header';
 import { InfoSidebar } from '@/components/layout/info-sidebar';
@@ -37,7 +38,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <LocaleProvider initialLocale={locale}>
       <DisplayPreferencesMount />
       <PermissionsProvider>
-        <GuidedTourProvider>
+        <RealtimeProvider>
+          <GuidedTourProvider>
           <KBar>
             <SidebarProvider
               defaultOpen={defaultOpen}
@@ -71,6 +73,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <GuidedTourOverlay />
           </KBar>
         </GuidedTourProvider>
+        </RealtimeProvider>
       </PermissionsProvider>
     </LocaleProvider>
   );

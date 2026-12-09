@@ -23,6 +23,7 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table';
+import { useBuildRealtime } from '@/hooks/use-domain-realtime';
 import { apiFetch } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
@@ -110,6 +111,14 @@ export default function CIBuildsPage() {
       })
       .catch(() => null);
   }, [canRead]);
+
+  useBuildRealtime(
+    useCallback(() => {
+      if (canRead) {
+        void loadBuilds(false);
+      }
+    }, [canRead, loadBuilds])
+  );
 
   // Auto-refresh list every 5s when any build is queued or running
   useEffect(() => {

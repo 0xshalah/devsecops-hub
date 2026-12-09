@@ -28,6 +28,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RealtimePageBadge } from '@/components/realtime/connection-status-chip';
+import { useServicesRealtime } from '@/hooks/use-domain-realtime';
 import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
 import { apiFetch } from '@/lib/auth-client';
 import { downloadCsv } from '@/lib/csv';
@@ -291,6 +293,12 @@ export default function ServicesPage() {
     onEvent: handleRealtimeEvent
   });
 
+  useServicesRealtime(
+    useCallback(() => {
+      if (canRead) handleRealtimeEvent();
+    }, [canRead, handleRealtimeEvent])
+  );
+
   const searchParams = useSearchParams();
   const newParam = searchParams.get('new');
   useEffect(() => {
@@ -532,22 +540,8 @@ export default function ServicesPage() {
             <p className='text-sm text-muted-foreground'>{t('pagesB.services.description')}</p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
-            <Badge
-              variant='outline'
-              className={
-                rtStatus === 'live'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-              }
-            >
-              <span
-                className={`mr-1.5 inline-block size-2 rounded-full ${
-                  rtStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
-                }`}
-              />
-              {rtStatus === 'live' ? t('pagesB.common.live') : t('pagesB.common.reconnecting')}
-            </Badge>
-            {rtStatus !== 'live' && (
+            <RealtimePageBadge status={rtStatus} />
+            {rtStatus !== 'live' && rtStatus !== 'polling' && (
               <Button size='sm' variant='outline' onClick={reconnect}>
                 {t('pagesB.common.reconnect')}
               </Button>

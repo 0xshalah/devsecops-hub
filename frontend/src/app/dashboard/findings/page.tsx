@@ -19,6 +19,8 @@ import {
 import { toast } from 'sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FindingDetailDrawer, type FindingItem, type FindingStatus } from '@/features/findings/finding-detail-drawer';
+import { RealtimePageBadge } from '@/components/realtime/connection-status-chip';
+import { useFindingsRealtime } from '@/hooks/use-domain-realtime';
 import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
 import { apiFetch } from '@/lib/auth-client';
 import type { DictKey, Translator } from '@/lib/i18n/config';
@@ -188,6 +190,12 @@ function FindingsContent() {
     workspaceId: canRead ? workspaceId : null,
     onEvent: handleRealtimeScanEvent
   });
+
+  useFindingsRealtime(
+    useCallback(() => {
+      if (canRead) handleRealtimeScanEvent();
+    }, [canRead, handleRealtimeScanEvent])
+  );
 
   if (permLoading) {
     return <PageContainer><div className='p-6 text-sm text-muted-foreground'>{t('pagesA.findings.loadPermissions')}</div></PageContainer>;
@@ -376,22 +384,8 @@ function FindingsContent() {
             </p>
           </div>
           <div className='flex items-center gap-2'>
-            <Badge
-              variant='outline'
-              className={
-                rtStatus === 'live'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-              }
-            >
-              <span
-                className={`mr-1.5 inline-block size-2 rounded-full ${
-                  rtStatus === 'live' ? 'bg-emerald-500' : 'bg-amber-500'
-                }`}
-              />
-              {rtStatus === 'live' ? t('pagesA.findings.realtime.live') : t('pagesA.findings.realtime.reconnecting')}
-            </Badge>
-            {rtStatus !== 'live' && (
+            <RealtimePageBadge status={rtStatus} />
+            {rtStatus !== 'live' && rtStatus !== 'polling' && (
               <Button size='sm' variant='outline' onClick={reconnect}>
                 {t('pagesA.findings.actions.reconnect')}
               </Button>

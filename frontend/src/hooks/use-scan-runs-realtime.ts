@@ -1,19 +1,34 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { insforge } from '@/lib/insforge';
+import { useCallback, useEffect, useRef } from 'react';
+import {
+  useRealtime,
+  useRealtimeEvents,
+  type RealtimeEventEnvelope
+} from '@/components/realtime/realtime-provider';
 
-export type RealtimeConnectionState = 'live' | 'reconnecting' | 'disconnected';
+export type RealtimeConnectionState =
+  | 'live'
+  | 'polling'
+  | 'reconnecting'
+  | 'offline'
+  | 'paused'
+  | 'disconnected';
 
 export interface ScanRunRealtimePayload {
   id: string;
   workspace_id: string;
   service_id: string;
+  service_name?: string;
+  ci_build_id?: string | null;
   scanner_name: string;
   external_run_id: string;
   git_sha: string;
+  branch?: string;
   status: string;
   policy_verdict: string | null;
+  gate_decision?: string | null;
+  findings_count?: number;
   findings_summary?: { total?: number };
   sarif_archive_status: 'pending' | 'archived' | 'failed' | 'pruned';
   created_at?: string;
@@ -22,105 +37,66 @@ export interface ScanRunRealtimePayload {
 
 interface UseScanRunsRealtimeOptions {
   workspaceId?: string | null;
-  onEvent?: (eventType: 'insert_scan_run' | 'update_scan_run', payload: ScanRunRealtimePayload) => void;
+  onEvent?: (
+    eventType: 'insert_scan_run' | 'update_scan_run',
+    payload: ScanRunRealtimePayload
+  ) => void;
 }
 
+const SCAN_RUN_EVENTS = ['scan_run.created', 'scan_run.updated', 'scan_run.completed'] as const;
+
 export function useScanRunsRealtime({ workspaceId, onEvent }: UseScanRunsRealtimeOptions) {
-  const [status, setStatus] = useState<RealtimeConnectionState>('disconnected');
-  const [retryNonce, setRetryNonce] = useState(0);
+  const { transport, reconnect } = useRealtime();
   const onEventRef = useRef(onEvent);
 
   useEffect(() => {
     onEventRef.current = onEvent;
   }, [onEvent]);
 
-  const reconnect = useCallback(() => {
-    setStatus('reconnecting');
-    setRetryNonce((n) => n + 1);
-  }, []);
+  const handleEnvelope = useCallback(
+    (evt: RealtimeEventEnvelope) => {
+      if (!workspaceId || evt.workspace_id !== workspaceId) return;
+      const p = evt.payload ?? {};
+      const id = String(p.id ?? evt.resource_id ?? '');
+      if (!id) return;
+      const findingsCount = typeof p.findings_count === 'number' ? p.findings_count : undefined;
+      const gateDecision = typeof p.gate_decision === 'string' ? p.gate_decision : null;
+      const normalized: ScanRunRealtimePayload = {
+        id,
+        workspace_id: evt.workspace_id,
+        service_id: String(p.service_id ?? ''),
+        service_name: typeof p.service_name === 'string' ? p.service_name : undefined,
+        ci_build_id: typeof p.ci_build_id === 'string' ? p.ci_build_id : null,
+        scanner_name: String(p.scanner_name ?? 'sarif'),
+        external_run_id: String(p.external_run_id ?? ''),
+        git_sha: String(p.git_sha ?? ''),
+        branch: typeof p.branch === 'string' ? p.branch : undefined,
+        status: String(p.status ?? 'completed'),
+        policy_verdict: gateDecision,
+        gate_decision: gateDecision,
+        findings_count: findingsCount,
+        findings_summary: findingsCount !== undefined ? { total: findingsCount } : undefined,
+        sarif_archive_status:
+          (p.sarif_archive_status as ScanRunRealtimePayload['sarif_archive_status']) ?? 'pending',
+        created_at: evt.created_at ?? undefined,
+        updated_at: evt.created_at ?? undefined
+      };
+      const kind = evt.event_type === 'scan_run.created' ? 'insert_scan_run' : 'update_scan_run';
+      onEventRef.current?.(kind, normalized);
+    },
+    [workspaceId]
+  );
 
-  useEffect(() => {
-    if (!workspaceId || !insforge) return;
+  useRealtimeEvents(SCAN_RUN_EVENTS, handleEnvelope);
 
-    const channel = `scan_runs:${workspaceId}`;
-    let active = true;
-    let subscribed = false;
-    const rt = insforge.realtime as unknown as {
-      connect: () => Promise<void>;
-      subscribe: (ch: string) => Promise<{ ok?: boolean } | void>;
-      unsubscribe: (ch: string) => void | Promise<void>;
-      on: (event: string, cb: (payload: unknown) => void) => void;
-      off: (event: string, cb: (payload: unknown) => void) => void;
-    };
-
-    const extract = (raw: unknown): ScanRunRealtimePayload | null => {
-      if (!raw || typeof raw !== 'object') return null;
-      const payload = ('payload' in raw && typeof (raw as { payload?: unknown }).payload === 'object'
-        ? (raw as { payload: ScanRunRealtimePayload }).payload
-        : raw) as ScanRunRealtimePayload;
-      return payload?.id && payload.workspace_id === workspaceId ? payload : null;
-    };
-
-    const handleInsert = (raw: unknown) => {
-      if (!active) return;
-      const p = extract(raw);
-      if (p) onEventRef.current?.('insert_scan_run', p);
-    };
-
-    const handleUpdate = (raw: unknown) => {
-      if (!active) return;
-      const p = extract(raw);
-      if (p) onEventRef.current?.('update_scan_run', p);
-    };
-
-    const handleDisconnect = () => {
-      if (active) setStatus('reconnecting');
-    };
-
-    const handleConnect = () => {
-      if (active && subscribed) setStatus('live');
-    };
-
-    (async () => {
-      try {
-        setStatus('reconnecting');
-        await rt.connect();
-        if (!active) return;
-        const sub = await rt.subscribe(channel);
-        if (!active) {
-          await Promise.resolve(rt.unsubscribe(channel)).catch(() => null);
-          return;
-        }
-        if (sub && typeof sub === 'object' && 'ok' in sub && sub.ok === false) {
-          setStatus('reconnecting');
-          return;
-        }
-        subscribed = true;
-        rt.on('insert_scan_run', handleInsert);
-        rt.on('update_scan_run', handleUpdate);
-        rt.on('disconnect', handleDisconnect);
-        rt.on('connect', handleConnect);
-        setStatus('live');
-      } catch {
-        if (active) setStatus('reconnecting');
-      }
-    })();
-
-    return () => {
-      active = false;
-      try {
-        rt.off('insert_scan_run', handleInsert);
-        rt.off('update_scan_run', handleUpdate);
-        rt.off('disconnect', handleDisconnect);
-        rt.off('connect', handleConnect);
-        if (subscribed) {
-          void Promise.resolve(rt.unsubscribe(channel)).catch(() => null);
-        }
-      } catch {
-        // Ignore cleanup errors on already-closed socket
-      }
-    };
-  }, [workspaceId, retryNonce]);
+  let status: RealtimeConnectionState = 'disconnected';
+  if (workspaceId) {
+    if (transport === 'live') status = 'live';
+    else if (transport === 'polling') status = 'polling';
+    else if (transport === 'connecting') status = 'reconnecting';
+    else if (transport === 'paused') status = 'paused';
+    else status = 'offline';
+  }
 
   return { status, reconnect };
 }

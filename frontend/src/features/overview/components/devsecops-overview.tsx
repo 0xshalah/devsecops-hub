@@ -15,6 +15,8 @@ import { InfoHint } from '@/components/ui/info-hint';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { RealtimePageBadge } from '@/components/realtime/connection-status-chip';
+import { useOverviewRealtime } from '@/hooks/use-domain-realtime';
 import { type ScanRunRealtimePayload, useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
 import { apiFetch, invalidateApiCache } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
@@ -177,9 +179,9 @@ export function DevSecOpsOverview() {
         const updatedRun = {
           id: payload.id,
           service_id: payload.service_id,
-          service_name: existing?.service_name ?? payload.service_id.slice(0, 8),
+          service_name: payload.service_name ?? existing?.service_name ?? payload.service_id.slice(0, 8),
           git_sha: payload.git_sha,
-          branch: existing?.branch ?? 'main',
+          branch: payload.branch ?? existing?.branch ?? 'main',
           gate_decision: payload.policy_verdict ?? payload.status,
           started_at: payload.created_at ?? existing?.started_at ?? new Date().toISOString()
         };
@@ -198,6 +200,16 @@ export function DevSecOpsOverview() {
     workspaceId,
     onEvent: handleScanRunEvent
   });
+
+  useOverviewRealtime(
+    useCallback(() => {
+      invalidateApiCache();
+      if (refetchTimerRef.current) clearTimeout(refetchTimerRef.current);
+      refetchTimerRef.current = setTimeout(() => {
+        void loadOverview();
+      }, 400);
+    }, [loadOverview])
+  );
 
   const primaryMttr = data?.mttr.kev.mean_days !== null ? data?.mttr.kev : data?.mttr.critical;
   const mttrTooltip = primaryMttr && primaryMttr.mean_days !== null
@@ -245,16 +257,7 @@ export function DevSecOpsOverview() {
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
-            <Badge
-              variant='outline'
-              className={
-                rtStatus === 'live'
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
-              }
-            >
-              {rtStatus === 'live' ? t('pagesA.overview.realtime.live') : t('pagesA.overview.realtime.reconnecting')}
-            </Badge>
+            <RealtimePageBadge status={rtStatus} />
             <div className='flex rounded-md border p-0.5'>
               {(['30d', '90d', '180d'] as WindowKey[]).map((w) => (
                 <Button key={w} size='sm' variant={windowKey === w ? 'default' : 'ghost'} className='h-7 px-2.5 text-xs' onClick={() => setWindowKey(w)}>
