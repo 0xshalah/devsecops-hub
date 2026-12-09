@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     allow_private_connector_hosts: str = ""
     jenkins_health_probe_seconds: int = 0
     jenkins_health_stale_seconds: int = 300
+    ci_build_poll_interval_seconds: float = 2.0
+    ci_build_max_log_bytes: int = 2 * 1024 * 1024
+    ci_build_max_artifact_bytes: int = 50 * 1024 * 1024
+    ci_build_max_sse_per_workspace: int = 20
     epss_api_url: str = "https://api.first.org/data/v1/epss"
     cisa_kev_url: str = (
         "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"

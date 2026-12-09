@@ -13,13 +13,14 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.domain import CIBuildTrigger, CIConnection, ServiceCITarget
+from app.models.domain import CIBuild, CIBuildTrigger, CIConnection, ServiceCITarget
 from app.services.audit_service import append_audit_log
 from app.services.connectors_service import (
     AttemptResult,
     attempt_jenkins_trigger,
     resolve_effective_allowlist,
 )
+from app.services.jenkins_builds import parse_queue_id
 from app.services.settings_service import get_or_create_workspace_settings, utcnow
 
 HEALTH_STALE_SECONDS = 300
@@ -289,6 +290,29 @@ async def trigger_jenkins(
         actor_email=actor_email,
     )
     db.add(trigger)
+    await db.flush()
+
+    build_id: str | None = None
+    if status == "queued" and chosen is not None:
+        branch_hint = (parameters or {}).get("BRANCH") if isinstance(parameters, dict) else None
+        build = CIBuild(
+            workspace_id=workspace_id,
+            service_id=service_id,
+            connector_id=chosen.connector.id,
+            trigger_id=trigger.id,
+            job_name=chosen.job_name,
+            branch=(branch_hint.strip() if isinstance(branch_hint, str) and branch_hint.strip() else None),
+            queue_id=parse_queue_id(queue_url),
+            queue_url=queue_url,
+            queue_reason="Queued on Jenkins controller",
+            status="queued",
+            created_by=actor_id,
+            triggered_by_email=actor_email,
+        )
+        db.add(build)
+        await db.flush()
+        build_id = build.id
+
     append_audit_log(
         db,
         workspace_id=workspace_id,
@@ -300,6 +324,7 @@ async def trigger_jenkins(
         metadata={
             "service_id": service_id,
             "connector_id": trigger.connector_id,
+            "build_id": build_id,
             "job_name": trigger.job_name,
             "status": status,
             "attempt_count": len(attempts),
@@ -310,6 +335,7 @@ async def trigger_jenkins(
     return {
         "status": status,
         "trigger_id": trigger.id,
+        "build_id": build_id,
         "connector_id": chosen.connector.id if chosen else None,
         "connector_name": chosen.connector.display_name if chosen else None,
         "environment": chosen.connector.environment if chosen else None,

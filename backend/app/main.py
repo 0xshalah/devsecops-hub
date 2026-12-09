@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 import asyncio
 import hmac
 import logging
+import os
 import re
 import time
 from typing import Any
@@ -59,6 +60,7 @@ from app.services.entitlement_service import enforce_finding_quota
 from app.services.ingest_service import ingest_sarif_run
 from app.services.job_queue_service import refresh_queue_metrics
 from app.services.jenkins_health import jenkins_health_loop, probe_interval
+from app.services.jenkins_monitor import jenkins_build_monitor_loop
 from app.services.retention_service import run_sarif_retention_cleanup
 from app.services.settings_service import get_credential_cipher, get_or_create_workspace_settings
 from app.services.storage_service import SarifPayloadTooLargeError
@@ -74,15 +76,19 @@ _APP_STARTED_AT = time.time()
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     health_task: asyncio.Task[None] | None = None
+    build_monitor_task: asyncio.Task[None] | None = None
     if probe_interval() > 0:
         health_task = asyncio.create_task(jenkins_health_loop(probe_interval()))
+    if settings.ci_build_poll_interval_seconds > 0 and not os.getenv("PYTEST_CURRENT_TEST"):
+        build_monitor_task = asyncio.create_task(jenkins_build_monitor_loop())
     yield
-    if health_task is not None:
-        health_task.cancel()
-        try:
-            await health_task
-        except asyncio.CancelledError:
-            pass
+    for task in (health_task, build_monitor_task):
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
     await dispose_engine()
 
 

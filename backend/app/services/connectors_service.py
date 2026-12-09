@@ -16,7 +16,7 @@ from app.core.config import settings
 from app.core.crypto import mask_secret
 from app.core.rate_limit import enforce_provider_rate_limit
 from app.core.ssrf import SSRFBlockedError, safe_request, validate_jenkins_queue_redirect
-from app.models.domain import CIConnection
+from app.models.domain import CIBuild, CIConnection
 from app.services.audit_service import append_audit_log
 from app.services.settings_service import (
     HEALTH_TIMEOUT_SECONDS,
@@ -791,6 +791,25 @@ async def trigger_connector_build(
         config["job_name"] = requested
         row.config_json = config
 
+    build_id: str | None = None
+    if result.status == "queued":
+        from app.services.jenkins_builds import parse_queue_id
+
+        build_row = CIBuild(
+            workspace_id=workspace_id,
+            connector_id=row.id,
+            job_name=requested,
+            queue_id=parse_queue_id(result.queue_url),
+            queue_url=result.queue_url,
+            queue_reason="Queued on Jenkins controller",
+            status="queued",
+            created_by=actor_id,
+            triggered_by_email=actor_email,
+        )
+        db.add(build_row)
+        await db.flush()
+        build_id = build_row.id
+
     append_audit_log(
         db,
         workspace_id=workspace_id,
@@ -801,6 +820,7 @@ async def trigger_connector_build(
         actor_email=actor_email,
         metadata={
             "job_name": requested,
+            "build_id": build_id,
             "http_status": result.http_status,
             "queued": result.status == "queued",
             "status": result.status,
@@ -821,6 +841,7 @@ async def trigger_connector_build(
 
     return {
         "connector_id": row.id,
+        "build_id": build_id,
         "status": "queued",
         "job_name": requested,
         "queue_url": result.queue_url,

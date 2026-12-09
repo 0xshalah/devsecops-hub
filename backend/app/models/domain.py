@@ -297,6 +297,99 @@ class CIBuildTrigger(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
+class CIBuild(Base):
+    """Tracked Jenkins build lifecycle: queue -> running -> stages/console/artifacts -> terminal result."""
+
+    __tablename__ = "ci_builds"
+    __table_args__ = (
+        Index("idx_ci_builds_ws_created", "workspace_id", "created_at"),
+        Index("idx_ci_builds_ws_job_num", "workspace_id", "job_name", "build_number"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    service_id: Mapped[str | None] = mapped_column(
+        UUIDType, ForeignKey("services.id", ondelete="SET NULL"), nullable=True
+    )
+    connector_id: Mapped[str | None] = mapped_column(
+        UUIDType, ForeignKey("ci_connections.id", ondelete="SET NULL"), nullable=True
+    )
+    trigger_id: Mapped[str | None] = mapped_column(
+        UUIDType, ForeignKey("ci_build_triggers.id", ondelete="SET NULL"), nullable=True
+    )
+    job_name: Mapped[str] = mapped_column(Text, nullable=False)
+    branch: Mapped[str | None] = mapped_column(Text, nullable=True)
+    commit_sha: Mapped[str | None] = mapped_column(Text, nullable=True)
+    queue_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    queue_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    queue_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    build_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    build_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(Text, default="queued", nullable=False)
+    result: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    estimated_duration_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    queue_duration_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    stage_json: Mapped[list] = mapped_column(JSONBType, default=list, nullable=False)
+    stage_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    wfapi_available: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    log_bytes: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    log_truncated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    last_polled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error_sanitized: Mapped[str | None] = mapped_column(Text, nullable=True)
+    consecutive_errors: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    lease_owner: Mapped[str | None] = mapped_column(Text, nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(UUIDType, nullable=True)
+    triggered_by_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+
+class CIBuildLogChunk(Base):
+    """Progressive redacted Jenkins console log chunk."""
+
+    __tablename__ = "ci_build_log_chunks"
+    __table_args__ = (
+        UniqueConstraint("build_id", "seq", name="uq_ci_build_log_chunks_build_seq"),
+        Index("idx_ci_build_log_chunks_build_offset", "build_id", "start_offset"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    build_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("ci_builds.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    start_offset: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class CIBuildArtifact(Base):
+    """Archived Jenkins build artifact metadata; downloads stream through backend."""
+
+    __tablename__ = "ci_build_artifacts"
+    __table_args__ = (
+        UniqueConstraint("build_id", "relative_path", name="uq_ci_build_artifacts_build_path"),
+    )
+
+    id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    build_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("ci_builds.id", ondelete="CASCADE"), nullable=False
+    )
+    file_name: Mapped[str] = mapped_column(Text, nullable=False)
+    relative_path: Mapped[str] = mapped_column(Text, nullable=False)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    content_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
 class Service(SoftDeleteMixin, Base):
     __tablename__ = "services"
     __table_args__ = (
@@ -331,6 +424,7 @@ class ScanRun(SoftDeleteMixin, Base):
     workspace_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     service_id: Mapped[str] = mapped_column(UUIDType, ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
     ci_connection_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("ci_connections.id", ondelete="SET NULL"), nullable=True)
+    ci_build_id: Mapped[str | None] = mapped_column(UUIDType, ForeignKey("ci_builds.id", ondelete="SET NULL"), nullable=True, index=True)
     provider: Mapped[str] = mapped_column(Text, default="sarif", nullable=False)
     external_run_id: Mapped[str] = mapped_column(Text, nullable=False)
     scanner_name: Mapped[str] = mapped_column(Text, default="sarif", nullable=False)
