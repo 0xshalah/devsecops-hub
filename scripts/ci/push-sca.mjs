@@ -29,6 +29,7 @@ const service = args.service ?? 'devsecops-hub';
 const dir = args.dir ?? 'backend/build-reports';
 const branch = args.branch ?? process.env.GIT_BRANCH ?? 'main';
 const sha = args.sha ?? process.env.GIT_COMMIT ?? '';
+const runId = (args['run-id'] ?? process.env.BUILD_NUMBER ?? '').trim();
 
 if (!hub || !token) {
   console.error('usage: push-sca.mjs --hub <url> --token <bearer> --service <name> --dir <dir>');
@@ -62,6 +63,7 @@ for (const file of files) {
     scanner_name: scanner,
     branch,
     git_sha: String(sha).slice(0, 12),
+    ...(runId ? { external_run_id: runId } : {}),
     sarif: JSON.parse(readFileSync(path, 'utf8'))
   };
 

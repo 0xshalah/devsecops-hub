@@ -227,3 +227,50 @@ async def test_log_cap_truncation_and_multi_worker_lease(monkeypatch):
         assert row.wfapi_available is False
         chunk = (await session.execute(select(CIBuildLogChunk).where(CIBuildLogChunk.build_id == build_id))).scalar_one()
         assert "truncated" in chunk.content.lower()
+
+
+@pytest.mark.asyncio
+async def test_monitor_restart_resumes_active_build_from_db(monkeypatch):
+    conn_id = make_id("jk-resume")
+    build_id = make_id("build-resume")
+    async with db() as session:
+        await seed_workspace(session, DEFAULT_TEST_WS_ID)
+        await seed_connector(
+            session,
+            DEFAULT_TEST_WS_ID,
+            connector_id=conn_id,
+            provider="jenkins",
+            name="Resume Jenkins",
+            base_url="http://jenkins.local:8080",
+            api_token="admin:token",
+        )
+        session.add(
+            CIBuild(
+                id=build_id,
+                workspace_id=DEFAULT_TEST_WS_ID,
+                connector_id=conn_id,
+                job_name="devsecops-hub-ci",
+                build_number=77,
+                build_url="http://jenkins.local:8080/job/devsecops-hub-ci/77/",
+                status="running",
+                lease_owner="crashed-worker",
+                lease_until=None,
+            )
+        )
+        await session.commit()
+
+    monkeypatch.setattr(settings, "allow_private_connector_hosts", "jenkins.local")
+
+    async def fake_done(method, url, **kwargs):  # noqa: ANN001, ANN003
+        if "/wfapi/describe" in url:
+            return _resp(404)
+        if "/logText/progressiveText" in url:
+            return _resp(200, text="resumed log\n", headers={"X-Text-Size": "12", "X-More-Data": "false"})
+        return _resp(200, json_body={"number": 77, "building": False, "result": "SUCCESS", "duration": 9000, "estimatedDuration": 10000, "artifacts": []})
+
+    monkeypatch.setattr(jenkins_builds, "safe_request", fake_done)
+    polled = await jenkins_monitor.poll_active_builds_once(db, worker_id="restarted-worker")
+    assert polled == 1
+    async with db() as session:
+        row = await session.get(CIBuild, build_id)
+        assert row is not None and row.status == "success" and row.result == "success"

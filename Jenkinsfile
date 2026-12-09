@@ -278,7 +278,7 @@ pipeline {
       steps {
         script {
           // Cross-platform (Node fetch): uploads every sca-*.sarif and fails the build on gate FAIL.
-          runCmd("node scripts/ci/push-sca.mjs --hub \"${params.DEVSECOPS_HUB_URL}\" --token \"${params.DEVSECOPS_INGEST_KEY}\" --service \"${params.SERVICE_NAME}\" --dir backend/build-reports --sha ${env.GIT_COMMIT ?: ''}")
+          runCmd("node scripts/ci/push-sca.mjs --hub \"${params.DEVSECOPS_HUB_URL}\" --token \"${params.DEVSECOPS_INGEST_KEY}\" --service \"${params.SERVICE_NAME}\" --dir backend/build-reports --sha ${env.GIT_COMMIT ?: ''} --run-id \"${env.BUILD_NUMBER ?: ''}\"")
         }
       }
     }

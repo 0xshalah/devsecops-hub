@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { IconEdit, IconPlayerPlay, IconPlus, IconTrash } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
@@ -72,6 +72,7 @@ function mapConnector(c: Record<string, unknown>): ConnectorCardItem {
 }
 
 export default function ConnectorsPage() {
+  const router = useRouter();
   const { t } = useI18n();
   const { can, loading: permLoading } = usePermissions();
   const canRead = can('connectors:read');
@@ -510,8 +511,14 @@ export default function ConnectorsPage() {
     if (res?.ok) {
       const name = String(data?.connector_name ?? triggerTarget.name);
       toast.success(t('pagesD.connectors.trigger.queued', { job: String(data?.job_name ?? triggerJob) }), {
-        description: [name, data?.queue_url].filter(Boolean).join(' · ')
+        description: name
       });
+      if (typeof data?.build_id === 'string' && data.build_id) {
+        setTriggerTarget(null);
+        setTriggering(false);
+        router.push(`/dashboard/builds/${data.build_id}`);
+        return;
+      }
     } else if (data?.status === 'unknown') {
       toast.error(t('flex.connectors.trigger.unknown'), {
         description: t('flex.connectors.trigger.retryHint')

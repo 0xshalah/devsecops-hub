@@ -8,7 +8,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.domain import Finding, PolicyGate, RiskScoreSnapshot, ScanRun, Service
+from app.models.domain import CIBuild, Finding, PolicyGate, RiskScoreSnapshot, ScanRun, Service
 from app.parsers.sarif import parse_sarif
 from app.services.audit_service import append_audit_log
 from app.services.automation_service import apply_auto_triage
@@ -97,6 +97,41 @@ async def _upsert_service(
             svc.repo_url = repo_url
         svc.updated_at = utcnow()
         return svc
+
+
+async def _resolve_matching_ci_build_id(
+    db: AsyncSession,
+    *,
+    workspace_id: str,
+    service_id: str,
+    ci_connection_id: str | None,
+    external_run_id: str,
+) -> str | None:
+    raw = (external_run_id or "").strip().lstrip("#")
+    if raw.lower().startswith("jenkins-"):
+        raw = raw[8:]
+    if not raw.isdigit():
+        return None
+    build_num = int(raw)
+    stmt = (
+        select(CIBuild)
+        .where(CIBuild.workspace_id == workspace_id, CIBuild.build_number == build_num)
+        .order_by(CIBuild.created_at.desc())
+        .limit(10)
+    )
+    candidates = list((await db.execute(stmt)).scalars().all())
+    if not candidates:
+        return None
+    for row in candidates:
+        if row.service_id == service_id and (not ci_connection_id or row.connector_id == ci_connection_id):
+            return row.id
+    for row in candidates:
+        if ci_connection_id and row.connector_id == ci_connection_id:
+            return row.id
+    for row in candidates:
+        if row.service_id == service_id or row.service_id is None:
+            return row.id
+    return None
 
 
 async def _find_existing_scan_run(
@@ -196,12 +231,20 @@ async def ingest_sarif_run(
     overrides = {k.upper(): float(v) for k, v in (epss_overrides or {}).items()}
     kev_override_set = {c.upper() for c in (kev_cves or [])}
 
-    # 4. Create ScanRun record
+    # 4. Create ScanRun record (link to matching CIBuild if external_run_id matches build_number)
+    matched_ci_build_id = await _resolve_matching_ci_build_id(
+        db,
+        workspace_id=workspace_id,
+        service_id=service.id,
+        ci_connection_id=norm_ci_id,
+        external_run_id=norm_ext_run_id,
+    )
     scan_run = ScanRun(
         id=str(uuid4()),
         workspace_id=workspace_id,
         service_id=service.id,
         ci_connection_id=norm_ci_id,
+        ci_build_id=matched_ci_build_id,
         provider=provider,
         external_run_id=norm_ext_run_id,
         scanner_name=norm_scanner,
@@ -592,6 +635,7 @@ async def list_scan_runs(
                 "id": run.id,
                 "service_id": run.service_id,
                 "service_name": svc_name,
+                "ci_build_id": run.ci_build_id,
                 "provider": run.provider,
                 "external_run_id": run.external_run_id,
                 "scanner_name": run.scanner_name,

@@ -222,3 +222,50 @@ async def test_stop_queued_and_running_builds_and_auditor_forbidden(owner_cookie
             )
         ).scalars().all()
         assert len(audits) == 2
+
+
+@pytest.mark.asyncio
+async def test_sarif_ingest_links_matching_ci_build_and_leaves_unmatched_unlinked(owner_cookies):
+    seeded = await _seed_build_fixture(status="success")
+    minimal_sarif = {
+        "version": "2.1.0",
+        "runs": [{"tool": {"driver": {"name": "semgrep", "rules": []}}, "results": []}],
+    }
+    async with _client(owner_cookies) as client:
+        linked = await client.post(
+            "/api/v1/ingest/sarif",
+            json={
+                "service_name": "payments-api",
+                "scanner_name": "semgrep",
+                "external_run_id": "42",
+                "branch": "main",
+                "git_sha": "2664cd618a9c",
+                "sarif": minimal_sarif,
+            },
+        )
+        assert linked.status_code in {200, 201}, linked.text
+
+        unlinked = await client.post(
+            "/api/v1/ingest/sarif",
+            json={
+                "service_name": "payments-api",
+                "scanner_name": "trivy",
+                "external_run_id": "9999",
+                "branch": "main",
+                "git_sha": "2664cd618a9c",
+                "sarif": minimal_sarif,
+            },
+        )
+        assert unlinked.status_code in {200, 201}, unlinked.text
+
+        detail = await client.get(f"/api/v1/ci/builds/{seeded['build_id']}")
+        assert detail.status_code == 200
+        runs = detail.json()["linked_scan_runs"]
+        assert len(runs) == 1
+        assert runs[0]["external_run_id"] == "42"
+
+        scan_runs = await client.get("/api/v1/scan-runs")
+        assert scan_runs.status_code == 200
+        by_ext = {r["external_run_id"]: r for r in scan_runs.json()["items"]}
+        assert by_ext["42"]["ci_build_id"] == seeded["build_id"]
+        assert by_ext["9999"]["ci_build_id"] is None

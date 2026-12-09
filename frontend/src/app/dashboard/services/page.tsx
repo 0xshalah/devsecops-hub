@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   IconArrowUpRight,
   IconEdit,
@@ -74,6 +74,7 @@ interface ScanAttempt {
 }
 
 export default function ServicesPage() {
+  const router = useRouter();
   const { t } = useI18n();
   const { me, can, loading: permLoading } = usePermissions();
   const canRead = can('metrics:read');
@@ -385,6 +386,10 @@ export default function ServicesPage() {
         { description: String(body?.job_name ?? '') }
       );
       setScanTarget(null);
+      if (typeof body?.build_id === 'string' && body.build_id) {
+        router.push(`/dashboard/builds/${body.build_id}`);
+        return;
+      }
       void loadServices();
       return;
     }

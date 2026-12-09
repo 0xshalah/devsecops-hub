@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { IconPlayerPlay, IconTrash, IconUpload } from '@tabler/icons-react';
 import { toast } from 'sonner';
 import { AccessRestricted } from '@/components/access-restricted';
@@ -36,6 +37,7 @@ interface ScanRunItem {
   id: string;
   service_id: string;
   service_name: string;
+  ci_build_id?: string | null;
   scanner_name: string;
   external_run_id: string;
   branch: string;
@@ -618,7 +620,19 @@ export default function ScanRunsPage() {
                       {columns.isVisible('service') && <TableCell className='font-medium'>{run.service_name}</TableCell>}
                       {columns.isVisible('scanner') && <TableCell className='uppercase text-xs'>{run.scanner_name}</TableCell>}
                       {columns.isVisible('branch') && <TableCell className='font-mono text-xs'>
-                        {run.branch} {'\u00B7'} {(run.git_sha || '-').slice(0, 7)}
+                        <div>
+                          {run.branch} {'\u00B7'} {(run.git_sha || '-').slice(0, 7)}
+                        </div>
+                        {run.ci_build_id ? (
+                          <Link
+                            href={`/dashboard/builds/${run.ci_build_id}`}
+                            className='text-sky-400 underline-offset-4 hover:underline'
+                          >
+                            CI Build #{run.external_run_id}
+                          </Link>
+                        ) : (
+                          <span className='text-muted-foreground text-[11px]'>unlinked</span>
+                        )}
                       </TableCell>}
                       {columns.isVisible('verdict') && <TableCell>
                         <Badge
