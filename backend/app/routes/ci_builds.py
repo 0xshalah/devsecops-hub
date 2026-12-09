@@ -43,6 +43,7 @@ from app.services.jenkins_monitor import (
     serialize_artifact,
     serialize_build,
 )
+from app.services.realtime_service import emit_realtime_event
 from app.services.settings_service import get_or_create_workspace_settings, sanitize_connector_error
 
 router = APIRouter(prefix="/api/v1/ci/builds", tags=["ci-builds"])
@@ -521,6 +522,21 @@ async def stop_ci_build(
             "build_number": build.build_number,
             "job_name": build.job_name,
             "reason": reason,
+        },
+    )
+    await emit_realtime_event(
+        db,
+        workspace_id=ctx.workspace_id,
+        event_type="build.stopped",
+        resource_type="ci_build",
+        resource_id=build.id,
+        payload={
+            "id": build.id,
+            "service_id": build.service_id,
+            "job_name": build.job_name,
+            "build_number": build.build_number,
+            "status": "aborted",
+            "result": "aborted",
         },
     )
     await db.commit()

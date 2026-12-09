@@ -21,6 +21,7 @@ from app.services.jenkins_builds import (
     redact_console_text,
     resolve_queue_item,
 )
+from app.services.realtime_service import emit_many
 from app.services.settings_service import get_or_create_workspace_settings, sanitize_connector_error
 
 logger = logging.getLogger(__name__)
@@ -385,10 +386,11 @@ async def poll_single_build(
     allowlist = resolve_effective_allowlist(ws_settings.allow_private_connector_hosts)
     now = _utcnow()
     build.last_polled_at = now
+    was_queued = build.status == "queued" and not build.build_url
     events: dict[str, Any] = {}
 
     try:
-        if build.status == "queued" and not build.build_url:
+        if was_queued:
             changed = await _poll_queue_phase(build, connector, allowlist)
             if changed:
                 events["status_changed"] = True
@@ -406,6 +408,86 @@ async def poll_single_build(
 
     build.updated_at = _utcnow()
     build.lease_until = None
+
+    rt_outbox: list[dict[str, Any]] = []
+    if was_queued and build.build_number is not None:
+        rt_outbox.append(
+            {
+                "workspace_id": build.workspace_id,
+                "event_type": "build.started",
+                "resource_type": "ci_build",
+                "resource_id": build.id,
+                "payload": {
+                    "id": build.id,
+                    "service_id": build.service_id,
+                    "job_name": build.job_name,
+                    "build_number": build.build_number,
+                    "status": build.status,
+                    "branch": build.branch,
+                    "commit_sha": build.commit_sha,
+                },
+            }
+        )
+    if events.get("stages"):
+        rt_outbox.append(
+            {
+                "workspace_id": build.workspace_id,
+                "event_type": "build.stage",
+                "resource_type": "ci_build",
+                "resource_id": build.id,
+                "payload": {
+                    "id": build.id,
+                    "service_id": build.service_id,
+                    "job_name": build.job_name,
+                    "build_number": build.build_number,
+                    "stage_count": len(events["stages"]),
+                    "stages": [
+                        {
+                            "name": s.get("name"),
+                            "status": s.get("status"),
+                            "duration_ms": s.get("duration_ms"),
+                        }
+                        for s in events["stages"][:25]
+                    ],
+                },
+            }
+        )
+    if events.get("artifacts"):
+        rt_outbox.append(
+            {
+                "workspace_id": build.workspace_id,
+                "event_type": "build.artifact",
+                "resource_type": "ci_build",
+                "resource_id": build.id,
+                "payload": {
+                    "id": build.id,
+                    "service_id": build.service_id,
+                    "job_name": build.job_name,
+                    "build_number": build.build_number,
+                    "artifact_count": len(events["artifacts"]),
+                },
+            }
+        )
+    if build.status in TERMINAL_BUILD_STATUSES:
+        rt_outbox.append(
+            {
+                "workspace_id": build.workspace_id,
+                "event_type": "build.completed",
+                "resource_type": "ci_build",
+                "resource_id": build.id,
+                "payload": {
+                    "id": build.id,
+                    "service_id": build.service_id,
+                    "job_name": build.job_name,
+                    "build_number": build.build_number,
+                    "status": build.status,
+                    "result": build.result,
+                    "duration_ms": build.duration_ms,
+                },
+            }
+        )
+    if rt_outbox:
+        await emit_many(db, rt_outbox)
     await db.commit()
 
     serialized = serialize_build(build)

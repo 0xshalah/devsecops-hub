@@ -21,6 +21,7 @@ from app.services.connectors_service import (
     resolve_effective_allowlist,
 )
 from app.services.jenkins_builds import parse_queue_id
+from app.services.realtime_service import emit_realtime_event
 from app.services.settings_service import get_or_create_workspace_settings, utcnow
 
 HEALTH_STALE_SECONDS = 300
@@ -312,6 +313,20 @@ async def trigger_jenkins(
         db.add(build)
         await db.flush()
         build_id = build.id
+        await emit_realtime_event(
+            db,
+            workspace_id=workspace_id,
+            event_type="build.queued",
+            resource_type="ci_build",
+            resource_id=build.id,
+            payload={
+                "id": build.id,
+                "service_id": service_id,
+                "job_name": build.job_name,
+                "queue_id": build.queue_id,
+                "status": "queued",
+            },
+        )
 
     append_audit_log(
         db,
