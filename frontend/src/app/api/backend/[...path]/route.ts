@@ -165,7 +165,7 @@ async function proxyRequest(
   }
 
   const headers = new Headers();
-  const forwardableClientHeaders = ['content-type', 'accept', 'x-request-id'];
+  const forwardableClientHeaders = ['content-type', 'accept', 'x-request-id', 'last-event-id'];
   for (const name of forwardableClientHeaders) {
     if (HOP_BY_HOP_HEADERS.has(name)) continue;
     const value = request.headers.get(name);
@@ -203,6 +203,9 @@ async function proxyRequest(
   const hasBody = method !== 'GET' && method !== 'HEAD';
   const body = hasBody ? await request.arrayBuffer() : undefined;
 
+  const isStreamingEndpoint =
+    targetPath.endsWith('/events') || targetPath.includes('/artifacts/');
+
   let upstream: Response;
   try {
     upstream = await fetch(targetUrl, {
@@ -210,7 +213,7 @@ async function proxyRequest(
       headers,
       body,
       cache: 'no-store',
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+      signal: isStreamingEndpoint ? request.signal : AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
     });
   } catch (err) {
     const isTimeout =
@@ -221,15 +224,37 @@ async function proxyRequest(
     return noStoreJson({ detail: 'Security Control Plane is unreachable.' }, 502);
   }
 
-  const responseBody = await upstream.arrayBuffer();
-  const response = new NextResponse(responseBody, {
-    status: upstream.status,
-    statusText: upstream.statusText
-  });
+  const upstreamContentType = upstream.headers.get('content-type') || '';
+  const upstreamDisposition = upstream.headers.get('content-disposition') || '';
+  const shouldStream =
+    Boolean(upstream.body) &&
+    (isStreamingEndpoint ||
+      upstreamContentType.includes('text/event-stream') ||
+      upstreamDisposition.toLowerCase().includes('attachment'));
 
-  const upstreamContentType = upstream.headers.get('content-type');
+  const response = shouldStream
+    ? new NextResponse(upstream.body, {
+        status: upstream.status,
+        statusText: upstream.statusText
+      })
+    : new NextResponse(await upstream.arrayBuffer(), {
+        status: upstream.status,
+        statusText: upstream.statusText
+      });
+
   if (upstreamContentType) {
     response.headers.set('content-type', upstreamContentType);
+  }
+  if (upstreamDisposition) {
+    response.headers.set('content-disposition', upstreamDisposition);
+  }
+  const upstreamNoSniff = upstream.headers.get('x-content-type-options');
+  if (upstreamNoSniff) {
+    response.headers.set('x-content-type-options', upstreamNoSniff);
+  }
+  if (upstreamContentType.includes('text/event-stream')) {
+    response.headers.set('X-Accel-Buffering', 'no');
+    response.headers.set('Cache-Control', 'no-store');
   }
   const upstreamRequestId = upstream.headers.get('x-request-id');
   if (upstreamRequestId) {

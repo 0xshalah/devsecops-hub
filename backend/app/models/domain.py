@@ -362,6 +362,9 @@ class CIBuildLogChunk(Base):
     )
 
     id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     build_id: Mapped[str] = mapped_column(
         UUIDType, ForeignKey("ci_builds.id", ondelete="CASCADE"), nullable=False
     )
@@ -380,6 +383,9 @@ class CIBuildArtifact(Base):
     )
 
     id: Mapped[str] = mapped_column(UUIDType, primary_key=True, default=_uuid_str)
+    workspace_id: Mapped[str] = mapped_column(
+        UUIDType, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     build_id: Mapped[str] = mapped_column(
         UUIDType, ForeignKey("ci_builds.id", ondelete="CASCADE"), nullable=False
     )

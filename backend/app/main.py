@@ -26,6 +26,7 @@ from app.routes.attestations import router as attestations_router
 from app.routes.account import router as account_router
 from app.routes.auth import router as auth_router
 from app.routes.ci import router as ci_router
+from app.routes.ci_builds import router as ci_builds_router
 from app.routes.connector_ops import router as connector_ops_router
 from app.routes.config_portability import router as config_router
 from app.routes.dsar import router as dsar_router
@@ -98,6 +99,7 @@ app.include_router(profile_router)
 app.include_router(connector_ops_router)
 app.include_router(settings_connectors_router)
 app.include_router(ci_router)
+app.include_router(ci_builds_router)
 app.include_router(findings_router)
 app.include_router(metrics_router)
 app.include_router(governance_router)

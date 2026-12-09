@@ -38,6 +38,9 @@ This inventory maps every persisted table and storage surface in DevSecOps Hub t
 | `ci_connections` | Integrations | Restricted-Secret | Life of connector + 30 days Trash grace (AES-256-GCM encrypted) | Contract performance | `workspace_id` |
 | `service_ci_targets` | Integrations | Internal | Life of parent service/connector (cascade) | Contract performance | `workspace_id` |
 | `ci_build_triggers` | Integrations | Confidential | 90 days operational history | Contract performance | `workspace_id` |
+| `ci_builds` | Integrations | Confidential | 90 days operational build history (stage timeline, durations, status) | Contract performance | `workspace_id` |
+| `ci_build_log_chunks` | Integrations | Confidential | 90 days redacted progressive console logs (capped per build) | Contract performance | `workspace_id` |
+| `ci_build_artifacts` | Integrations | Confidential | 90 days archived artifact metadata (downloads proxied & workspace-scoped) | Contract performance | `workspace_id` |
 | `webhook_deliveries` | Integrations | Internal | 1-24 hours replay-dedup TTL (`expires_at`) | Security / Legitimate interest | Global delivery ID |
 | `webhook_outbox_deliveries` | Integrations | Confidential | 30 days delivered/DLQ history; purged on workspace delete | Contract performance | `workspace_id` |
 | `notification_channels` | Notifications | Restricted-Secret | Life of channel + 30 days Trash grace (AES-256-GCM encrypted) | Contract performance | `workspace_id` |

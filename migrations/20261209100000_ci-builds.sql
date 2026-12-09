@@ -48,6 +48,7 @@ CREATE INDEX IF NOT EXISTS idx_ci_builds_ws_job_num
 
 CREATE TABLE IF NOT EXISTS ci_build_log_chunks (
     id UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     build_id UUID NOT NULL REFERENCES ci_builds(id) ON DELETE CASCADE,
     seq INTEGER NOT NULL,
     start_offset BIGINT NOT NULL,
@@ -61,6 +62,7 @@ CREATE INDEX IF NOT EXISTS idx_ci_build_log_chunks_build_offset
 
 CREATE TABLE IF NOT EXISTS ci_build_artifacts (
     id UUID PRIMARY KEY,
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
     build_id UUID NOT NULL REFERENCES ci_builds(id) ON DELETE CASCADE,
     file_name TEXT NOT NULL,
     relative_path TEXT NOT NULL,
@@ -86,18 +88,8 @@ CREATE POLICY ci_builds_member_select ON public.ci_builds
 
 DROP POLICY IF EXISTS ci_build_log_chunks_member_select ON public.ci_build_log_chunks;
 CREATE POLICY ci_build_log_chunks_member_select ON public.ci_build_log_chunks
-    FOR SELECT USING (
-        EXISTS (
-            SELECT 1 FROM public.ci_builds b
-            WHERE b.id = build_id AND public.is_workspace_member(b.workspace_id)
-        )
-    );
+    FOR SELECT USING (public.is_workspace_member(workspace_id));
 
 DROP POLICY IF EXISTS ci_build_artifacts_member_select ON public.ci_build_artifacts;
 CREATE POLICY ci_build_artifacts_member_select ON public.ci_build_artifacts
-    FOR SELECT USING (
-        EXISTS (
-            SELECT 1 FROM public.ci_builds b
-            WHERE b.id = build_id AND public.is_workspace_member(b.workspace_id)
-        )
-    );
+    FOR SELECT USING (public.is_workspace_member(workspace_id));

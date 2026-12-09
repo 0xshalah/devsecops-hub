@@ -206,6 +206,7 @@ async def _append_console_chunk(
     next_seq = int(max_seq) + 1
     chunk = CIBuildLogChunk(
         id=str(uuid4()),
+        workspace_id=build.workspace_id,
         build_id=build.id,
         seq=next_seq,
         start_offset=start_offset,
@@ -240,6 +241,7 @@ async def _sync_artifacts(
         if rel not in by_path:
             row = CIBuildArtifact(
                 id=str(uuid4()),
+                workspace_id=build.workspace_id,
                 build_id=build.id,
                 file_name=item["file_name"],
                 relative_path=rel,
