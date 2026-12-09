@@ -29,6 +29,16 @@ export const navGroups: NavGroup[] = [
         items: []
       },
       {
+        title: 'CI Builds',
+        titleKey: 'nav.builds',
+        requiredPermission: 'scans:read',
+        url: '/dashboard/builds',
+        icon: 'kanban',
+        isActive: false,
+        shortcut: ['g', 'b'],
+        items: []
+      },
+      {
         title: 'Scan Runs',
         titleKey: 'nav.scanRuns',
         requiredPermission: 'scans:read',
