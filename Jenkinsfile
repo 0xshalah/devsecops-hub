@@ -135,6 +135,12 @@ pipeline {
       }
     }
 
+    stage('README audit') {
+      steps {
+        script { runCmd('node scripts/readme-audit.mjs') }
+      }
+    }
+
     stage('Secret scan') {
       steps {
         script { runCmd('node scripts/secret_scan.mjs') }

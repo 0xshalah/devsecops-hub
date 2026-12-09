@@ -12,6 +12,7 @@
     "start": "next start",
     "docs:build": "node scripts/build-docs-data.mjs",
     "docs:audit": "node scripts/docs-audit.mjs",
+    "readme:audit": "node ../scripts/readme-audit.mjs",
     "i18n:audit": "node scripts/i18n-audit.mjs",
     "cleanup": "node scripts/cleanup.js",
     "typecheck": "tsc --noEmit",
