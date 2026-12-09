@@ -1,0 +1,12 @@
+{
+  "empty_insforge_env": true,
+  "cross_browser_scan_run_ms": {
+    "browser_a": 420.3,
+    "browser_b": 420.3
+  },
+  "cross_browser_triage_ms": 388.2,
+  "build_live_verified": true,
+  "polling_chip": "Polling \u00b7 3s",
+  "offline_chip": "Offline \u00b7 retry 1s",
+  "recovered_transport": "polling"
+}

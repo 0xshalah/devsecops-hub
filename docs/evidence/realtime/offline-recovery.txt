@@ -1,0 +1,4 @@
+seq_before_restart=10
+offline_chip_text=Offline · retry 1s
+recovered_transport=polling
+missed_event_delivered=rt-after-restart-902

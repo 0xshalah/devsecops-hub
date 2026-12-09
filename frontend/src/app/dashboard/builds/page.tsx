@@ -24,7 +24,7 @@ import {
   TableRow
 } from '@/components/ui/table';
 import { useBuildRealtime } from '@/hooks/use-domain-realtime';
-import { apiFetch } from '@/lib/auth-client';
+import { apiFetch, invalidateApiCache } from '@/lib/auth-client';
 import { usePermissions } from '@/lib/permissions';
 
 interface ServiceChoice {
@@ -75,7 +75,8 @@ export default function CIBuildsPage() {
     if (query.trim()) params.set('q', query.trim());
 
     try {
-      const res = await apiFetch(`/api/v1/ci/builds?${params.toString()}`);
+      invalidateApiCache();
+      const res = await apiFetch(`/api/v1/ci/builds?${params.toString()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as { items?: CIBuildItem[]; total?: number };
       setItems(data.items ?? []);

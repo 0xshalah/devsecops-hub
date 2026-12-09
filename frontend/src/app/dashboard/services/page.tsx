@@ -31,7 +31,7 @@ import { Label } from '@/components/ui/label';
 import { RealtimePageBadge } from '@/components/realtime/connection-status-chip';
 import { useServicesRealtime } from '@/hooks/use-domain-realtime';
 import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
-import { apiFetch } from '@/lib/auth-client';
+import { apiFetch, invalidateApiCache } from '@/lib/auth-client';
 import { downloadCsv } from '@/lib/csv';
 import { usePermissions } from '@/lib/permissions';
 
@@ -141,7 +141,8 @@ export default function ServicesPage() {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     try {
-      const res = await apiFetch('/api/v1/services').catch(() => null);
+      invalidateApiCache();
+      const res = await apiFetch('/api/v1/services', { cache: 'no-store' }).catch(() => null);
       if (res?.ok) {
         const d = await res.json();
         setItems(Array.isArray(d.items) ? d.items : []);
@@ -285,7 +286,7 @@ export default function ServicesPage() {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       void loadServicesSilent();
-    }, 1000);
+    }, 200);
   }, [loadServicesSilent]);
 
   const { status: rtStatus, reconnect } = useScanRunsRealtime({

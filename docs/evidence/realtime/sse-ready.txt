@@ -1,0 +1,13 @@
+retry: 3000
+id: 2
+event: ready
+data: {"status":"live","workspace_id":"e26f2d25-f36d-4539-b6ae-d03587c00fae","last_sequence":2}
+
+id: 3
+event: scan_run.created
+data: {"id":"9bb199d4-6815-4490-9a88-542ba6baf056","sequence":3,"workspace_id":"e26f2d25-f36d-4539-b6ae-d03587c00fae","event_type":"scan_run.created","resource_type":"scan_run","resource_id":"0b660bfe-5ea1-4ccf-969c-1b82292902d8","payload":{"id":"0b660bfe-5ea1-4ccf-969c-1b82292902d8","branch":"main","status":"completed","git_sha":"aa11901deadb","service_id":"419fd631-3f60-402f-ae0d-13bb40a66028","ci_build_id":null,"scanner_name":"semgrep","service_name":"payments-api","gate_decision":"FAIL","findings_count":1,"external_run_id":"rt-live-901","sarif_archive_status":"archived"},"created_at":"2026-12-09T14:22:51.113271+00:00"}
+
+id: 4
+event: scan_run.completed
+data: {"id":"e7518aba-b50b-4f3f-a2d4-9d0eb24f3864","sequence":4,"workspace_id":"e26f2d25-f36d-4539-b6ae-d03587c00fae","event_type":"scan_run.completed","resource_type":"scan_run","resource_id":"0b660bfe-5ea1-4ccf-969c-1b82292902d8","payload":{"id":"0b660bfe-5ea1-4ccf-969c-1b82292902d8","branch":"main","status":"completed","git_sha":"aa11901deadb","service_id":"419fd631-3f60-402f-ae0d-13bb40a66028","ci_build_id":null,"scanner_name":"semgrep","service_name":"payments-api","gate_decision":"FAIL","findings_count":1,"external_run_id":"rt-live-901","sarif_archive_status":"archived"},"created_at":"2026-12-09T14:22:51.194793+00:00"}
+

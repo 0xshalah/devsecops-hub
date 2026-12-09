@@ -22,7 +22,7 @@ import { FindingDetailDrawer, type FindingItem, type FindingStatus } from '@/fea
 import { RealtimePageBadge } from '@/components/realtime/connection-status-chip';
 import { useFindingsRealtime } from '@/hooks/use-domain-realtime';
 import { useScanRunsRealtime } from '@/hooks/use-scan-runs-realtime';
-import { apiFetch } from '@/lib/auth-client';
+import { apiFetch, invalidateApiCache } from '@/lib/auth-client';
 import type { DictKey, Translator } from '@/lib/i18n/config';
 import { usePermissions } from '@/lib/permissions';
 
@@ -137,7 +137,8 @@ function FindingsContent() {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     try {
-      const res = await apiFetch(`/api/v1/findings?${qs}`).catch(() => null);
+      invalidateApiCache();
+      const res = await apiFetch(`/api/v1/findings?${qs}`, { cache: 'no-store' }).catch(() => null);
       if (res?.ok) {
         const data = await res.json();
         setItems(data.items ?? []);
@@ -183,7 +184,7 @@ function FindingsContent() {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       void fetchFindingsSilent(queryString);
-    }, 1000);
+    }, 150);
   }, [fetchFindingsSilent, queryString]);
 
   const { status: rtStatus, reconnect } = useScanRunsRealtime({

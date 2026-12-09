@@ -1,0 +1,13 @@
+retry: 3000
+id: 15
+event: ready
+data: {"status":"live","workspace_id":"e26f2d25-f36d-4539-b6ae-d03587c00fae","last_sequence":15}
+
+id: 11
+event: scan_run.created
+data: {"id":"07e631db-2c03-4743-ba9d-03e9539ce3fd","sequence":11,"workspace_id":"e26f2d25-f36d-4539-b6ae-d03587c00fae","event_type":"scan_run.created","resource_type":"scan_run","resource_id":"3a2008d7-e2a5-47b3-a0a2-9956af382d87","payload":{"id":"3a2008d7-e2a5-47b3-a0a2-9956af382d87","branch":"main","status":"completed","git_sha":"bb22902deadb","service_id":"419fd631-3f60-402f-ae0d-13bb40a66028","ci_build_id":null,"scanner_name":"trivy","service_name":"payments-api","gate_decision":"WARN","findings_count":1,"external_run_id":"rt-after-restart-902","sarif_archive_status":"archived"},"created_at":"2026-12-09T14:23:29.321522+00:00"}
+
+id: 12
+event: scan_run.completed
+data: {"id":"668ea522-241d-4657-ae70-435cb7d54e6e","sequence":12,"workspace_id":"e26f2d25-f36d-4539-b6ae-d03587c00fae","event_type":"scan_run.completed","resource_type":"scan_run","resource_id":"3a2008d7-e2a5-47b3-a0a2-9956af382d87","payload":{"id":"3a2008d7-e2a5-47b3-a0a2-9956af382d87","branch":"main","status":"completed","git_sha":"bb22902deadb","service_id":"419fd631-3f60-402f-ae0d-13bb40a66028","ci_build_id":null,"scanner_name":"trivy","service_name":"payments-api","gate_decision":"WARN","findings_count":1,"external_run_id":"rt-after-restart-902","sarif_archive_status":"archived"},"created_at":"2026-12-09T14:23:29.336127+00:00"}
+

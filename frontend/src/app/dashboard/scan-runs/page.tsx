@@ -279,6 +279,7 @@ export default function ScanRunsPage() {
           next[existingIndex] = { ...prev[existingIndex], ...patched };
           return next;
         }
+        setRunTotal((prevTotal) => Math.max(prevTotal + 1, prev.length + 1));
         return [patched, ...prev];
       });
     },

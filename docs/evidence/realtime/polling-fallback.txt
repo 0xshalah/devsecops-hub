@@ -1,0 +1,4 @@
+proxy_sse_disabled=true
+polling_chip_text=Polling · 3s
+polled_event_rendered_in_dom=rt-polling-903
+poll_items_count=10

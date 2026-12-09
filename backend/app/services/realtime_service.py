@@ -137,13 +137,12 @@ def _install_session_hooks(db: AsyncSession) -> None:
     sync_sess.info[_SESSION_HOOKED_KEY] = True
 
     def _on_after_commit(session: Any) -> None:
-        pending: list[RealtimeEvent] = session.info.pop(_SESSION_PENDING_KEY, [])
+        pending: list[dict[str, Any]] = session.info.pop(_SESSION_PENDING_KEY, [])
         if not pending:
             return
         max_seq = 0
-        for row in pending:
+        for evt in pending:
             try:
-                evt = serialize_realtime_event(row)
                 if evt["sequence"] > max_seq:
                     max_seq = evt["sequence"]
                 realtime_hub.publish(evt)
@@ -216,7 +215,7 @@ async def emit_realtime_event(
     db.add(row)
     await db.flush()
     pending = db.sync_session.info.setdefault(_SESSION_PENDING_KEY, [])
-    pending.append(row)
+    pending.append(serialize_realtime_event(row))
     return row
 
 

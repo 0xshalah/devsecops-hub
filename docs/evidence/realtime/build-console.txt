@@ -1,0 +1,96 @@
+Started by user DevSecOps Demo Admin
+Checking out git file:///workspace into /var/jenkins_home/workspace/devsecops-hub-ci@script/eac245d1d79dbd22875a8bbfdde788ef82ec3604fbbf74739d04514eeb514c33 to read Jenkinsfile
+The recommended git tool is: NONE
+No credentials specified
+Cloning the remote Git repository
+Cloning repository file:///workspace
+ > git init /var/jenkins_home/workspace/devsecops-hub-ci@script/eac245d1d79dbd22875a8bbfdde788ef82ec3604fbbf74739d04514eeb514c33 # timeout=10
+Fetching upstream changes from file:///workspace
+ > git --version # timeout=10
+ > git --version # 'git version 2.47.3'
+ > git fetch --tags --force --progress -- file:///workspace +refs/heads/*:refs/remotes/origin/* # timeout=10
+ > git config remote.origin.url file:///workspace # timeout=10
+ > git config --add remote.origin.fetch +refs/heads/*:refs/remotes/origin/* # timeout=10
+Avoid second fetch
+ > git rev-parse refs/remotes/origin/main^{commit} # timeout=10
+Checking out Revision d92e39965774bd3a6d0bead76ed5c29b20b2f5d6 (refs/remotes/origin/main)
+ > git config core.sparsecheckout # timeout=10
+ > git checkout -f d92e39965774bd3a6d0bead76ed5c29b20b2f5d6 # timeout=10
+Commit message: "chore(config): remove InsForge and host-path hardcodes and add hardcode audit gate (R6)"
+First time build. Skipping changelog.
+[Pipeline] Start of Pipeline
+[Pipeline] node
+Running on Jenkins in /var/jenkins_home/workspace/devsecops-hub-ci
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Declarative: Checkout SCM)
+[Pipeline] checkout
+The recommended git tool is: NONE
+No credentials specified
+Cloning the remote Git repository
+Cloning repository file:///workspace
+ > git init /var/jenkins_home/workspace/devsecops-hub-ci # timeout=10
+Fetching upstream changes from file:///workspace
+ > git --version # timeout=10
+ > git --version # 'git version 2.47.3'
+ > git fetch --tags --force --progress -- file:///workspace +refs/heads/*:refs/remotes/origin/* # timeout=10
+ > git config remote.origin.url file:///workspace # timeout=10
+ > git config --add remote.origin.fetch +refs/heads/*:refs/remotes/origin/* # timeout=10
+Avoid second fetch
+ > git rev-parse refs/remotes/origin/main^{commit} # timeout=10
+Checking out Revision d92e39965774bd3a6d0bead76ed5c29b20b2f5d6 (refs/remotes/origin/main)
+ > git config core.sparsecheckout # timeout=10
+ > git checkout -f d92e39965774bd3a6d0bead76ed5c29b20b2f5d6 # timeout=10
+Commit message: "chore(config): remove InsForge and host-path hardcodes and add hardcode audit gate (R6)"
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] timestamps
+[Pipeline] {
+[Pipeline] timeout
+[2026-12-09T14:24:22.672Z] Timeout set to expire in 25 min
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Checkout)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-09T14:24:23.353Z] + git rev-parse --short HEAD
+[Pipeline] echo
+[2026-12-09T14:24:23.423Z] Resolved GIT_SHA=d92e399
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-09T14:24:23.754Z] + git log -1 --oneline
+[2026-12-09T14:24:23.755Z] d92e399 chore(config): remove InsForge and host-path hardcodes and add hardcode audit gate (R6)
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Docker: info)
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-09T14:24:24.483Z] + docker info --format ServerVersion={{.ServerVersion}} OSType={{.OSType}}
+[2026-12-09T14:24:24.483Z] ServerVersion=27.5.1 OSType=linux
+[Pipeline] }
+[Pipeline] // script
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Backend: install)
+[Pipeline] dir
+[2026-12-09T14:24:24.745Z] Running in /var/jenkins_home/workspace/devsecops-hub-ci/backend
+[Pipeline] {
+[Pipeline] script
+[Pipeline] {
+[Pipeline] isUnix
+[Pipeline] sh
+[2026-12-09T14:24:25.215Z] + test -x ../.venv/bin/python
+[2026-12-09T14:24:25.215Z] + python3 -m venv ../.venv
