@@ -4,6 +4,7 @@ import asyncio
 from collections import defaultdict, deque
 import logging
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import func, select
 
@@ -176,7 +177,15 @@ class RealtimeHub:
             logger.debug("pg_notify realtime_events skipped: %s", type(exc).__name__)
 
     async def _poll_outbox_once(self) -> int:
-        active_ws = [ws for ws, subs in self._subscribers.items() if subs]
+        active_ws: list[str] = []
+        for ws, subs in self._subscribers.items():
+            if not subs:
+                continue
+            try:
+                UUID(str(ws))
+                active_ws.append(ws)
+            except ValueError:
+                continue
         if not active_ws:
             return 0
         factory = get_session_factory()

@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-12-09T14:08:16.092861+00:00",
+  "clients": 50,
+  "events": 100,
+  "expected_deliveries": 5000,
+  "actual_deliveries": 5000,
+  "dropped_connections": 0,
+  "peak_active_connections": 50,
+  "leaked_connections_after_disconnect": 0,
+  "total_wall_ms": 2095.08,
+  "latency_ms": {
+    "min": 8.3,
+    "p50": 11.64,
+    "p95": 15.78,
+    "p99": 76.78,
+    "max": 77.97
+  },
+  "pass": true
+}
