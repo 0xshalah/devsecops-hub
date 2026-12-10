@@ -9,32 +9,18 @@ const ARCH_PATH = path.join(ROOT, 'docs', 'capstone', 'architecture.md');
 
 const REQUIRED_SECTIONS = {
   'README.md': [
-    'Verified status',
-    'Capstone context',
-    'Problem statement, objectives, and scope',
-    'Architecture and pipeline',
-    'Five capstone claims and visual proof',
-    'Quickstart (zero-setup Docker demo)',
-    'Examiner 5-step demo',
-    'Security standards mapping',
-    'Repository map and documentation index',
-    'Verification commands and expected results',
-    'Limitations and non-goals',
-    'Credits and repository notice',
-  ],
-  'README.id.md': [
-    'Status terverifikasi',
-    'Konteks capstone',
-    'Rumusan masalah, tujuan, dan ruang lingkup',
-    'Arsitektur dan pipeline',
-    'Lima klaim capstone dan bukti visual',
-    'Mulai cepat (demo Docker tanpa setup)',
-    'Panduan demo 5 langkah untuk penguji',
-    'Pemetaan standar keamanan siber',
-    'Peta repositori dan indeks dokumentasi',
-    'Perintah verifikasi dan hasil yang diharapkan',
-    'Batasan dan hal di luar tujuan proyek',
-    'Kredit dan catatan repositori',
+    'Apa itu DevSecOps Hub',
+    'Kenapa ini dibuat',
+    'Jalankan dalam 5 menit',
+    'Yang bisa dicoba',
+    'Cara kerjanya',
+    'Bukti',
+    'Struktur repo',
+    'Dokumentasi',
+    'Batasan',
+    'Troubleshooting',
+    'Verifikasi mandiri',
+    'Kredit',
   ],
 };
 
@@ -167,7 +153,7 @@ function checkClaimTables(fileName, content, sectionNames, errors) {
     if (!trimmed.startsWith('|') || trimmed.startsWith('|---') || trimmed.startsWith('| Check') || trimmed.startsWith('| Pemeriksaan') || trimmed.startsWith('| #')) {
       continue;
     }
-    if (!/\]\(\.\//.test(trimmed)) {
+    if (!/\]\((?!https?:\/\/)(?:\.\/)?[^)#]+\)/.test(trimmed)) {
       errors.push(`${fileName}: bare claim row without relative evidence link in "${currentSection}": ${trimmed.slice(0, 80)}`);
     }
   }
@@ -207,9 +193,7 @@ function auditReadmeFile(fileName, metrics, errors) {
     }
   }
 
-  const claimSections = fileName === 'README.md'
-    ? ['Verified status', 'Five capstone claims and visual proof']
-    : ['Status terverifikasi', 'Lima klaim capstone dan bukti visual'];
+  const claimSections = ['Bukti'];
   checkClaimTables(fileName, content, claimSections, errors);
 
   return { headings, links: targets.map((t) => t.clean), broken };
@@ -226,28 +210,21 @@ function main() {
   }
 
   const en = metrics ? auditReadmeFile('README.md', metrics, errors) : { headings: [], links: [], broken: [] };
-  const id = metrics ? auditReadmeFile('README.id.md', metrics, errors) : { headings: [], links: [], broken: [] };
 
-  if (en.headings.length !== id.headings.length) {
-    errors.push(`Section count mismatch: README.md has ${en.headings.length} H2 headings, README.id.md has ${id.headings.length}`);
-  }
-
-  const totalLinks = en.links.length + id.links.length;
-  const totalBroken = en.broken.length + id.broken.length;
+  const totalLinks = en.links.length;
+  const totalBroken = en.broken.length;
 
   if (process.argv.includes('--json')) {
     console.log(JSON.stringify({
       ok: errors.length === 0,
       en_h2: en.headings.length,
-      id_h2: id.headings.length,
       en_links: en.links,
-      id_links: id.links,
       total_links: totalLinks,
       broken: totalBroken,
       errors,
     }, null, 2));
   } else {
-    console.log(`readme-audit: en_h2=${en.headings.length} id_h2=${id.headings.length} links=${totalLinks} broken=${totalBroken} errors=${errors.length}`);
+    console.log(`readme-audit: h2=${en.headings.length} links=${totalLinks} broken=${totalBroken} errors=${errors.length}`);
     for (const err of errors) {
       console.error(`  - ${err}`);
     }

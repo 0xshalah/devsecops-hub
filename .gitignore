@@ -40,20 +40,10 @@ Thumbs.db
 .vscode/
 .idea/
 
-# InsForge & AI agent skills
-.insforge
-.agent
-.agents
-.augment
-.claude
-.cline
-.github/copilot*
-.kilocode
-.qoder
-.qwen
-.roo
-.trae
-.windsurf
+# Local tool state
+.agents/
+.aislop/
+.superpowers/
 
 # CI artifacts
 backend/build-reports/
@@ -63,5 +53,3 @@ scripts/demo/*.log
 scripts/demo/*.out
 scripts/demo/hub_url.txt
 
-# superpowers plan workspace (local only)
-.superpowers/

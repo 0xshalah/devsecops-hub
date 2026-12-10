@@ -14,7 +14,6 @@
     "docs:audit": "node scripts/docs-audit.mjs",
     "readme:audit": "node ../scripts/readme-audit.mjs",
     "i18n:audit": "node scripts/i18n-audit.mjs",
-    "cleanup": "node scripts/cleanup.js",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint && bun run lint:deprecated",
     "lint:deprecated": "oxlint --type-aware -A all -D typescript/no-deprecated --ignore-pattern 'src/components/ui/**' --ignore-pattern 'src/components/data-table/**' --ignore-pattern 'src/hooks/use-data-table.ts' src",

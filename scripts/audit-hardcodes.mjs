@@ -52,9 +52,6 @@ const SKIP_DIRS = new Set([
 function isExempt(relPosix) {
   if (relPosix.startsWith('docs/evidence/')) return true;
   if (relPosix === 'scripts/audit-hardcodes.mjs') return true;
-  if (relPosix === 'AGENTS.md' || relPosix === 'GEMINI.md') return true;
-  if (/^GOLDEN-PROMPT.*\.md$/i.test(relPosix)) return true;
-  if (relPosix.startsWith('.insforge/') || relPosix.startsWith('.agents/')) return true;
   if (/(^|\/)\.env(\.local)?$/.test(relPosix)) return true;
   if (relPosix.endsWith('.png') || relPosix.endsWith('.jpg') || relPosix.endsWith('.ico') || relPosix.endsWith('.lock')) {
     return true;
@@ -68,7 +65,7 @@ function walk(dir, out = []) {
     const full = path.join(dir, entry.name);
     const rel = path.relative(ROOT, full).replace(/\\/g, '/');
     if (entry.isDirectory()) {
-      if (rel === 'docs/evidence' || rel === '.insforge' || rel === '.agents') continue;
+      if (rel === 'docs/evidence') continue;
       walk(full, out);
     } else if (entry.isFile() && !isExempt(rel)) {
       out.push({ full, rel });

@@ -173,9 +173,6 @@ All domain tables include `workspace_id` for strict multi-tenant isolation (read
 devsecops-hub/
 â”œâ”€â”€ PRD.md
 â”œâ”€â”€ README.md
-â”œâ”€â”€ AGENTS.md / CLAUDE.md / GEMINI.md
-â”œâ”€â”€ .agents/skills/        # 26 skills (superpowers, impeccable, humanizer, frontend, devsecops-domain)
-â”œâ”€â”€ .aislop/config.yml     # Anti-slop & code quality gate
 â”œâ”€â”€ docker-compose.yml
 â”œâ”€â”€ backend/
 â”‚   â”œâ”€â”€ app/
